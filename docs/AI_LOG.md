@@ -1,0 +1,231 @@
+# AI Development Log — PEARL (DADU Hackathon)
+
+This log documents every prompt verbatim, the date/time, plan, changes made, failures encountered, and fixes applied, per the DADU Hackathon AI-use disclosure rules.
+
+---
+
+## Entry 1 — 2026-12-25 20:14 IST
+
+### User Prompt (verbatim)
+> You are helping me build my entry for the DADU Hackathon (deadline 31 Dec 2026).
+> Read the attached problem statement PDF fully; it is the source of truth.
+>
+> PRODUCT
+> "PEARL": one platform to run our multi-day campus fest at BITS Pilani Hyderabad,
+> for attendees, club organisers, vendors, guests and admins.
+>
+> HARD RULES
+> - PERN only (PostgreSQL, Express, React, Node). Open-source libraries are fine;
+>   write the core logic (booking, wallet, QR verification, permissions) yourself.
+> - Mock payments only. No real money or real personal data; use fake seed data.
+> - From this first message, keep docs/AI_LOG.md: each of my prompts verbatim with
+>   date, your plan, what you changed, what failed and how it was fixed.
+>
+> MANDATORY BASELINE
+> 1. Login with roles attendee, club, vendor, admin; permissions enforced on the server.
+> 2. Auditorium/room booking: availability calendar, request then approve/reject,
+>    purpose, time slot, headcount, requirements. Prevent overlaps in the database
+>    (Postgres exclusion constraint), not only in the UI.
+> 3. Coupon wallet: mock top-up, balance, history, QR redemption at stalls and events.
+>    Append-only ledger, row locks, idempotency keys, signed short-lived single-use
+>    QR tokens, so double-spend and forgery fail.
+> 4. Guests/performers: registration, invitations, QR passes, venue check-in,
+>    schedule and logistics.
+> 5. Live admin dashboard: bookings, sales, footfall, pending approvals.
+>
+> SCHEDULE AND MAP
+> - A 3-day schedule (placeholder dates, editable by admin) showing what, when and
+>   where, filterable by day and club.
+> - Use pearl-campus-map.svg as an interactive map: tapping an event highlights its
+>   venue. Add a Google Maps link:
+>   https://www.google.com/maps/search/?api=1&query=BITS+Pilani+Hyderabad+Campus
+>   Do not invent GPS coordinates for individual venues.
+>
+> CLUBS AND SEED EVENTS (editable)
+> Music: Frequency Takeover | Cypher (dance): Floor Is Lava Cypher |
+> Swaranjali (classical): Raaga After Dark | SAFL: Lost in Translation |
+> Shades: Prism Break | Fashion: Chrome Couture | Quiz: Mirrorball Mindgames |
+> Comedy: Punchline Fever | Crimson Curtain (drama): Velvet Riot |
+> Designers Anonymous: Pixel Groove Jam | ELAS (English lit and art): Ink & Neon |
+> Esports: Disco Deathmatch | Gourmet: Flavour Fever |
+> Hindi Tarang: Shabd Ki Raat | Journal Club: Plot Twist Papers |
+> MHSG (mental health support group): The Chill Room |
+> VFX: Green Screen Dreams |
+> Light & Sound Dept: Neon Party (with DoRA), Odyssey (with AMP), Basement Rave |
+> DoRA (Dept of Recreational Arts): Casino Rooms (play coupons only, no cash-out),
+> Escape Room, Tattoo Stall
+>
+> REGISTRATION
+> Every event has a form: name; BITS ID (BITS students) or email; phone; college.
+> Team events also take team name, team number and members. Validate input, block
+> duplicates, handle capacity with a waitlist. The organising club sees its own
+> registrations live with CSV export; admin sees all.
+>
+> DESIGN: house party disco
+> - Deep navy #0B0A26, violet #7B4DFF, hot pink #FF4FB8, cyan #35E6FF,
+>   yellow #FFD84D.
+> - Motifs: mirrorballs, neon spirals, reflective CDs, UV graffiti. The screenshots
+>   are style references only; make original graphics and do not copy them.
+> - Generate an original image for every event.
+> - All text in Helvetica Bold: "Helvetica Neue", Helvetica, then a self-hosted
+>   TeX Gyre Heros Bold, then Arial.
+> - Strong contrast (WCAG AA): text sits on solid panels, never on busy images.
+> - Opening screen: a huge "PEARL" in the centre with a disco treatment.
+> - Cool scroll effects (mirrorball drop, parallax, event reveals) that stay smooth
+>   on phones and respect reduced motion. Mobile first.
+>
+> EXTRAS
+> "My schedule" with clash warnings and calendar export, announcements, event QR
+> check-in that feeds footfall, and passes that still open on a weak network.
+>
+> DELIVERABLES
+> Working app, seed data with a demo login per role, README with setup, architecture
+> doc (diagram, DB schema, tech choices and reasons), one-page security and failure
+> note (fraud, concurrency, peak load, network drops), 5-minute pitch outline.
+>
+> HOW TO WORK
+> First give me only the plan: pages, DB schema, API routes, role permissions,
+> build order and open questions. Wait for my approval before coding. Then build in
+> stages, and after each one tell me how to test it.
+>
+>
+> Update the plan/app with the following. pearl-campus-map-v2.svg REPLACES the old
+> map. It is not to scale.
+>
+> MAP
+> Make every group with id venue-* and stall-* clickable and keyboard accessible.
+> A venue shows its events by day. A stall opens its menu. On phones, allow zoom
+> and pan, and offer the same items as a list.
+>
+> FOOD STALLS (seed data, prices in ₹; the vendor can edit items and availability)
+> stall-1 Mirrorball Momos: veg momos 80, chicken momos 110, peri peri momos 120
+> stall-2 Disco Dosa: plain 60, masala 80, cheese 100
+> stall-3 Biryani Boogie: veg 140, chicken 180, double masala 60
+> stall-4 Chaat Fever: pani puri 50, bhel 60, dahi papdi 70
+> stall-5 Groovy Grills: paneer roll 100, chicken roll 130, fries 80
+> stall-6 Neon Shakes: cold coffee 70, oreo shake 100, lime soda 40
+> Payment uses the coupon wallet and QR flow. The server calculates the total from
+> its own prices.
+>
+> SCHEDULE: 3 days, normally 10:00 to 24:00
+> Concerts, at the stage on Lib Lawns, 21:00-24:00 (reserve lawns from 18:00):
+> Day 1 DJ Neon Monsoon, Day 2 The Mirrorballs, Day 3 the biggest act (Headliner TBA)
+>
+> Day 1: Prism Break, LTC Lobby 10-13 | Disco Deathmatch, New Acad North 10-20 |
+> Ink & Neon, Library 11-14 | Frequency Takeover, Amphitheatre 16-19 |
+> Shabd Ki Raat, B Block 17-20 | Odyssey, Rocks 18-20:45
+> Day 2: Pixel Groove Jam, New Acad South 10-13 | Lost in Translation, B Block 11-13 |
+> Chrome Couture, Amphitheatre 11-15 | Velvet Riot, Audi 14-17 |
+> Raaga After Dark, Amphitheatre 17-20 | Basement Rave, New Acad South 18-20:45 |
+> Punchline Fever (comedy night), Audi 19-20:45
+> Day 3: Flavour Fever, LTC Lobby 11-14 | Plot Twist Papers, Library 11-13 |
+> Green Screen Dreams, New Acad South 14-17 | Neon Party, Amphitheatre 18-20:45
+> All days: The Chill Room, Rocks 10-17 | DoRA casino, escape room, tattoo, D Block 10-24
+> Overnight: Floor Is Lava Cypher, LTC Lobby, Day 1 24:00 to Day 2 06:00 |
+> Mirrorball Mindgames, D Block, Day 2 24:00 to Day 3 06:00
+>
+> SCHEDULE UI
+> Day 1/2/3 tabs, a timeline by venue, and a separate concert lineup with the
+> Day 3 headliner largest. Overnight events show once, marked "overnight", and
+> clash detection must work across midnight. All entries are admin-editable.
+>
+> Keep logging to docs/AI_LOG.md. First tell me what changes in the schema and any
+> clashes you find, then wait for my approval.
+
+### Plan
+1. Inspect workspace contents to verify attached assets (including `pearl-campus-map-v2.svg`).
+2. Review the 3-page DADU Hackathon problem statement PDF and the 3 reference images.
+3. Audit the full 3-day schedule (+ concerts + all-days + overnight) for venue overlaps, boundary turnarounds, and schema constraints.
+4. Draft the complete architecture plan: schema changes for v2, clashes found, pages, full PostgreSQL schema, API routes, role permissions matrix, build order, and open questions.
+5. Wait for user approval before writing application code.
+
+### What Changed
+- Created `docs/AI_LOG.md` with Entry 1 (this log).
+- No application code written yet (awaiting approval as instructed).
+
+### What Failed / Issues Found & How Addressed
+- `pearl-campus-map-v2.svg` is **not** present in `c:\Users\mediy\Downloads\dadu` (only `map.png` is present). Logged as a blocker/open question so the user can drop `pearl-campus-map-v2.svg` into the workspace or confirm whether we should recreate a clean interactive SVG matching the uploaded map image.
+- Identified a **hard schema conflict** if DoRA's 3 simultaneous all-day activities (`Casino Rooms`, `Escape Room`, `Tattoo Stall`) are stored as separate approved bookings on a single `D Block` venue row (Postgres `EXCLUDE USING gist` would reject overlaps). Proposed sub-room modeling or one parent booking for D Block.
+- Identified operational tight turns / cross-venue overlaps (zero-minute handoff on D Block Day 2 24:00→Mirrorball Mindgames; 1-hr Rocks Day 1 changeover; Lib Lawns 18:00 reservation overlapping evening shows at other venues; 15-min transit buffer before 21:00 concerts; Day 2 19:00–20:00 multi-event overlap).
+
+---
+
+## Entry 2 — 2026-12-25 20:19 IST (completed 2026-12-27)
+
+### User Prompt (verbatim)
+> The plan looks good. Answers and changes before Stage 1:
+>
+> YOUR QUESTIONS
+> 1. Map: pearl-campus-map-v2.svg is now in the folder. Use it and its IDs; don't
+>    generate a new one.
+> 2. D Block: split into Casino, Escape Room, Tattoo and Quiz Hall sub-rooms, all
+>    highlighting venue-d-block. Make the parent D Block non-bookable so it can't
+>    clash with its own sub-rooms.
+> 3. Database: check whether Docker or PostgreSQL is installed here and tell me.
+>    Include docker-compose.yml and local install steps in the README.
+> 4. Dates: 22-24 January 2027, editable by admin. Check-ins and payments must
+>    still be demoable before those dates.
+> 5. Registration is free by default. Casino play chips are bought with wallet
+>    coupons, with no cash-out. Give Basement Rave a small entry fee.
+>
+> FIXES
+> - The baseline needs coupon redemption at events too, not only stalls. Let a
+>   club scan and redeem for its own paid events, with the same protections.
+> - checkins must be unique per registration or guest per session, not per event,
+>   so multi-day entry works.
+> - Public sign-up creates attendee accounts only. Admin creates club, vendor and
+>   admin accounts.
+> - A payment QR's maximum amount must be shown to and approved by the buyer.
+>
+> CODE ORGANISATION
+> Keep the code clean and organised by user type first, then by page:
+> client/src/
+>   roles/public/pages/...
+>   roles/attendee/pages/...
+>   roles/club/pages/...
+>   roles/vendor/pages/...
+>   roles/guest/pages/...
+>   roles/admin/pages/...
+>   shared/ (components, hooks, API client, theme)
+> server/src/
+>   routes/ split by the same user types
+>   services/ (booking, wallet, QR, registration: written once, used by all)
+>   middleware/, db/
+> One page per folder with its own components and styles. Use clear names, small
+> files, short comments on tricky logic and no duplicated code. Put a folder map
+> in the README.
+>
+> Commit to git at the end of each stage with a clear message, and keep updating
+> docs/AI_LOG.md. Start Stage 1 only, then stop and tell me how to test it.
+
+### Plan
+1. Check local tools (Node, npm, Git, Docker, PostgreSQL) and extract exact `venue-*` and `stall-*` IDs from `pearl-campus-map-v2.svg`.
+2. Scaffold repo (`docker-compose.yml`, `.gitignore`, `.env.example`, `server/`, `client/`, `README.md`).
+3. Write full PostgreSQL schema (`001_initial_schema.sql`), migration runner, and idempotent seed script incorporating all v2 answers and fixes.
+4. Implement middleware (`auth`, `errorHandler`, `idempotency`, `validate`), core reusable services (`authService`, `qrService`, `walletService`, `bookingService`, `registrationService`), and role-split Express routes.
+5. Build role-organised React shell (`client/src/roles/{public,attendee,club,vendor,guest,admin}/pages/...` and `shared/`), including login, attendee-only signup, demo switcher, and admin account provisioning.
+6. Run verification checks (QR crypto unit tests, JS syntax checks, Vite production build) and commit Stage 1 to git.
+
+### What Changed
+- Extracted 6 stall IDs (`stall-1`..`stall-6`) and 12 venue IDs (`venue-amphitheatre`, `venue-audi`, `venue-b-block`, `venue-d-block`, `venue-gate`, `venue-lib-lawns`, `venue-library`, `venue-ltc-lobby`, `venue-new-acad-north`, `venue-new-acad-south`, `venue-rocks`, `venue-stage`) from `pearl-campus-map-v2.svg`; copied SVG to `client/public/`.
+- Created `docker-compose.yml`, `.env.example`, `.gitignore`, `README.md` (with folder map, Docker + local PostgreSQL 17 setup, demo logins).
+- Created `server/src/db/migrations/001_initial_schema.sql`:
+  - `fest_settings` (22–24 Jan 2027, `demo_mode = TRUE` so check-ins/payments work anytime).
+  - D Block split into non-bookable parent (`venue-d-block`) + 4 bookable sub-rooms (`d-block-casino`, `d-block-escape`, `d-block-tattoo`, `d-block-quiz`) enforced by trigger `trg_enforce_bookable_venue`.
+  - `room_bookings` half-open `tstzrange(starts_at, ends_at, '[)')` `EXCLUDE USING gist` constraint.
+  - `wallet_ledger` strictly append-only (`trg_wallet_ledger_immutable`), supporting stalls, paid events (`Basement Rave` ₹100), and `casino_chips` (`Casino Rooms` ₹50 play-chip packs, no cash-out).
+  - `qr_tokens` with mandatory `max_amount_paise` + `approved_by_user_at` for `wallet_pay` QRs.
+  - `checkins` unique per `(registration_id, session_id)` and `(guest_id, session_id)`.
+- Created `server/src/db/migrate.js`, `server/src/db/seed.js`, `server/src/config/env.js`.
+- Created `server/src/middleware/{auth,errorHandler,idempotency,validate}.js`.
+- Created `server/src/services/{authService,qrService,walletService,bookingService,registrationService}.js`.
+- Created `server/src/routes/{public,attendee,club,vendor,guest,admin}/`, `server/src/app.js`, `server/src/index.js`, and `server/src/scripts/testStage1.js`.
+- Created React frontend under `client/src/shared/` and `client/src/roles/{public,attendee,club,vendor,guest,admin}/pages/`.
+- Installed dependencies for `server/` (103 packages) and `client/` (69 packages).
+- Verified: QR HMAC unit tests PASS, all server JS files pass `node --check`, `vite build` succeeds cleanly.
+
+### What Failed / Issues Found & How Fixed
+- **PowerShell execution policy blocks `npm.ps1`:** used `npm.cmd` instead.
+- **Inline `node -e` quoting failed in PowerShell:** switched to `Select-String` to extract SVG IDs cleanly.
+- **Sandbox blocked npm registry network access:** cancelled sandboxed installs and re-ran `npm.cmd install` with network access.
+- **Environment check:** **PostgreSQL 17.7** is installed (`C:\Program Files\PostgreSQL\17\bin\psql.exe`), **Docker** is not installed, and `localhost:5432` was not responding during the check (service may need to be started by the user). Live DB/API smoke test (`node server/src/scripts/testStage1.js --live`) is ready to run once Postgres is started.

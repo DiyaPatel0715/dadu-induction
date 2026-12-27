@@ -1,0 +1,27 @@
+import 'dotenv/config';
+
+const isProd = process.env.NODE_ENV === 'production';
+
+function required(name, devFallback) {
+  const value = process.env[name];
+  if (value && value.trim() !== '') return value.trim();
+  if (isProd) {
+    throw new Error(`Missing required environment variable: ${name}`);
+  }
+  return devFallback;
+}
+
+export const env = {
+  nodeEnv: process.env.NODE_ENV || 'development',
+  isProd,
+  port: Number(process.env.PORT || 4000),
+  databaseUrl: required(
+    'DATABASE_URL',
+    'postgresql://pearl:pearl_dev_password@localhost:5432/pearl_fest'
+  ),
+  clientOrigin: process.env.CLIENT_ORIGIN || 'http://localhost:5173',
+  jwtSecret: required('JWT_SECRET', 'dev-only-change-me-jwt-secret-pearl-2027'),
+  qrSigningSecret: required('QR_SIGNING_SECRET', 'dev-only-change-me-qr-secret-pearl-2027'),
+  cookieName: process.env.COOKIE_NAME || 'pearl_session',
+  qrTtlSeconds: Number(process.env.QR_TTL_SECONDS || 60),
+};

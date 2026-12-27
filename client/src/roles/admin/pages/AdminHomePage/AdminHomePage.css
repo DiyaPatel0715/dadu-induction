@@ -1,0 +1,60 @@
+.admin-home {
+  padding-top: 1.5rem;
+  display: grid;
+  gap: 1rem;
+}
+
+.admin-kicker {
+  margin: 0;
+  color: var(--cyan);
+  text-transform: uppercase;
+  font-size: 0.8rem;
+  letter-spacing: 0.08em;
+}
+
+.admin-copy {
+  color: var(--text-muted);
+}
+
+.admin-grid {
+  display: grid;
+  grid-template-columns: 1fr 1.3fr;
+  gap: 1rem;
+}
+
+.admin-form {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.admin-table-wrap {
+  overflow-x: auto;
+}
+
+.admin-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.88rem;
+}
+
+.admin-table th,
+.admin-table td {
+  padding: 0.5rem;
+  text-align: left;
+  border-bottom: 1px solid var(--panel-border);
+}
+
+.admin-badge {
+  background: var(--violet);
+  color: #ffffff;
+  border-radius: 999px;
+  padding: 0.15rem 0.55rem;
+  font-size: 0.75rem;
+  text-transform: uppercase;
+}
+
+@media (max-width: 760px) {
+  .admin-grid {
+    grid-template-columns: 1fr;
+  }
+}

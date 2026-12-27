@@ -1,0 +1,158 @@
+/* PEARL — House Party Disco Design Tokens (WCAG AA on solid panels) */
+:root {
+  --bg-navy: #0b0a26;
+  --panel-bg: #14123b;
+  --panel-bg-elevated: #1c1950;
+  --panel-border: #3a3488;
+  --text-primary: #ffffff;
+  --text-muted: #d6d3ff;
+
+  --violet: #7b4dff;
+  --pink: #ff4fb8;
+  --cyan: #35e6ff;
+  --yellow: #ffd84d;
+
+  --font-sans: "Helvetica Neue", Helvetica, "TeX Gyre Heros", Arial, sans-serif;
+  --radius: 14px;
+  --shadow-card: 0 12px 32px rgba(0, 0, 0, 0.45);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  background-color: var(--bg-navy);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  font-weight: 700;
+  line-height: 1.45;
+  -webkit-font-smoothing: antialiased;
+}
+
+a {
+  color: var(--cyan);
+  text-decoration: none;
+}
+
+a:hover,
+a:focus-visible {
+  text-decoration: underline;
+  outline: 2px solid var(--yellow);
+  outline-offset: 2px;
+}
+
+button,
+input,
+select,
+textarea {
+  font-family: var(--font-sans);
+  font-weight: 700;
+}
+
+.pearl-shell {
+  width: 100%;
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: 1rem;
+}
+
+.pearl-panel {
+  background: var(--panel-bg);
+  border: 2px solid var(--panel-border);
+  border-radius: var(--radius);
+  padding: 1.25rem;
+  box-shadow: var(--shadow-card);
+}
+
+.pearl-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  padding: 0.65rem 1.15rem;
+  border: 2px solid transparent;
+  border-radius: 999px;
+  cursor: pointer;
+  font-size: 0.95rem;
+  transition: transform 0.12s ease, opacity 0.12s ease;
+}
+
+.pearl-btn:focus-visible {
+  outline: 3px solid var(--yellow);
+  outline-offset: 2px;
+}
+
+.pearl-btn:active {
+  transform: scale(0.98);
+}
+
+.pearl-btn-primary {
+  background: var(--pink);
+  color: #0b0a26;
+}
+
+.pearl-btn-secondary {
+  background: var(--cyan);
+  color: #0b0a26;
+}
+
+.pearl-btn-ghost {
+  background: transparent;
+  color: var(--text-primary);
+  border-color: var(--cyan);
+}
+
+.pearl-input {
+  width: 100%;
+  padding: 0.65rem 0.85rem;
+  border-radius: 10px;
+  border: 2px solid var(--panel-border);
+  background: var(--bg-navy);
+  color: var(--text-primary);
+  font-size: 0.95rem;
+}
+
+.pearl-input:focus-visible {
+  outline: 2px solid var(--cyan);
+  border-color: var(--cyan);
+}
+
+.pearl-label {
+  display: block;
+  margin-bottom: 0.3rem;
+  font-size: 0.85rem;
+  color: var(--text-muted);
+}
+
+.pearl-error {
+  background: #3d122d;
+  border: 2px solid var(--pink);
+  color: #ffd6ee;
+  border-radius: 10px;
+  padding: 0.65rem 0.85rem;
+  font-size: 0.9rem;
+}
+
+.pearl-success {
+  background: #0d333d;
+  border: 2px solid var(--cyan);
+  color: #d6fbff;
+  border-radius: 10px;
+  padding: 0.65rem 0.85rem;
+  font-size: 0.9rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

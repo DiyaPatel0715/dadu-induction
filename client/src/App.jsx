@@ -1,0 +1,59 @@
+import { BrowserRouter, Route, Routes } from 'react-router-dom';
+import { AdminHomePage } from './roles/admin/pages/AdminHomePage/index.jsx';
+import { AttendeeHomePage } from './roles/attendee/pages/AttendeeHomePage/index.jsx';
+import { ClubHomePage } from './roles/club/pages/ClubHomePage/index.jsx';
+import { GuestHomePage } from './roles/guest/pages/GuestHomePage/index.jsx';
+import { HomePage } from './roles/public/pages/HomePage/index.jsx';
+import { LoginPage } from './roles/public/pages/LoginPage/index.jsx';
+import { VendorHomePage } from './roles/vendor/pages/VendorHomePage/index.jsx';
+import { NavBar } from './shared/components/NavBar.jsx';
+import { ProtectedRoute } from './shared/components/ProtectedRoute.jsx';
+import { AuthProvider } from './shared/hooks/useAuth.jsx';
+
+export function App() {
+  return (
+    <AuthProvider>
+      <BrowserRouter>
+        <NavBar />
+        <Routes>
+          <Route path="/" element={<HomePage />} />
+          <Route path="/login" element={<LoginPage />} />
+          <Route path="/guest" element={<GuestHomePage />} />
+
+          <Route
+            path="/attendee"
+            element={
+              <ProtectedRoute allowedRoles={['attendee', 'club', 'admin']}>
+                <AttendeeHomePage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/club"
+            element={
+              <ProtectedRoute allowedRoles={['club', 'admin']}>
+                <ClubHomePage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/vendor"
+            element={
+              <ProtectedRoute allowedRoles={['vendor', 'admin']}>
+                <VendorHomePage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/admin"
+            element={
+              <ProtectedRoute allowedRoles={['admin']}>
+                <AdminHomePage />
+              </ProtectedRoute>
+            }
+          />
+        </Routes>
+      </BrowserRouter>
+    </AuthProvider>
+  );
+}
