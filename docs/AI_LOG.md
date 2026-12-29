@@ -229,3 +229,45 @@ This log documents every prompt verbatim, the date/time, plan, changes made, fai
 - **Inline `node -e` quoting failed in PowerShell:** switched to `Select-String` to extract SVG IDs cleanly.
 - **Sandbox blocked npm registry network access:** cancelled sandboxed installs and re-ran `npm.cmd install` with network access.
 - **Environment check:** **PostgreSQL 17.7** is installed (`C:\Program Files\PostgreSQL\17\bin\psql.exe`), **Docker** is not installed, and `localhost:5432` was not responding during the check (service may need to be started by the user). Live DB/API smoke test (`node server/src/scripts/testStage1.js --live`) is ready to run once Postgres is started.
+
+---
+
+## Entry 3 — 2026-12-29 19:32 IST
+
+### User Prompt (verbatim)
+> I ran node server/src/scripts/testStage1.js --live on Windows (IST). The unit
+> test passed, then it failed: fest day 1 came back as 2027-01-21, expected
+> 2027-01-22. I also got "Assertion failed: !(handle->flags & UV_HANDLE_CLOSING),
+> src\win\async.c, line 76".
+>
+> Check whether node-postgres is turning DATE columns into JS Date objects that
+> shift when converted to UTC. Fix it at the source so dates stay plain YYYY-MM-DD
+> strings everywhere. Do NOT change the test's expected value. Then check the
+> schedule, .ics and seed code for the same kind of bug, make the test script exit
+> cleanly on failure, add a regression test, log it in AI_LOG.md and commit.
+
+### Plan
+1. Audit all SQL `DATE` columns, `TIMESTAMPTZ` usages, `seed.js`, `routes/`, and any schedule/`.ics` code for timezone-shifting conversions.
+2. Fix `node-postgres` (`pg`) `DATE` parsing at the source in `server/src/db/pool.js` so OID `1082` always returns plain `YYYY-MM-DD` strings.
+3. Update `server/src/scripts/testStage1.js` (keeping expected value `'2027-01-22'` unchanged) to:
+   - Add a regression test verifying the `pg` `DATE` type parser preserves `YYYY-MM-DD` strings without UTC shifting.
+   - Strengthen the live `/fest` assertion to verify plain `/^\d{4}-\d{2}-\d{2}$/` strings for all 3 fest dates.
+   - Close `fetch()` keep-alive sockets (`Connection: close`) and replace `process.exit(1)` with `process.exitCode = 1` inside `async function main()` so Windows libuv handles drain cleanly.
+4. Verify unit/regression tests and clean failure exit under `TZ=Asia/Kolkata`, then commit.
+
+### What Changed
+- `server/src/db/pool.js`: registered `types.setTypeParser(types.builtins.DATE, (val) => val)` so every PostgreSQL `DATE` column stays a plain `YYYY-MM-DD` string across the entire API.
+- `server/src/scripts/testStage1.js`:
+  - Added `runDateParserRegressionTest()` importing `pool.js` and verifying `2027-01-22`, `2027-01-23`, `2027-01-24` remain plain strings after parsing and JSON round-tripping.
+  - Kept expected value `'2027-01-22'` unchanged and asserted strict equality + `/^\d{4}-\d{2}-\d{2}$/` for `day1_date`, `day2_date`, `day3_date`.
+  - Replaced `process.exit(1)` with `process.exitCode = 1` and added `Connection: 'close'` to `fetch()` calls so Windows exits cleanly without `UV_HANDLE_CLOSING`.
+- Audited `001_initial_schema.sql`, `seed.js`, `server/src/`, and `client/src/`:
+  - Only `fest_settings.day1_date`, `day2_date`, `day3_date` are SQL `DATE` columns; all other temporal columns are `TIMESTAMPTZ`.
+  - `seed.js` formats all timestamps from `DAY_DATES` strings with explicit `+05:30` offset (never JS `Date`).
+  - No schedule API/UI or `.ics` export code exists yet (planned for Stages 2 and 3).
+
+### What Failed / Issues Found & How Fixed
+- **Root cause #1 (`2027-01-21` instead of `2027-01-22`):** `node-postgres` defaults to parsing `DATE` (OID `1082`) into a local-midnight JS `Date` (`2027-01-22 00:00:00+05:30`). When `res.json()` calls `toISOString()`, it shifts to UTC (`2027-01-21T18:30:00.000Z`). Fixed globally in `server/src/db/pool.js`.
+- **Root cause #2 (`UV_HANDLE_CLOSING` assertion on Windows):** Calling `process.exit(1)` inside `.catch()` while Node's undici/fetch sockets are still open triggers a Windows libuv assertion crash. Fixed by draining naturally via `process.exitCode = 1` and `Connection: close`.
+- Verified: `TZ=Asia/Kolkata node server/src/scripts/testStage1.js` exits `0` with both tests passing; simulated assertion failure against a shifted `2027-01-21T18:30:00.000Z` payload exits cleanly with `MOCK_FAIL_EXIT=1` and zero libuv assertion.
+- Minor shell note: inline `node -e` hit PowerShell quote-escaping error; used a PowerShell single-quoted here-string piped to `node --input-type=module` instead.

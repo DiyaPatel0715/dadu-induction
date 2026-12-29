@@ -1,7 +1,12 @@
 import pg from 'pg';
 import { env } from '../config/env.js';
 
-const { Pool } = pg;
+const { Pool, types } = pg;
+
+// Keep PostgreSQL DATE columns (OID 1082) as plain 'YYYY-MM-DD' strings.
+// By default node-postgres creates a local-midnight JS Date, which shifts to the
+// previous calendar day in UTC-ahead timezones (e.g. IST +05:30) on JSON serialization.
+types.setTypeParser(types.builtins.DATE, (val) => val);
 
 export const pool = new Pool({
   connectionString: env.databaseUrl,

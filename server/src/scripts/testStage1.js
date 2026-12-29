@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
+import pg from 'pg';
 import { env } from '../config/env.js';
+// Importing pool registers the global PostgreSQL DATE type parser (OID 1082 -> string).
+import '../db/pool.js';
 import { parseAndVerifyQrToken } from '../services/qrService.js';
 
 function sign(payload) {
@@ -43,7 +46,19 @@ function runQrUnitTests() {
   console.log('[PASS] QR HMAC sign/verify/tamper/purpose unit tests');
 }
 
-// 2. Live API RBAC tests (run with server already running: node src/scripts/testStage1.js --live)
+// 2. Regression test: DATE columns must stay plain YYYY-MM-DD strings (no IST->UTC shift)
+function runDateParserRegressionTest() {
+  const dateParser = pg.types.getTypeParser(pg.types.builtins.DATE);
+  for (const raw of ['2027-01-22', '2027-01-23', '2027-01-24']) {
+    const parsed = dateParser(raw);
+    assert.equal(typeof parsed, 'string', 'DATE must parse as string, not JS Date');
+    assert.equal(parsed, raw);
+    assert.equal(JSON.parse(JSON.stringify({ d: parsed })).d, raw);
+  }
+  console.log('[PASS] pg DATE type parser regression test (YYYY-MM-DD preserved across timezones)');
+}
+
+// 3. Live API RBAC tests (run with server already running: node src/scripts/testStage1.js --live)
 async function runLiveApiTests() {
   const base = process.env.API_URL || `http://localhost:${env.port}/api`;
 
@@ -51,6 +66,8 @@ async function runLiveApiTests() {
     const res = await fetch(`${base}${path}`, {
       method,
       headers: {
+        // Closing keep-alive sockets avoids Windows libuv handle-closing races on exit.
+        Connection: 'close',
         ...(body ? { 'Content-Type': 'application/json' } : {}),
         ...(cookie ? { Cookie: cookie } : {}),
       },
@@ -61,12 +78,17 @@ async function runLiveApiTests() {
     return { status: res.status, json, cookie: setCookie };
   }
 
-  // Health & fest dates
+  // Health & fest dates (plain YYYY-MM-DD strings — no timezone shift)
   const health = await req('/health');
   assert.equal(health.status, 200);
   const fest = await req('/fest');
-  assert.equal(fest.json.fest.day1_date.slice(0, 10), '2027-01-22');
-  console.log('[PASS] /health and /fest (22–24 Jan 2027)');
+  assert.equal(fest.status, 200);
+  assert.equal(typeof fest.json.fest.day1_date, 'string');
+  assert.match(fest.json.fest.day1_date, /^\d{4}-\d{2}-\d{2}$/);
+  assert.equal(fest.json.fest.day1_date, '2027-01-22');
+  assert.equal(fest.json.fest.day2_date, '2027-01-23');
+  assert.equal(fest.json.fest.day3_date, '2027-01-24');
+  console.log('[PASS] /health and /fest (2027-01-22..2027-01-24 plain YYYY-MM-DD)');
 
   // Unauthenticated access denied
   for (const path of ['/auth/me', '/attendee/me', '/club/me', '/vendor/me', '/admin/me']) {
@@ -137,10 +159,16 @@ async function runLiveApiTests() {
   console.log('[PASS] Public signup forces role=attendee even if role=admin is sent');
 }
 
-runQrUnitTests();
-if (process.argv.includes('--live')) {
-  runLiveApiTests().catch((err) => {
-    console.error('[FAIL]', err);
-    process.exit(1);
-  });
+async function main() {
+  runQrUnitTests();
+  runDateParserRegressionTest();
+  if (process.argv.includes('--live')) {
+    await runLiveApiTests();
+  }
 }
+
+// Use process.exitCode (never process.exit()) so Windows libuv handles drain cleanly.
+main().catch((err) => {
+  console.error('[FAIL]', err);
+  process.exitCode = 1;
+});
