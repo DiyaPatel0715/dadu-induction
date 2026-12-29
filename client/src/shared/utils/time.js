@@ -1,0 +1,68 @@
+// Pure date/time helpers for PEARL (Asia/Kolkata).
+// Calendar dates (YYYY-MM-DD) are formatted from string parts — never parsed as UTC Date.
+
+const MONTH_NAMES = [
+  'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+  'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+];
+
+export function formatCalendarDate(yyyyMmDd) {
+  if (!yyyyMmDd || typeof yyyyMmDd !== 'string') return '';
+  const match = yyyyMmDd.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!match) return yyyyMmDd;
+  const [, year, month, day] = match;
+  return `${Number(day)} ${MONTH_NAMES[Number(month) - 1]} ${year}`;
+}
+
+export function formatTimeIST(isoInstant) {
+  if (!isoInstant) return '';
+  const date = new Date(isoInstant);
+  return new Intl.DateTimeFormat('en-IN', {
+    timeZone: 'Asia/Kolkata',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  }).format(date);
+}
+
+/** Formats session slot; midnight end displays as 24:00 for festival clarity. */
+export function formatSessionRange(startsAt, endsAt, isOvernight = false) {
+  const s = formatTimeIST(startsAt);
+  const e = formatTimeIST(endsAt);
+  if (isOvernight) {
+    return `${s === '00:00' ? '24:00' : s} – ${e} (+1d)`;
+  }
+  return `${s} – ${e === '00:00' ? '24:00' : e}`;
+}
+
+/** Returns numeric IST hour-of-day (e.g. 18.5 for 18:30); overnight end clamps to 24+ */
+export function getIstHourValue(isoInstant, referenceDayDate) {
+  const parts = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Asia/Kolkata',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  }).formatToParts(new Date(isoInstant));
+  const get = (t) => Number(parts.find((p) => p.type === t)?.value || 0);
+  const dateStr = `${get('year')}-${String(get('month')).padStart(2, '0')}-${String(get('day')).padStart(2, '0')}`;
+  let hour = get('hour');
+  if (hour === 24) hour = 0;
+  const minutes = get('minute');
+  let val = hour + minutes / 60;
+  if (referenceDayDate && dateStr > referenceDayDate) {
+    val += 24;
+  }
+  return val;
+}
+
+export function formatRupees(paise) {
+  if (!paise) return 'Free';
+  const rupees = paise / 100;
+  return Number.isInteger(rupees) ? `₹${rupees}` : `₹${rupees.toFixed(2)}`;
+}
+
+export const GOOGLE_MAPS_CAMPUS_URL =
+  'https://www.google.com/maps/search/?api=1&query=BITS+Pilani+Hyderabad+Campus';

@@ -1,0 +1,266 @@
+.sched-page {
+  display: grid;
+  gap: 1.5rem;
+  padding-top: 1.25rem;
+  padding-bottom: 3rem;
+}
+
+.sched-hero {
+  display: grid;
+  gap: 0.9rem;
+}
+
+.sched-title {
+  margin: 0;
+  font-size: clamp(1.85rem, 6vw, 2.75rem);
+  color: var(--cyan);
+}
+
+.sched-sub {
+  margin: 0;
+  font-size: 0.92rem;
+}
+
+.sched-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+}
+
+.sched-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 0.85rem;
+}
+
+.sched-filter {
+  min-width: 220px;
+  flex: 1;
+  max-width: 340px;
+}
+
+.sched-view-toggle {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+/* Venue timeline */
+.timeline-wrap {
+  display: grid;
+  gap: 0.65rem;
+}
+
+.timeline-hint {
+  margin: 0;
+  font-size: 0.82rem;
+}
+
+.timeline-scroll {
+  overflow-x: auto;
+  padding-bottom: 0.5rem;
+  -webkit-overflow-scrolling: touch;
+}
+
+.timeline-canvas {
+  min-width: 900px;
+  display: grid;
+  gap: 0.5rem;
+}
+
+.timeline-axis,
+.timeline-row {
+  display: grid;
+  grid-template-columns: 165px 1fr;
+  gap: 0.75rem;
+  align-items: center;
+}
+
+.timeline-venue-col {
+  font-size: 0.82rem;
+  color: var(--text-muted);
+}
+
+.timeline-venue-link {
+  color: var(--cyan);
+}
+
+.timeline-track {
+  position: relative;
+  min-height: 54px;
+  background: var(--bg-deep);
+  border: 1px solid var(--panel-border);
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+.timeline-ticks {
+  min-height: 26px;
+  background: transparent;
+  border: 0;
+}
+
+.timeline-tick {
+  position: absolute;
+  top: 4px;
+  transform: translateX(-50%);
+  font-size: 0.72rem;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.timeline-bar {
+  position: absolute;
+  top: 5px;
+  bottom: 5px;
+  border: 2px solid #0b0a26;
+  border-radius: 8px;
+  padding: 0.2rem 0.45rem;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  text-align: left;
+  cursor: pointer;
+  overflow: hidden;
+  transition: transform 0.12s ease;
+}
+
+.timeline-bar:focus-visible {
+  outline: 3px solid var(--yellow);
+  z-index: 4;
+}
+
+.timeline-bar:hover {
+  transform: scale(1.015);
+  z-index: 3;
+}
+
+.timeline-bar-title {
+  font-size: 0.78rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.timeline-bar-time {
+  font-size: 0.67rem;
+  opacity: 0.92;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.bar-default {
+  background: var(--violet);
+  color: #ffffff;
+}
+
+.bar-concert {
+  background: var(--pink);
+  color: #0b0a26;
+}
+
+.bar-overnight {
+  background: var(--yellow);
+  color: #0b0a26;
+}
+
+.bar-paid {
+  background: var(--cyan);
+  color: #0b0a26;
+}
+
+.sched-cards-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 1rem;
+}
+
+/* Modal */
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: rgba(7, 6, 27, 0.86);
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+  overflow-y: auto;
+}
+
+.modal-panel {
+  position: relative;
+  width: 100%;
+  max-width: 540px;
+  display: grid;
+  gap: 0.7rem;
+  border-color: var(--cyan);
+}
+
+.modal-close {
+  position: absolute;
+  top: 0.65rem;
+  right: 0.65rem;
+  min-height: 38px;
+  width: 38px;
+  padding: 0;
+}
+
+.modal-poster {
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  object-fit: cover;
+  border-radius: var(--radius-sm);
+}
+
+.modal-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.modal-title {
+  margin: 0;
+  font-size: 1.6rem;
+  color: var(--yellow);
+}
+
+.modal-club {
+  margin: 0;
+  color: var(--pink);
+  font-size: 0.9rem;
+}
+
+.modal-meta {
+  margin: 0;
+  font-size: 0.86rem;
+}
+
+.modal-desc {
+  margin: 0;
+  font-size: 0.95rem;
+}
+
+.modal-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  padding-top: 0.35rem;
+}
+
+@media (max-width: 820px) {
+  .sched-cards-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+@media (max-width: 520px) {
+  .sched-cards-grid {
+    grid-template-columns: 1fr;
+  }
+  .sched-tabs .pearl-btn {
+    width: 100%;
+  }
+}

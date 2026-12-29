@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 400" role="img" aria-label="tattoo stall artwork">
+  <defs>
+    <radialGradient id="tattoostall-bg" cx="50%" cy="48%" r="65%">
+      <stop offset="0%" stop-color="#FF4FB8" stop-opacity="0.34"/>
+      <stop offset="58%" stop-color="#17134A" stop-opacity="0.95"/>
+      <stop offset="100%" stop-color="#07061B"/>
+    </radialGradient>
+    <pattern id="tattoostall-grid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M 40 0 L 0 0 0 40" fill="none" stroke="#FFFFFF" stroke-opacity="0.055" stroke-width="1"/>
+    </pattern>
+  </defs>
+  <rect width="640" height="400" fill="#0B0A26"/>
+  <rect width="640" height="400" fill="url(#tattoostall-bg)"/>
+  <rect width="640" height="400" fill="url(#tattoostall-grid)"/>
+  
+        <polygon points="345,45 215,215 315,215 285,355 435,170 330,170" fill="#35E6FF" stroke="#FFFFFF" stroke-width="6" stroke-linejoin="round"/>
+        <path d="M145,86 Q145,120 179,120 Q145,120 145,154 Q145,120 111,120 Q145,120 145,86 Z" fill="#FF4FB8"/><path d="M495,97 Q495,125 523,125 Q495,125 495,153 Q495,125 467,125 Q495,125 495,97 Z" fill="#FFD84D"/><path d="M485,263 Q485,295 517,295 Q485,295 485,327 Q485,295 453,295 Q485,295 485,263 Z" fill="#FF4FB8"/><path d="M165,283 Q165,305 187,305 Q165,305 165,327 Q165,305 143,305 Q165,305 165,283 Z" fill="#FFD84D"/>
+</svg>

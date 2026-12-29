@@ -1,0 +1,121 @@
+.lineup-section {
+  display: grid;
+  gap: 1rem;
+}
+
+.lineup-header {
+  text-align: center;
+}
+
+.lineup-title {
+  margin: 0;
+  font-size: clamp(1.8rem, 6vw, 2.8rem);
+  color: var(--cyan);
+}
+
+.lineup-sub {
+  margin: 0.35rem 0 0;
+  font-size: 0.9rem;
+}
+
+/* Day 3 headliner rendered unmistakably largest */
+.lineup-headliner {
+  background: var(--panel-bg);
+  border: 3px solid var(--yellow);
+  border-radius: var(--radius);
+  overflow: hidden;
+  display: grid;
+  grid-template-columns: 1.25fr 1fr;
+  box-shadow: 0 0 36px rgba(255, 216, 77, 0.22);
+}
+
+.lineup-poster-wrap {
+  background: var(--bg-deep);
+}
+
+.lineup-poster {
+  width: 100%;
+  height: 100%;
+  min-height: 220px;
+  object-fit: cover;
+}
+
+.lineup-body {
+  padding: 1.35rem;
+  display: grid;
+  align-content: center;
+  gap: 0.65rem;
+  background: var(--panel-bg);
+}
+
+.lineup-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.lineup-headliner-name {
+  margin: 0;
+  font-size: clamp(2rem, 6.5vw, 3.25rem);
+  line-height: 1.05;
+  color: var(--yellow);
+  letter-spacing: 0.02em;
+}
+
+.lineup-meta {
+  margin: 0;
+  font-size: 0.88rem;
+}
+
+.lineup-desc {
+  margin: 0;
+  font-size: 0.92rem;
+  color: var(--text-primary);
+}
+
+.lineup-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1rem;
+}
+
+.lineup-card {
+  background: var(--panel-bg);
+  border: 2px solid var(--panel-border);
+  border-radius: var(--radius);
+  overflow: hidden;
+  display: grid;
+}
+
+.lineup-card-poster {
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  object-fit: cover;
+}
+
+.lineup-card-body {
+  padding: 1rem;
+  display: grid;
+  gap: 0.4rem;
+  background: var(--panel-bg);
+}
+
+.lineup-card-name {
+  margin: 0;
+  font-size: 1.35rem;
+  color: var(--text-primary);
+}
+
+.lineup-link {
+  font-size: 0.86rem;
+  color: var(--cyan);
+}
+
+@media (max-width: 720px) {
+  .lineup-headliner {
+    grid-template-columns: 1fr;
+  }
+  .lineup-grid {
+    grid-template-columns: 1fr;
+  }
+}

@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 400" role="img" aria-label="escape room artwork">
+  <defs>
+    <radialGradient id="escaperoom-bg" cx="50%" cy="48%" r="65%">
+      <stop offset="0%" stop-color="#7B4DFF" stop-opacity="0.34"/>
+      <stop offset="58%" stop-color="#17134A" stop-opacity="0.95"/>
+      <stop offset="100%" stop-color="#07061B"/>
+    </radialGradient>
+    <pattern id="escaperoom-grid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M 40 0 L 0 0 0 40" fill="none" stroke="#FFFFFF" stroke-opacity="0.055" stroke-width="1"/>
+    </pattern>
+  </defs>
+  <rect width="640" height="400" fill="#0B0A26"/>
+  <rect width="640" height="400" fill="url(#escaperoom-bg)"/>
+  <rect width="640" height="400" fill="url(#escaperoom-grid)"/>
+  
+        <circle cx="320" cy="200" r="185" fill="none" stroke="#7B4DFF" stroke-width="10" stroke-dasharray="40 22" transform="rotate(0 320 200)"/><circle cx="320" cy="200" r="145" fill="none" stroke="#FFD84D" stroke-width="10" stroke-dasharray="65 22" transform="rotate(38 320 200)"/><circle cx="320" cy="200" r="105" fill="none" stroke="#7B4DFF" stroke-width="10" stroke-dasharray="90 22" transform="rotate(76 320 200)"/>
+        <circle cx="320" cy="175" r="46" fill="#FFD84D"/>
+        <polygon points="295,205 345,205 365,315 275,315" fill="#FFD84D"/>
+        <path d="M320,155 Q320,175 340,175 Q320,175 320,195 Q320,175 300,175 Q320,175 320,155 Z" fill="#0B0A26"/>
+</svg>

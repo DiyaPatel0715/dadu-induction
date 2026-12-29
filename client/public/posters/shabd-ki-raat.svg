@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 400" role="img" aria-label="shabd ki raat artwork">
+  <defs>
+    <radialGradient id="shabdkiraat-bg" cx="50%" cy="48%" r="65%">
+      <stop offset="0%" stop-color="#FFD84D" stop-opacity="0.34"/>
+      <stop offset="58%" stop-color="#17134A" stop-opacity="0.95"/>
+      <stop offset="100%" stop-color="#07061B"/>
+    </radialGradient>
+    <pattern id="shabdkiraat-grid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M 40 0 L 0 0 0 40" fill="none" stroke="#FFFFFF" stroke-opacity="0.055" stroke-width="1"/>
+    </pattern>
+  </defs>
+  <rect width="640" height="400" fill="#0B0A26"/>
+  <rect width="640" height="400" fill="url(#shabdkiraat-bg)"/>
+  <rect width="640" height="400" fill="url(#shabdkiraat-grid)"/>
+  
+        <circle cx="320" cy="200" r="190" fill="none" stroke="#FF4FB8" stroke-width="6" stroke-dasharray="none"/><circle cx="320" cy="200" r="150" fill="none" stroke="#FFD84D" stroke-width="5" stroke-dasharray="22 14"/><circle cx="320" cy="200" r="112" fill="none" stroke="#FF4FB8" stroke-width="4" stroke-dasharray="none"/><circle cx="320" cy="200" r="76" fill="none" stroke="#FFD84D" stroke-width="3" stroke-dasharray="none"/>
+        <path d="M270,295 C270,190 365,155 410,75 C390,175 335,235 280,295 Z" fill="#FFD84D" stroke="#FFFFFF" stroke-width="3"/>
+        <path d="M135,310 Q320,250 505,310" fill="none" stroke="#7B4DFF" stroke-width="7" stroke-linecap="round"/>
+        <path d="M205,90 Q205,110 225,110 Q205,110 205,130 Q205,110 185,110 Q205,110 205,90 Z" fill="#35E6FF"/><path d="M465,198 Q465,220 487,220 Q465,220 465,242 Q465,220 443,220 Q465,220 465,198 Z" fill="#FFD84D"/>
+</svg>

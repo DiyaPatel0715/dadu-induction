@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 400" role="img" aria-label="dj neon monsoon artwork">
+  <defs>
+    <radialGradient id="djneonmonsoon-bg" cx="50%" cy="48%" r="65%">
+      <stop offset="0%" stop-color="#35E6FF" stop-opacity="0.34"/>
+      <stop offset="58%" stop-color="#17134A" stop-opacity="0.95"/>
+      <stop offset="100%" stop-color="#07061B"/>
+    </radialGradient>
+    <pattern id="djneonmonsoon-grid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M 40 0 L 0 0 0 40" fill="none" stroke="#FFFFFF" stroke-opacity="0.055" stroke-width="1"/>
+    </pattern>
+  </defs>
+  <rect width="640" height="400" fill="#0B0A26"/>
+  <rect width="640" height="400" fill="url(#djneonmonsoon-bg)"/>
+  <rect width="640" height="400" fill="url(#djneonmonsoon-grid)"/>
+  
+        <line x1="-40" y1="0" x2="-120" y2="400" stroke="#7B4DFF" stroke-opacity="0.28" stroke-width="2"/><line x1="15" y1="0" x2="-65" y2="400" stroke="#35E6FF" stroke-opacity="0.28" stroke-width="3"/><line x1="70" y1="0" x2="-10" y2="400" stroke="#7B4DFF" stroke-opacity="0.28" stroke-width="4"/><line x1="125" y1="0" x2="45" y2="400" stroke="#35E6FF" stroke-opacity="0.28" stroke-width="2"/><line x1="180" y1="0" x2="100" y2="400" stroke="#7B4DFF" stroke-opacity="0.28" stroke-width="3"/><line x1="235" y1="0" x2="155" y2="400" stroke="#35E6FF" stroke-opacity="0.28" stroke-width="4"/><line x1="290" y1="0" x2="210" y2="400" stroke="#7B4DFF" stroke-opacity="0.28" stroke-width="2"/><line x1="345" y1="0" x2="265" y2="400" stroke="#35E6FF" stroke-opacity="0.28" stroke-width="3"/><line x1="400" y1="0" x2="320" y2="400" stroke="#7B4DFF" stroke-opacity="0.28" stroke-width="4"/><line x1="455" y1="0" x2="375" y2="400" stroke="#35E6FF" stroke-opacity="0.28" stroke-width="2"/><line x1="510" y1="0" x2="430" y2="400" stroke="#7B4DFF" stroke-opacity="0.28" stroke-width="3"/><line x1="565" y1="0" x2="485" y2="400" stroke="#35E6FF" stroke-opacity="0.28" stroke-width="4"/><line x1="620" y1="0" x2="540" y2="400" stroke="#7B4DFF" stroke-opacity="0.28" stroke-width="2"/><line x1="675" y1="0" x2="595" y2="400" stroke="#35E6FF" stroke-opacity="0.28" stroke-width="3"/>
+        
+    <defs>
+      <linearGradient id="djneonmonsoon-cd" x1="0%" y1="0%" x2="100%" y2="100%">
+        <stop offset="0%" stop-color="#35E6FF"/>
+        <stop offset="35%" stop-color="#FFFFFF"/>
+        <stop offset="62%" stop-color="#7B4DFF"/>
+        <stop offset="100%" stop-color="#FF4FB8"/>
+      </linearGradient>
+    </defs>
+    <circle cx="320" cy="200" r="128" fill="url(#djneonmonsoon-cd)" fill-opacity="0.92"/>
+    <polygon points="320,200 204.8,161.6 275.2,78.4" fill="#0B0A26" fill-opacity="0.22"/>
+    <polygon points="320,200 435.2,238.4 364.8,321.6" fill="#FFFFFF" fill-opacity="0.35"/>
+    <circle cx="320" cy="200" r="87.0" fill="none" stroke="#0B0A26" stroke-opacity="0.22" stroke-width="1.5"/>
+    <circle cx="320" cy="200" r="39.7" fill="#1B1752" stroke="#FFFFFF" stroke-opacity="0.7" stroke-width="2"/>
+    <circle cx="320" cy="200" r="20.5" fill="#0B0A26"/>
+        <path d="M40,290 Q180,180 320,250 T600,190" fill="none" stroke="#FF4FB8" stroke-width="10" stroke-linecap="round"/>
+        <path d="M30,320 Q200,220 340,285 T610,225" fill="none" stroke="#35E6FF" stroke-width="6" stroke-linecap="round"/>
+        <path d="M130,73 Q130,95 152,95 Q130,95 130,117 Q130,95 108,95 Q130,95 130,73 Z" fill="#FFD84D"/><path d="M515,97 Q515,115 533,115 Q515,115 515,133 Q515,115 497,115 Q515,115 515,97 Z" fill="#FFFFFF"/>
+</svg>

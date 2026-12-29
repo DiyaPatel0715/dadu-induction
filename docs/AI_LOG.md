@@ -271,3 +271,52 @@ This log documents every prompt verbatim, the date/time, plan, changes made, fai
 - **Root cause #2 (`UV_HANDLE_CLOSING` assertion on Windows):** Calling `process.exit(1)` inside `.catch()` while Node's undici/fetch sockets are still open triggers a Windows libuv assertion crash. Fixed by draining naturally via `process.exitCode = 1` and `Connection: close`.
 - Verified: `TZ=Asia/Kolkata node server/src/scripts/testStage1.js` exits `0` with both tests passing; simulated assertion failure against a shifted `2027-01-21T18:30:00.000Z` payload exits cleanly with `MOCK_FAIL_EXIT=1` and zero libuv assertion.
 - Minor shell note: inline `node -e` hit PowerShell quote-escaping error; used a PowerShell single-quoted here-string piped to `node --input-type=module` instead.
+
+---
+
+## Entry 4 — 2026-12-29 19:45 IST
+
+### User Prompt (verbatim)
+> Stage 1 passes all live tests on my machine. Before Stage 2, two checks:
+> 1. You seeded 20 clubs but I listed 19 clubs/departments. What is the extra one?
+> 2. Confirm server/.env is gitignored and no real secrets are committed.
+>
+> Then build Stage 2 only: the disco design system, opening "PEARL" screen, scroll
+> effects, original event images, Day 1/2/3 schedule with venue timeline, concert
+> lineup with the Day 3 headliner largest, and the interactive v2 map. All text in
+> Helvetica Bold with strong contrast. It must be smooth on a 360px phone and
+> respect reduced motion. Keep the role/page folder structure. Commit, log, and
+> tell me how to test it.
+
+### Plan
+1. Verify the 20th seeded club (`pearl-core` / `PEARL Proshows`) and confirm `.env` files are gitignored and untracked.
+2. Add read-only public catalog routes (`GET /api/venues`, `/api/venues/:svgGroupId/events`, `/api/stalls`, `/api/schedule`, `/api/concerts`, `/api/events`, `/api/events/:slug`, `/api/announcements`) and attach `poster_url` in `seed.js`.
+3. Self-host `texgyreheros-bold.otf` (GUST Font License) into `client/public/fonts/` and update `tokens.css` with house-party disco tokens, Helvetica Bold stack, WCAG AA solid panels, and `prefers-reduced-motion` support.
+4. Generate 26 original, motif-distinct house-party-disco SVG posters (`client/scripts/generatePosters.js` → `client/public/posters/`).
+5. Build `DiscoMotifs`, `ConcertLineup` (Day 3 headliner largest), `EventCard`, `useScrollEffects`, `time.js` (IST-safe, never shifts `YYYY-MM-DD`), updated `NavBar`, `HomePage` (huge centered "PEARL" hero, mirrorball drop, parallax CDs/spirals, scroll reveals), `SchedulePage` (Day 1/2/3 tabs, club filter, venue timeline + cards toggle, overnight badge, concert lineup, detail modal), and `MapPage` (inline `pearl-campus-map-v2.svg`, keyboard + touch zoom/pan, list fallback, venue events by day, food stall menus with ₹ prices, Google Maps campus link).
+6. Run syntax checks, Stage 1 regression tests, Vite production build, and commit Stage 2.
+
+### What Changed
+- **Pre-checks:**
+  - Confirmed 20th club is `pearl-core` (`PEARL Proshows`, category `Concerts`), added to own the 3 Lib Lawns concerts (`DJ Neon Monsoon`, `The Mirrorballs`, `Headliner TBA`).
+  - Confirmed `.env`, `server/.env`, and `client/.env` are ignored by `.gitignore`; only `.env.example` files with placeholders are tracked.
+- **Backend:**
+  - Created `server/src/routes/public/catalogRoutes.js` and mounted it in `server/src/routes/public/index.js`.
+  - Updated `server/src/db/seed.js` to set `poster_url = '/posters/<slug>.svg'` on `INSERT` and `ON CONFLICT DO UPDATE` (idempotent).
+- **Design System & Assets:**
+  - Downloaded official `texgyreheros-bold.otf` (135 KB, GUST Font License) into `client/public/fonts/`.
+  - Updated `client/src/shared/theme/tokens.css` with `@font-face`, `"Helvetica Neue", Helvetica, "TeX Gyre Heros", Arial, sans-serif` (bold 700), solid dark-navy panels, and reduced-motion rules.
+  - Created `client/scripts/generatePosters.js` and generated 26 unique original disco posters in `client/public/posters/*.svg`.
+- **Shared Frontend Helpers & Components:**
+  - `client/src/shared/utils/time.js`, `client/src/shared/hooks/useScrollEffects.js`
+  - `client/src/shared/components/{DiscoMotifs.jsx,ConcertLineup.jsx,ConcertLineup.css,EventCard.jsx,EventCard.css}`
+  - Updated `client/src/shared/components/NavBar.{jsx,css}` for 360px phone layout.
+- **Public Pages (role/page folder structure):**
+  - Updated `client/src/roles/public/pages/HomePage/{index.jsx,HomePage.css}`.
+  - Created `client/src/roles/public/pages/SchedulePage/{index.jsx,SchedulePage.css}`.
+  - Created `client/src/roles/public/pages/MapPage/{index.jsx,MapPage.css}`.
+  - Wired `/schedule` and `/map` routes in `client/src/App.jsx`.
+
+### What Failed / Issues Found & How Fixed
+- Re-running `db:seed` is required on the user's existing local Postgres DB so `events.poster_url` updates to `/posters/<slug>.svg` (existing sessions are not duplicated).
+- `node --check` passed on all modified server files; `node server/src/scripts/testStage1.js` passed QR & DATE regression tests; `vite build` succeeded cleanly.

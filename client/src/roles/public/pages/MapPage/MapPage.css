@@ -1,0 +1,241 @@
+.map-page {
+  display: grid;
+  gap: 1.25rem;
+  padding-top: 1.25rem;
+  padding-bottom: 3rem;
+}
+
+.map-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.map-title {
+  margin: 0;
+  font-size: clamp(1.75rem, 5.5vw, 2.5rem);
+  color: var(--cyan);
+}
+
+.map-sub {
+  margin: 0.3rem 0 0;
+  font-size: 0.88rem;
+}
+
+.map-mode-switch {
+  display: none;
+  gap: 0.5rem;
+}
+
+.map-layout {
+  display: grid;
+  grid-template-columns: 1.55fr 1fr;
+  gap: 1rem;
+  align-items: start;
+}
+
+.map-stage-card {
+  display: grid;
+  gap: 0.7rem;
+  padding: 0.85rem;
+}
+
+.map-zoom-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.map-zoom-label {
+  font-size: 0.82rem;
+}
+
+.map-zoom-btns {
+  display: flex;
+  gap: 0.4rem;
+}
+
+.map-zbtn {
+  min-height: 38px;
+  padding: 0.3rem 0.75rem;
+  font-size: 0.9rem;
+}
+
+.map-viewport {
+  background: var(--bg-deep);
+  border: 2px solid var(--panel-border);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  touch-action: pan-y pinch-zoom;
+}
+
+.map-viewport.is-zoomed {
+  cursor: grab;
+  touch-action: none;
+}
+
+.map-transform {
+  transform-origin: center center;
+  transition: transform 0.12s ease-out;
+}
+
+.pearl-map-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+/* Interactive hotspots injected onto pearl-campus-map-v2.svg venue-* and stall-* groups */
+.map-hotspot {
+  cursor: pointer;
+  outline: none;
+  transition: filter 0.15s ease, opacity 0.15s ease;
+}
+
+.map-hotspot:hover,
+.map-hotspot:focus-visible {
+  filter: drop-shadow(0 0 10px #ffd84d) brightness(1.18);
+}
+
+.map-hotspot[data-active="true"] {
+  filter: drop-shadow(0 0 14px #ffd84d) drop-shadow(0 0 6px #ff4fb8) brightness(1.22);
+}
+
+/* Detail panel */
+.map-detail {
+  display: grid;
+  gap: 0.75rem;
+  border-color: var(--cyan);
+}
+
+.detail-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.detail-title {
+  margin: 0;
+  font-size: 1.45rem;
+  color: var(--yellow);
+}
+
+.detail-copy,
+.detail-note {
+  margin: 0;
+  font-size: 0.88rem;
+}
+
+.stall-menu-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.5rem;
+}
+
+.stall-menu-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.65rem 0.75rem;
+  background: var(--bg-deep);
+  border: 1px solid var(--panel-border);
+  border-radius: var(--radius-sm);
+}
+
+.stall-price {
+  color: var(--yellow);
+  font-size: 1rem;
+  white-space: nowrap;
+}
+
+.soldout-chip {
+  margin-left: 0.4rem;
+}
+
+.venue-days {
+  display: grid;
+  gap: 0.85rem;
+}
+
+.venue-day-block {
+  display: grid;
+  gap: 0.4rem;
+}
+
+.venue-day-heading {
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--cyan);
+}
+
+.venue-event-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.4rem;
+}
+
+.venue-event-row {
+  padding: 0.6rem 0.75rem;
+  background: var(--bg-deep);
+  border: 1px solid var(--panel-border);
+  border-radius: var(--radius-sm);
+  display: grid;
+  gap: 0.2rem;
+}
+
+.venue-event-top {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.venue-event-meta {
+  font-size: 0.8rem;
+}
+
+.map-lists {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1rem;
+}
+
+.hotspot-chip-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.hotspot-item {
+  min-height: 40px;
+  padding: 0.4rem 0.85rem;
+  font-size: 0.84rem;
+}
+
+@media (max-width: 900px) {
+  .map-layout {
+    grid-template-columns: 1fr;
+  }
+  .map-lists {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 560px) {
+  .map-mode-switch {
+    display: flex;
+  }
+  .hide-on-mobile {
+    display: none;
+  }
+}

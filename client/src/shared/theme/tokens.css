@@ -1,11 +1,21 @@
+/* Self-hosted TeX Gyre Heros Bold (GUST Font License) for Helvetica Bold fallback */
+@font-face {
+  font-family: "TeX Gyre Heros";
+  src: url("/fonts/texgyreheros-bold.otf") format("opentype");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
 /* PEARL — House Party Disco Design Tokens (WCAG AA on solid panels) */
 :root {
   --bg-navy: #0b0a26;
-  --panel-bg: #14123b;
+  --bg-deep: #07061b;
+  --panel-bg: #131138;
   --panel-bg-elevated: #1c1950;
-  --panel-border: #3a3488;
+  --panel-border: #463ea3;
   --text-primary: #ffffff;
-  --text-muted: #d6d3ff;
+  --text-muted: #dedaff;
 
   --violet: #7b4dff;
   --pink: #ff4fb8;
@@ -13,8 +23,11 @@
   --yellow: #ffd84d;
 
   --font-sans: "Helvetica Neue", Helvetica, "TeX Gyre Heros", Arial, sans-serif;
-  --radius: 14px;
-  --shadow-card: 0 12px 32px rgba(0, 0, 0, 0.45);
+  --radius: 16px;
+  --radius-sm: 10px;
+  --shadow-card: 0 14px 36px rgba(0, 0, 0, 0.5);
+  --shadow-neon-pink: 0 0 28px rgba(255, 79, 184, 0.35);
+  --shadow-neon-cyan: 0 0 28px rgba(53, 230, 255, 0.32);
 }
 
 *,
@@ -23,7 +36,11 @@
   box-sizing: border-box;
 }
 
-html,
+html {
+  scroll-behavior: smooth;
+  overflow-x: clip;
+}
+
 body {
   margin: 0;
   padding: 0;
@@ -32,7 +49,32 @@ body {
   font-family: var(--font-sans);
   font-weight: 700;
   line-height: 1.45;
+  overflow-x: clip;
   -webkit-font-smoothing: antialiased;
+}
+
+h1,
+h2,
+h3,
+h4,
+p,
+a,
+span,
+li,
+button,
+input,
+select,
+textarea,
+th,
+td,
+label {
+  font-family: var(--font-sans);
+  font-weight: 700;
+}
+
+img {
+  display: block;
+  max-width: 100%;
 }
 
 a {
@@ -43,25 +85,18 @@ a {
 a:hover,
 a:focus-visible {
   text-decoration: underline;
-  outline: 2px solid var(--yellow);
+  outline: 3px solid var(--yellow);
   outline-offset: 2px;
-}
-
-button,
-input,
-select,
-textarea {
-  font-family: var(--font-sans);
-  font-weight: 700;
 }
 
 .pearl-shell {
   width: 100%;
-  max-width: 1080px;
+  max-width: 1140px;
   margin: 0 auto;
   padding: 1rem;
 }
 
+/* Solid high-contrast panel: text ALWAYS sits on solid dark navy, never on busy art */
 .pearl-panel {
   background: var(--panel-bg);
   border: 2px solid var(--panel-border);
@@ -70,22 +105,41 @@ textarea {
   box-shadow: var(--shadow-card);
 }
 
+.pearl-kicker {
+  margin: 0 0 0.35rem;
+  color: var(--yellow);
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  font-size: 0.78rem;
+}
+
+.pearl-muted {
+  color: var(--text-muted);
+}
+
 .pearl-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 0.4rem;
-  padding: 0.65rem 1.15rem;
+  gap: 0.45rem;
+  min-height: 44px;
+  padding: 0.65rem 1.2rem;
   border: 2px solid transparent;
   border-radius: 999px;
   cursor: pointer;
-  font-size: 0.95rem;
-  transition: transform 0.12s ease, opacity 0.12s ease;
+  font-size: 0.92rem;
+  letter-spacing: 0.01em;
+  transition: transform 0.14s ease, box-shadow 0.14s ease, background-color 0.14s ease;
 }
 
 .pearl-btn:focus-visible {
   outline: 3px solid var(--yellow);
   outline-offset: 2px;
+}
+
+.pearl-btn:hover {
+  text-decoration: none;
+  transform: translateY(-1px);
 }
 
 .pearl-btn:active {
@@ -102,39 +156,77 @@ textarea {
   color: #0b0a26;
 }
 
+.pearl-btn-yellow {
+  background: var(--yellow);
+  color: #0b0a26;
+}
+
 .pearl-btn-ghost {
-  background: transparent;
+  background: var(--bg-deep);
   color: var(--text-primary);
   border-color: var(--cyan);
 }
 
 .pearl-input {
   width: 100%;
+  min-height: 44px;
   padding: 0.65rem 0.85rem;
-  border-radius: 10px;
+  border-radius: var(--radius-sm);
   border: 2px solid var(--panel-border);
-  background: var(--bg-navy);
+  background: var(--bg-deep);
   color: var(--text-primary);
-  font-size: 0.95rem;
+  font-size: 0.92rem;
 }
 
 .pearl-input:focus-visible {
-  outline: 2px solid var(--cyan);
+  outline: 3px solid var(--yellow);
   border-color: var(--cyan);
 }
 
 .pearl-label {
   display: block;
   margin-bottom: 0.3rem;
-  font-size: 0.85rem;
+  font-size: 0.82rem;
   color: var(--text-muted);
+}
+
+.pearl-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.2rem 0.6rem;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  line-height: 1.25;
+}
+
+.pearl-chip-violet {
+  background: var(--violet);
+  color: #ffffff;
+}
+
+.pearl-chip-pink {
+  background: var(--pink);
+  color: #0b0a26;
+}
+
+.pearl-chip-cyan {
+  background: var(--cyan);
+  color: #0b0a26;
+}
+
+.pearl-chip-yellow {
+  background: var(--yellow);
+  color: #0b0a26;
 }
 
 .pearl-error {
   background: #3d122d;
   border: 2px solid var(--pink);
   color: #ffd6ee;
-  border-radius: 10px;
+  border-radius: var(--radius-sm);
   padding: 0.65rem 0.85rem;
   font-size: 0.9rem;
 }
@@ -143,16 +235,48 @@ textarea {
   background: #0d333d;
   border: 2px solid var(--cyan);
   color: #d6fbff;
-  border-radius: 10px;
+  border-radius: var(--radius-sm);
   padding: 0.65rem 0.85rem;
   font-size: 0.9rem;
 }
 
+/* Scroll reveal helper — gentle transform + opacity only for 60fps on phones */
+.pearl-reveal {
+  opacity: 0;
+  transform: translateY(20px);
+  transition: opacity 0.45s ease, transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.pearl-reveal.is-visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
 @media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
   *,
   *::before,
   *::after {
     animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+  }
+  .pearl-reveal {
+    opacity: 1 !important;
+    transform: none !important;
   }
 }

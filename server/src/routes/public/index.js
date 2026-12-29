@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { query } from '../../db/pool.js';
 import authRoutes from './authRoutes.js';
+import catalogRoutes from './catalogRoutes.js';
 
 const router = Router();
 
@@ -35,5 +36,6 @@ router.get('/clubs', async (_req, res, next) => {
 });
 
 router.use('/auth', authRoutes);
+router.use('/', catalogRoutes);
 
 export default router;

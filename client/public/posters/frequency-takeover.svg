@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 400" role="img" aria-label="frequency takeover artwork">
+  <defs>
+    <radialGradient id="frequencytakeover-bg" cx="50%" cy="48%" r="65%">
+      <stop offset="0%" stop-color="#7B4DFF" stop-opacity="0.34"/>
+      <stop offset="58%" stop-color="#17134A" stop-opacity="0.95"/>
+      <stop offset="100%" stop-color="#07061B"/>
+    </radialGradient>
+    <pattern id="frequencytakeover-grid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M 40 0 L 0 0 0 40" fill="none" stroke="#FFFFFF" stroke-opacity="0.055" stroke-width="1"/>
+    </pattern>
+  </defs>
+  <rect width="640" height="400" fill="#0B0A26"/>
+  <rect width="640" height="400" fill="url(#frequencytakeover-bg)"/>
+  <rect width="640" height="400" fill="url(#frequencytakeover-grid)"/>
+  
+        <rect x="28" y="137.0" width="22" height="126" rx="11" fill="#7B4DFF" fill-opacity="0.72"/><rect x="66" y="108.0" width="22" height="184" rx="11" fill="#35E6FF" fill-opacity="0.72"/><rect x="104" y="92.5" width="22" height="215" rx="11" fill="#FFD84D" fill-opacity="0.72"/><rect x="142" y="98.0" width="22" height="204" rx="11" fill="#7B4DFF" fill-opacity="0.72"/><rect x="180" y="122.0" width="22" height="156" rx="11" fill="#35E6FF" fill-opacity="0.72"/><rect x="218" y="153.0" width="22" height="94" rx="11" fill="#FFD84D" fill-opacity="0.72"/><rect x="256" y="176.0" width="22" height="48" rx="11" fill="#7B4DFF" fill-opacity="0.72"/><rect x="294" y="181.0" width="22" height="38" rx="11" fill="#35E6FF" fill-opacity="0.72"/><rect x="332" y="165.5" width="22" height="69" rx="11" fill="#FFD84D" fill-opacity="0.72"/><rect x="370" y="136.0" width="22" height="128" rx="11" fill="#7B4DFF" fill-opacity="0.72"/><rect x="408" y="107.5" width="22" height="185" rx="11" fill="#35E6FF" fill-opacity="0.72"/><rect x="446" y="92.5" width="22" height="215" rx="11" fill="#FFD84D" fill-opacity="0.72"/><rect x="484" y="98.5" width="22" height="203" rx="11" fill="#7B4DFF" fill-opacity="0.72"/><rect x="522" y="122.5" width="22" height="155" rx="11" fill="#35E6FF" fill-opacity="0.72"/><rect x="560" y="153.5" width="22" height="93" rx="11" fill="#FFD84D" fill-opacity="0.72"/><rect x="598" y="176.5" width="22" height="47" rx="11" fill="#7B4DFF" fill-opacity="0.72"/>
+        
+    <defs>
+      <linearGradient id="frequencytakeover-cd" x1="0%" y1="0%" x2="100%" y2="100%">
+        <stop offset="0%" stop-color="#35E6FF"/>
+        <stop offset="35%" stop-color="#FFFFFF"/>
+        <stop offset="62%" stop-color="#FFD84D"/>
+        <stop offset="100%" stop-color="#7B4DFF"/>
+      </linearGradient>
+    </defs>
+    <circle cx="320" cy="200" r="116" fill="url(#frequencytakeover-cd)" fill-opacity="0.92"/>
+    <polygon points="320,200 215.6,165.2 279.4,89.80000000000001" fill="#0B0A26" fill-opacity="0.22"/>
+    <polygon points="320,200 424.4,234.8 360.6,310.2" fill="#FFFFFF" fill-opacity="0.35"/>
+    <circle cx="320" cy="200" r="78.9" fill="none" stroke="#0B0A26" stroke-opacity="0.22" stroke-width="1.5"/>
+    <circle cx="320" cy="200" r="36.0" fill="#1B1752" stroke="#FFFFFF" stroke-opacity="0.7" stroke-width="2"/>
+    <circle cx="320" cy="200" r="18.6" fill="#0B0A26"/>
+        <path d="M115,68 Q115,90 137,90 Q115,90 115,112 Q115,90 93,90 Q115,90 115,68 Z" fill="#FFD84D"/><path d="M525,288 Q525,310 547,310 Q525,310 525,332 Q525,310 503,310 Q525,310 525,288 Z" fill="#FF4FB8"/>
+</svg>

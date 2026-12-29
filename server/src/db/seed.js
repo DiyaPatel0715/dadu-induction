@@ -539,13 +539,14 @@ async function seed() {
     for (const ev of EVENTS) {
       const evRes = await client.query(
         `INSERT INTO events
-           (slug, title, club_id, co_organiser, description, is_team_event, max_team_size,
+           (slug, title, club_id, co_organiser, description, poster_url, is_team_event, max_team_size,
             capacity, wallet_mode, entry_fee_paise, is_concert, billing_tier, is_published)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, TRUE)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, TRUE)
          ON CONFLICT (slug) DO UPDATE SET
            title = EXCLUDED.title,
            co_organiser = EXCLUDED.co_organiser,
            description = EXCLUDED.description,
+           poster_url = EXCLUDED.poster_url,
            capacity = EXCLUDED.capacity,
            wallet_mode = EXCLUDED.wallet_mode,
            entry_fee_paise = EXCLUDED.entry_fee_paise,
@@ -558,6 +559,7 @@ async function seed() {
           clubIds[ev.club],
           ev.co_organiser || null,
           ev.description,
+          `/posters/${ev.slug}.svg`,
           Boolean(ev.is_team_event),
           ev.max_team_size || null,
           ev.capacity,

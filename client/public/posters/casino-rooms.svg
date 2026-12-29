@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 400" role="img" aria-label="casino rooms artwork">
+  <defs>
+    <radialGradient id="casinorooms-bg" cx="50%" cy="48%" r="65%">
+      <stop offset="0%" stop-color="#FFD84D" stop-opacity="0.34"/>
+      <stop offset="58%" stop-color="#17134A" stop-opacity="0.95"/>
+      <stop offset="100%" stop-color="#07061B"/>
+    </radialGradient>
+    <pattern id="casinorooms-grid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M 40 0 L 0 0 0 40" fill="none" stroke="#FFFFFF" stroke-opacity="0.055" stroke-width="1"/>
+    </pattern>
+  </defs>
+  <rect width="640" height="400" fill="#0B0A26"/>
+  <rect width="640" height="400" fill="url(#casinorooms-bg)"/>
+  <rect width="640" height="400" fill="url(#casinorooms-grid)"/>
+  
+        
+          <circle cx="205" cy="215" r="92" fill="#FF4FB8" stroke="#FFFFFF" stroke-width="6"/>
+          <circle cx="205" cy="215" r="74" fill="none" stroke="#0B0A26" stroke-width="14" stroke-dasharray="18 18"/>
+          <circle cx="205" cy="215" r="56" fill="#0B0A26" stroke="#FFFFFF" stroke-width="3"/>
+          <circle cx="435" cy="205" r="92" fill="#7B4DFF" stroke="#FFFFFF" stroke-width="6"/>
+          <circle cx="435" cy="205" r="74" fill="none" stroke="#0B0A26" stroke-width="14" stroke-dasharray="18 18"/>
+          <circle cx="435" cy="205" r="56" fill="#0B0A26" stroke="#FFFFFF" stroke-width="3"/>
+          <circle cx="320" cy="185" r="104" fill="#FFD84D" stroke="#FFFFFF" stroke-width="6"/>
+          <circle cx="320" cy="185" r="86" fill="none" stroke="#0B0A26" stroke-width="14" stroke-dasharray="18 18"/>
+          <circle cx="320" cy="185" r="68" fill="#0B0A26" stroke="#FFFFFF" stroke-width="3"/>
+        <polygon points="320,145 352,185 320,225 288,185" fill="#FFD84D"/>
+</svg>

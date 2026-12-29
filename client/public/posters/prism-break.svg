@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 400" role="img" aria-label="prism break artwork">
+  <defs>
+    <radialGradient id="prismbreak-bg" cx="50%" cy="48%" r="65%">
+      <stop offset="0%" stop-color="#FF4FB8" stop-opacity="0.34"/>
+      <stop offset="58%" stop-color="#17134A" stop-opacity="0.95"/>
+      <stop offset="100%" stop-color="#07061B"/>
+    </radialGradient>
+    <pattern id="prismbreak-grid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M 40 0 L 0 0 0 40" fill="none" stroke="#FFFFFF" stroke-opacity="0.055" stroke-width="1"/>
+    </pattern>
+  </defs>
+  <rect width="640" height="400" fill="#0B0A26"/>
+  <rect width="640" height="400" fill="url(#prismbreak-bg)"/>
+  <rect width="640" height="400" fill="url(#prismbreak-grid)"/>
+  
+        <polygon points="0,120 320,175 0,240" fill="#35E6FF" fill-opacity="0.28"/>
+        <polygon points="320,175 640,70 640,140" fill="#FF4FB8" fill-opacity="0.65"/>
+        <polygon points="320,175 640,140 640,210" fill="#FFD84D" fill-opacity="0.65"/>
+        <polygon points="320,175 640,210 640,290" fill="#35E6FF" fill-opacity="0.65"/>
+        <polygon points="320,175 640,290 640,350" fill="#7B4DFF" fill-opacity="0.65"/>
+        <polygon points="320,68 455,308 185,308" fill="#18144E" stroke="#FFFFFF" stroke-width="6"/>
+        <polygon points="320,108 420,285 220,285" fill="none" stroke="#FF4FB8" stroke-width="4"/>
+        <path d="M320,169 Q320,195 346,195 Q320,195 320,221 Q320,195 294,195 Q320,195 320,169 Z" fill="#FFFFFF"/>
+</svg>

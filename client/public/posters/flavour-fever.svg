@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 400" role="img" aria-label="flavour fever artwork">
+  <defs>
+    <radialGradient id="flavourfever-bg" cx="50%" cy="48%" r="65%">
+      <stop offset="0%" stop-color="#FFD84D" stop-opacity="0.34"/>
+      <stop offset="58%" stop-color="#17134A" stop-opacity="0.95"/>
+      <stop offset="100%" stop-color="#07061B"/>
+    </radialGradient>
+    <pattern id="flavourfever-grid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M 40 0 L 0 0 0 40" fill="none" stroke="#FFFFFF" stroke-opacity="0.055" stroke-width="1"/>
+    </pattern>
+  </defs>
+  <rect width="640" height="400" fill="#0B0A26"/>
+  <rect width="640" height="400" fill="url(#flavourfever-bg)"/>
+  <rect width="640" height="400" fill="url(#flavourfever-grid)"/>
+  
+        <path d="M230,220 Q200,150 245,105 T230,45" fill="none" stroke="#7B4DFF" stroke-width="10" stroke-linecap="round"/>
+        <path d="M320,210 Q290,135 335,85 T320,30" fill="none" stroke="#FF4FB8" stroke-width="10" stroke-linecap="round"/>
+        <path d="M410,220 Q380,150 425,105 T410,45" fill="none" stroke="#FFD84D" stroke-width="10" stroke-linecap="round"/>
+        <ellipse cx="320" cy="252" rx="160" ry="38" fill="#FFD84D" stroke="#FFFFFF" stroke-width="4"/>
+        <path d="M160,252 C160,348 480,348 480,252 Z" fill="#FF4FB8" stroke="#FFFFFF" stroke-width="4"/>
+        <path d="M120,165 Q120,185 140,185 Q120,185 120,205 Q120,185 100,185 Q120,185 120,165 Z" fill="#35E6FF"/><path d="M520,153 Q520,175 542,175 Q520,175 520,197 Q520,175 498,175 Q520,175 520,153 Z" fill="#FFD84D"/>
+</svg>

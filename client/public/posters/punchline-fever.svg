@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 400" role="img" aria-label="punchline fever artwork">
+  <defs>
+    <radialGradient id="punchlinefever-bg" cx="50%" cy="48%" r="65%">
+      <stop offset="0%" stop-color="#FFD84D" stop-opacity="0.34"/>
+      <stop offset="58%" stop-color="#17134A" stop-opacity="0.95"/>
+      <stop offset="100%" stop-color="#07061B"/>
+    </radialGradient>
+    <pattern id="punchlinefever-grid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M 40 0 L 0 0 0 40" fill="none" stroke="#FFFFFF" stroke-opacity="0.055" stroke-width="1"/>
+    </pattern>
+  </defs>
+  <rect width="640" height="400" fill="#0B0A26"/>
+  <rect width="640" height="400" fill="url(#punchlinefever-bg)"/>
+  <rect width="640" height="400" fill="url(#punchlinefever-grid)"/>
+  
+        <polygon points="320,0 140,400 500,400" fill="#FFD84D" fill-opacity="0.28"/>
+        <rect x="278" y="95" width="84" height="130" rx="42" fill="#FFD84D" stroke="#FFFFFF" stroke-width="5"/>
+        <path d="M250,185 C250,265 390,265 390,185" fill="none" stroke="#35E6FF" stroke-width="10" stroke-linecap="round"/>
+        <line x1="320" y1="248" x2="320" y2="338" stroke="#FFFFFF" stroke-width="10" stroke-linecap="round"/>
+        <line x1="255" y1="338" x2="385" y2="338" stroke="#FF4FB8" stroke-width="12" stroke-linecap="round"/>
+        <path d="M165,89 Q165,115 191,115 Q165,115 165,141 Q165,115 139,115 Q165,115 165,89 Z" fill="#FF4FB8"/><path d="M480,123 Q480,145 502,145 Q480,145 480,167 Q480,145 458,145 Q480,145 480,123 Z" fill="#35E6FF"/>
+</svg>

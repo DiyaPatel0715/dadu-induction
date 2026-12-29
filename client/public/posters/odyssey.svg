@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 400" role="img" aria-label="odyssey artwork">
+  <defs>
+    <radialGradient id="odyssey-bg" cx="50%" cy="48%" r="65%">
+      <stop offset="0%" stop-color="#35E6FF" stop-opacity="0.34"/>
+      <stop offset="58%" stop-color="#17134A" stop-opacity="0.95"/>
+      <stop offset="100%" stop-color="#07061B"/>
+    </radialGradient>
+    <pattern id="odyssey-grid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M 40 0 L 0 0 0 40" fill="none" stroke="#FFFFFF" stroke-opacity="0.055" stroke-width="1"/>
+    </pattern>
+  </defs>
+  <rect width="640" height="400" fill="#0B0A26"/>
+  <rect width="640" height="400" fill="url(#odyssey-bg)"/>
+  <rect width="640" height="400" fill="url(#odyssey-grid)"/>
+  
+        <rect x="272" y="170.24" width="96" height="59.519999999999996" rx="18" fill="none" stroke="#35E6FF" stroke-width="5" stroke-opacity="0.95" transform="rotate(0 320 200)"/><rect x="228" y="142.96" width="184" height="114.08" rx="18" fill="none" stroke="#7B4DFF" stroke-width="5" stroke-opacity="0.85" transform="rotate(7 320 200)"/><rect x="184" y="115.68" width="272" height="168.64" rx="18" fill="none" stroke="#FFD84D" stroke-width="5" stroke-opacity="0.75" transform="rotate(14 320 200)"/><rect x="140" y="88.4" width="360" height="223.2" rx="18" fill="none" stroke="#35E6FF" stroke-width="5" stroke-opacity="0.65" transform="rotate(21 320 200)"/><rect x="96" y="61.120000000000005" width="448" height="277.76" rx="18" fill="none" stroke="#7B4DFF" stroke-width="5" stroke-opacity="0.55" transform="rotate(28 320 200)"/><rect x="52" y="33.84" width="536" height="332.32" rx="18" fill="none" stroke="#FFD84D" stroke-width="5" stroke-opacity="0.45" transform="rotate(35 320 200)"/><rect x="8" y="6.560000000000002" width="624" height="386.88" rx="18" fill="none" stroke="#35E6FF" stroke-width="5" stroke-opacity="0.35" transform="rotate(42 320 200)"/>
+        <circle cx="320" cy="200" r="32" fill="#FFFFFF"/>
+        <path d="M320,138 Q320,200 382,200 Q320,200 320,262 Q320,200 258,200 Q320,200 320,138 Z" fill="#FFD84D"/>
+</svg>

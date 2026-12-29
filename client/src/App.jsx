@@ -5,6 +5,8 @@ import { ClubHomePage } from './roles/club/pages/ClubHomePage/index.jsx';
 import { GuestHomePage } from './roles/guest/pages/GuestHomePage/index.jsx';
 import { HomePage } from './roles/public/pages/HomePage/index.jsx';
 import { LoginPage } from './roles/public/pages/LoginPage/index.jsx';
+import { MapPage } from './roles/public/pages/MapPage/index.jsx';
+import { SchedulePage } from './roles/public/pages/SchedulePage/index.jsx';
 import { VendorHomePage } from './roles/vendor/pages/VendorHomePage/index.jsx';
 import { NavBar } from './shared/components/NavBar.jsx';
 import { ProtectedRoute } from './shared/components/ProtectedRoute.jsx';
@@ -17,6 +19,8 @@ export function App() {
         <NavBar />
         <Routes>
           <Route path="/" element={<HomePage />} />
+          <Route path="/schedule" element={<SchedulePage />} />
+          <Route path="/map" element={<MapPage />} />
           <Route path="/login" element={<LoginPage />} />
           <Route path="/guest" element={<GuestHomePage />} />
 
