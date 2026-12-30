@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { apiFetch } from '../../../../shared/api/client.js';
 import { useAuth } from '../../../../shared/hooks/useAuth.jsx';
 import './AdminHomePage.css';
@@ -62,8 +63,10 @@ export function AdminHomePage() {
         <h1>{user.name}</h1>
         <p className="admin-copy">
           Create club, vendor, and admin accounts below (public sign-up is restricted to attendees only).
-          Live dashboard, bookings queue, schedule editor, and guests arrive in Stages 4–6.
         </p>
+        <Link to="/admin/bookings" className="pearl-btn pearl-btn-primary">
+          Room Booking Approvals &amp; Calendar
+        </Link>
       </section>
 
       <div className="admin-grid">

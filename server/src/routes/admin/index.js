@@ -4,6 +4,7 @@ import { query } from '../../db/pool.js';
 import { requireAuth, requireRole } from '../../middleware/auth.js';
 import { validate } from '../../middleware/validate.js';
 import { createUserByAdmin, serializeUser } from '../../services/authService.js';
+import bookingRoutes from './bookingRoutes.js';
 
 const router = Router();
 
@@ -52,5 +53,7 @@ router.post('/users', validate(createUserSchema), async (req, res, next) => {
     next(err);
   }
 });
+
+router.use('/', bookingRoutes);
 
 export default router;

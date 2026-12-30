@@ -397,3 +397,61 @@ This log documents every prompt verbatim, the date/time, plan, changes made, fai
 
 ### What Failed / Issues Found & How Fixed
 - Multiple `MirrorballIcon` instances on the same page (`DiscoBackdrop` + `HomePage`) would have shared the same static `<clipPath id>` — switched to `useId()` so every instance has a unique ID.
+
+---
+
+## Entry 7 — 2026-12-30 15:42 IST
+
+### User Prompt (verbatim)
+> The design round is accepted. Build Stage 4 (room booking) next, not Stage 3.
+>
+> Include the availability calendar, request then approve/reject with a reason,
+> purpose, time slot, headcount and requirements, for club and admin users. Reject
+> headcount above room capacity, end before start and past-dated requests (respect
+> demo_mode where needed). Show a clear message when there is a clash.
+>
+> Run a test with simultaneous overlapping approvals, plus back-to-back and
+> cross-midnight bookings, and show me the actual output. Commit, push, log it in
+> AI_LOG.md and give me short manual test steps. Stop after Stage 4.
+
+### Plan
+1. Upgrade `server/src/services/bookingService.js` with listing (incl. `has_approved_clash` and cross-midnight half-open overlap query), bookable-venue lookup, capacity check, end-after-start check, past-date check (respecting `demo_mode` inside the fest window), required rejection reason, Postgres `23P01` → HTTP `409 BOOKING_CONFLICT`, audit logging, and cancellation.
+2. Add role-split booking routes: `server/src/routes/club/bookingRoutes.js` and `server/src/routes/admin/bookingRoutes.js`.
+3. Add shared `BookingCalendar` component (`client/src/shared/components/BookingCalendar.{jsx,css}`) used by both Club and Admin pages, plus `formatDateIST` helper in `time.js` to prevent UTC date shift near midnight.
+4. Add `client/src/roles/club/pages/ClubBookingsPage/` and `client/src/roles/admin/pages/AdminBookingsPage/`, link from `ClubHomePage` and `AdminHomePage`, wire routes in `App.jsx`.
+5. Fix `server/src/config/env.js` to always load `server/.env` regardless of CWD.
+6. Write and run `server/src/scripts/testStage4Bookings.js` against live PostgreSQL 17 covering all validations, simultaneous overlapping approvals, back-to-back handoff, and cross-midnight bookings.
+7. Verify `vite build`, syntax checks, Stage 1 regression tests, commit locally, and push to `origin/master`.
+
+### What Changed
+- `server/src/config/env.js`: loads `server/.env` via `fileURLToPath` so scripts work from any CWD.
+- `server/src/services/bookingService.js`: added `listBookings`, `listBookableVenues`, full server validations (`VENUE_NOT_BOOKABLE`, `HEADCOUNT_EXCEEDS_CAPACITY`, `INVALID_TIME_RANGE`, `PAST_DATE_BOOKING`, `REASON_REQUIRED`, `BOOKING_CONFLICT` from `23P01`), audit logging, and `cancelBooking`.
+- `server/src/routes/club/bookingRoutes.js` + `server/src/routes/admin/bookingRoutes.js`, mounted in their respective `index.js` routers.
+- `server/src/scripts/testStage4Bookings.js`: live Postgres concurrency & edge-case suite.
+- `client/src/shared/utils/time.js`: added `formatDateIST`.
+- `client/src/shared/components/BookingCalendar.{jsx,css}`.
+- `client/src/roles/club/pages/ClubBookingsPage/{index.jsx,ClubBookingsPage.css}` + link in `ClubHomePage`.
+- `client/src/roles/admin/pages/AdminBookingsPage/{index.jsx,AdminBookingsPage.css}` + link in `AdminHomePage`.
+- `client/src/App.jsx`: wired `/club/bookings` and `/admin/bookings`.
+
+### Actual Stage 4 Postgres Test Output
+```text
+[PASS] Non-bookable parent D Block rejected (VENUE_NOT_BOOKABLE)
+[PASS] Headcount 601 > capacity 600 rejected (HEADCOUNT_EXCEEDS_CAPACITY)
+[PASS] End time before start time rejected (INVALID_TIME_RANGE)
+[PASS] Past-dated request rejected (PAST_DATE_BOOKING)
+[PASS] Reject requires reason and stores review_note
+--- Simultaneous overlapping approval results ---
+  Approval A: FULFILLED -> status=approved ([TEST-S4] Concurrent A)
+  Approval B: REJECTED  -> HTTP 409 BOOKING_CONFLICT: Clash detected: another approved booking already occupies this room during that time slot.
+[PASS] Simultaneous overlapping approvals: 1 won, 1 blocked by Postgres EXCLUDE (409)
+[PASS] Back-to-back booking approved cleanly (2027-01-26T06:30:00.000Z handoff)
+[PASS] Cross-midnight [22:00–02:00) blocked [01:00–03:00) overlap and allowed [02:00–04:00) handoff
+
+ALL STAGE 4 BOOKING TESTS PASSED.
+```
+
+### What Failed / Issues Found & How Fixed
+- Caught potential UTC day shift on `b.starts_at.slice(0, 10)` in booking lists near midnight — replaced with `formatDateIST(b.starts_at)` using `Asia/Kolkata`.
+- `testStage4Bookings.js` initially timed out inside the sandbox trying to reach host Postgres `5432`; re-ran outside the sandbox and all tests passed cleanly.
+- `vite build` clean in 3.02s; Stage 1 regression tests PASS.

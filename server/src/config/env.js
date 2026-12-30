@@ -1,4 +1,8 @@
-import 'dotenv/config';
+import dotenv from 'dotenv';
+import { fileURLToPath } from 'node:url';
+
+// Always load server/.env regardless of whether node is invoked from repo root or server/
+dotenv.config({ path: fileURLToPath(new URL('../../.env', import.meta.url)) });
 
 const isProd = process.env.NODE_ENV === 'production';
 

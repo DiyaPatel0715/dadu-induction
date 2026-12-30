@@ -25,6 +25,17 @@ export function formatTimeIST(isoInstant) {
   }).format(date);
 }
 
+/** Formats a TIMESTAMPTZ instant as an IST calendar date (never shifts near midnight). */
+export function formatDateIST(isoInstant) {
+  if (!isoInstant) return '';
+  return new Intl.DateTimeFormat('en-IN', {
+    timeZone: 'Asia/Kolkata',
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  }).format(new Date(isoInstant));
+}
+
 /** Formats session slot; midnight end displays as 24:00 for festival clarity. */
 export function formatSessionRange(startsAt, endsAt, isOvernight = false) {
   const s = formatTimeIST(startsAt);

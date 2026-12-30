@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom';
 import { useAuth } from '../../../../shared/hooks/useAuth.jsx';
 import './ClubHomePage.css';
 
@@ -12,8 +13,12 @@ export function ClubHomePage() {
           Signed in as <strong>{user.name}</strong> ({user.role}).
         </p>
         <p className="club-copy">
-          Room bookings, live registrations + CSV export, event QR check-ins, and paid-event coupon redemption arrive in Stages 3–5.
+          Check room availability and request auditoriums/sub-rooms for your club events.
+          Registrations + CSV export, check-ins, and paid-event coupon redemption arrive in Stages 3 &amp; 5.
         </p>
+        <Link to="/club/bookings" className="pearl-btn pearl-btn-primary">
+          Room Bookings &amp; Calendar
+        </Link>
       </section>
     </main>
   );

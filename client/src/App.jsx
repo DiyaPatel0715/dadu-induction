@@ -1,6 +1,8 @@
 import { BrowserRouter, Route, Routes } from 'react-router-dom';
+import { AdminBookingsPage } from './roles/admin/pages/AdminBookingsPage/index.jsx';
 import { AdminHomePage } from './roles/admin/pages/AdminHomePage/index.jsx';
 import { AttendeeHomePage } from './roles/attendee/pages/AttendeeHomePage/index.jsx';
+import { ClubBookingsPage } from './roles/club/pages/ClubBookingsPage/index.jsx';
 import { ClubHomePage } from './roles/club/pages/ClubHomePage/index.jsx';
 import { GuestHomePage } from './roles/guest/pages/GuestHomePage/index.jsx';
 import { HomePage } from './roles/public/pages/HomePage/index.jsx';
@@ -45,6 +47,14 @@ export function App() {
                 }
               />
               <Route
+                path="/club/bookings"
+                element={
+                  <ProtectedRoute allowedRoles={['club', 'admin']}>
+                    <ClubBookingsPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
                 path="/vendor"
                 element={
                   <ProtectedRoute allowedRoles={['vendor', 'admin']}>
@@ -57,6 +67,14 @@ export function App() {
                 element={
                   <ProtectedRoute allowedRoles={['admin']}>
                     <AdminHomePage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/admin/bookings"
+                element={
+                  <ProtectedRoute allowedRoles={['admin']}>
+                    <AdminBookingsPage />
                   </ProtectedRoute>
                 }
               />

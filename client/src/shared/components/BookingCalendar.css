@@ -1,0 +1,176 @@
+.bcal-wrap {
+  display: grid;
+  gap: 0.85rem;
+}
+
+.bcal-top {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 0.75rem;
+}
+
+.bcal-title {
+  margin: 0;
+  color: var(--cyan);
+  font-size: 1.35rem;
+}
+
+.bcal-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.bcal-day-pills {
+  display: flex;
+  gap: 0.35rem;
+}
+
+.bcal-pill {
+  min-height: 38px;
+  padding: 0.35rem 0.75rem;
+  font-size: 0.8rem;
+}
+
+.bcal-date-input,
+.bcal-venue-select {
+  width: auto;
+  min-height: 38px;
+  padding: 0.35rem 0.65rem;
+  font-size: 0.84rem;
+}
+
+.bcal-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+
+.bcal-swatch {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  margin-right: 0.35rem;
+  vertical-align: middle;
+}
+
+.sw-approved {
+  background: var(--violet);
+}
+
+.sw-pending {
+  background: var(--yellow);
+}
+
+.sw-clash {
+  background: var(--pink);
+  border: 2px dashed #ffffff;
+}
+
+.bcal-scroll {
+  overflow-x: auto;
+  padding-bottom: 0.35rem;
+}
+
+.bcal-grid {
+  min-width: 780px;
+  display: grid;
+  gap: 0.45rem;
+}
+
+.bcal-row {
+  display: grid;
+  grid-template-columns: 185px 1fr;
+  gap: 0.65rem;
+  align-items: center;
+}
+
+.bcal-room-col {
+  display: grid;
+  font-size: 0.82rem;
+}
+
+.bcal-cap {
+  color: var(--text-muted);
+  font-size: 0.72rem;
+}
+
+.bcal-track {
+  position: relative;
+  min-height: 44px;
+  background: var(--bg-deep);
+  border: 1px solid var(--panel-border);
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.bcal-ticks {
+  min-height: 24px;
+  background: transparent;
+  border: 0;
+}
+
+.bcal-tick {
+  position: absolute;
+  top: 2px;
+  transform: translateX(-50%);
+  font-size: 0.7rem;
+  color: var(--text-muted);
+}
+
+.bcal-free {
+  position: absolute;
+  left: 0.65rem;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 0.76rem;
+  color: rgba(222, 218, 255, 0.45);
+}
+
+.bcal-bar {
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  border: 1.5px solid #0b0a26;
+  border-radius: 6px;
+  padding: 0 0.4rem;
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+  overflow: hidden;
+  text-align: left;
+}
+
+.bcal-bar:focus-visible {
+  outline: 3px solid var(--yellow);
+  z-index: 4;
+}
+
+.bcal-bar-label {
+  font-size: 0.72rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.bcal-bar-approved {
+  background: var(--violet);
+  color: #ffffff;
+}
+
+.bcal-bar-pending {
+  background: var(--yellow);
+  color: #0b0a26;
+}
+
+.bcal-bar-clash {
+  background: var(--pink);
+  color: #0b0a26;
+  border: 2px dashed #ffffff;
+}
