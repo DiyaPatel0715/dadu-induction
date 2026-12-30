@@ -14,7 +14,7 @@ const VENUE_LABELS = {
   'venue-amphitheatre': 'Amphitheatre',
   'venue-audi': 'Auditorium',
   'venue-b-block': 'B Block',
-  'venue-d-block': 'D Block (4 sub-rooms)',
+  'venue-d-block': 'D Block (4 rooms)',
   'venue-gate': 'Main Gate',
   'venue-lib-lawns': 'Lib Lawns',
   'venue-library': 'Library',
@@ -279,8 +279,7 @@ export function MapPage() {
           <p className="pearl-kicker">Interactive Campus Map · Not to scale</p>
           <h1 className="map-title">Venues &amp; Food Stalls</h1>
           <p className="pearl-muted map-sub">
-            Click, tap, or press Tab + Enter on any <code>venue-*</code> or <code>stall-*</code> shape.
-            Pinch or use + / − to zoom on phones.
+            Tap any venue, stage, or food stall to see events or menus. Pinch or use + / − to zoom on phones.
           </p>
         </div>
         <div className="map-header-actions">
@@ -395,9 +394,6 @@ export function MapPage() {
                   </li>
                 ))}
               </ul>
-              <p className="pearl-muted detail-note">
-                Coupon wallet QR payment (server-priced totals) launches in Stage 5.
-              </p>
             </>
           )}
 
@@ -406,7 +402,7 @@ export function MapPage() {
               <div className="detail-badges">
                 <span className="pearl-chip pearl-chip-violet">Venue</span>
                 {selectedId === 'venue-d-block' && (
-                  <span className="pearl-chip pearl-chip-yellow">4 Sub-rooms</span>
+                  <span className="pearl-chip pearl-chip-yellow">4 Rooms</span>
                 )}
                 {selectedId === 'venue-stage' && (
                   <span className="pearl-chip pearl-chip-pink">Main Stage</span>

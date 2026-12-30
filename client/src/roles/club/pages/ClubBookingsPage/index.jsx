@@ -114,7 +114,7 @@ export function ClubBookingsPage() {
             <p className="pearl-kicker">Club Bookings · {user.clubName || 'Admin'}</p>
             <h1 className="cbook-title">Room &amp; Auditorium Requests</h1>
             <p className="pearl-muted cbook-sub">
-              Check live availability below. Requests go to admin for approval; database exclusion constraints prevent any double-booking.
+              Pick an open room and time slot. Admins approve requests and double-bookings are prevented automatically.
             </p>
           </div>
           <Link to="/club" className="pearl-btn pearl-btn-ghost">← Club Home</Link>
@@ -159,7 +159,7 @@ export function ClubBookingsPage() {
 
             <form onSubmit={handleSubmit} className="cbook-form">
               <div>
-                <label className="pearl-label" htmlFor="bk-venue">Room (parent D Block is split into sub-rooms)</label>
+                <label className="pearl-label" htmlFor="bk-venue">Room</label>
                 <select
                   id="bk-venue"
                   className="pearl-input"

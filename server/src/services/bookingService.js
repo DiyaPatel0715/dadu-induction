@@ -208,7 +208,7 @@ export async function decideBooking({ bookingId, decision, reviewNote = '', admi
       if (err?.code === '23P01') {
         throw new HttpError(
           409,
-          'Clash detected: another approved booking already occupies this room during that time slot.',
+          'That room is already booked for this time.',
           'BOOKING_CONFLICT'
         );
       }

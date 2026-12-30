@@ -16,7 +16,7 @@ export function errorHandler(err, _req, res, _next) {
   // PostgreSQL error codes
   if (err?.code === '23P01') {
     return res.status(409).json({
-      error: 'Time slot conflicts with an existing approved booking for this venue.',
+      error: 'That room is already booked for this time.',
       code: 'BOOKING_CONFLICT',
     });
   }

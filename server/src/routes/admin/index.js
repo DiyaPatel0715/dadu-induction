@@ -24,6 +24,72 @@ router.get('/me', (req, res) => {
   res.json({ scope: 'admin', user: serializeUser(req.user) });
 });
 
+// Read-only overview counts and queues backed purely by live database queries.
+router.get('/overview', async (_req, res, next) => {
+  try {
+    const todayIst = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());
+    const dayStart = `${todayIst}T00:00:00+05:30`;
+    const dayEnd = `${todayIst}T23:59:59+05:30`;
+
+    const [countsRes, pendingRes, todayRes, annRes] = await Promise.all([
+      query(`
+        SELECT
+          (SELECT COUNT(*)::int FROM events WHERE is_published = TRUE) AS events_count,
+          (SELECT COUNT(*)::int FROM clubs) AS clubs_count,
+          (SELECT COUNT(*)::int FROM users) AS users_count,
+          (SELECT COUNT(*)::int FROM stalls) AS stalls_count,
+          (SELECT COUNT(*)::int FROM room_bookings WHERE status = 'pending') AS pending_bookings_count
+      `),
+      query(`
+        SELECT b.id, b.purpose, b.starts_at, b.ends_at, b.headcount, b.requirements,
+               v.name AS venue_name, v.capacity AS venue_capacity,
+               c.name AS club_name,
+               EXISTS (
+                 SELECT 1 FROM room_bookings other
+                 WHERE other.id <> b.id
+                   AND other.venue_id = b.venue_id
+                   AND other.status = 'approved'
+                   AND tstzrange(other.starts_at, other.ends_at, '[)') && tstzrange(b.starts_at, b.ends_at, '[)')
+               ) AS has_approved_clash
+        FROM room_bookings b
+        JOIN venues v ON v.id = b.venue_id
+        LEFT JOIN clubs c ON c.id = b.club_id
+        WHERE b.status = 'pending'
+        ORDER BY b.starts_at ASC
+        LIMIT 6
+      `),
+      query(
+        `SELECT b.id, b.purpose, b.starts_at, b.ends_at, b.status,
+                v.name AS venue_name, c.name AS club_name
+         FROM room_bookings b
+         JOIN venues v ON v.id = b.venue_id
+         LEFT JOIN clubs c ON c.id = b.club_id
+         WHERE b.status IN ('approved', 'pending')
+           AND tstzrange(b.starts_at, b.ends_at, '[)') && tstzrange($1, $2, '[)')
+         ORDER BY b.starts_at ASC`,
+        [dayStart, dayEnd]
+      ),
+      query(`
+        SELECT a.id, a.title, a.body, a.severity, a.created_at, v.name AS venue_name
+        FROM announcements a
+        LEFT JOIN venues v ON v.id = a.venue_id
+        ORDER BY a.created_at DESC
+        LIMIT 4
+      `),
+    ]);
+
+    res.json({
+      todayDate: todayIst,
+      counts: countsRes.rows[0],
+      pendingBookings: pendingRes.rows,
+      todayBookings: todayRes.rows,
+      announcements: annRes.rows,
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
 router.get('/users', async (_req, res, next) => {
   try {
     const r = await query(

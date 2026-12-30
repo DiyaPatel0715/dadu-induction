@@ -1,25 +1,41 @@
-.admin-home {
-  padding-top: 1.5rem;
+.adm-side-stack {
   display: grid;
   gap: 1rem;
 }
 
-.admin-kicker {
-  margin: 0;
-  color: var(--cyan);
-  text-transform: uppercase;
-  font-size: 0.8rem;
-  letter-spacing: 0.08em;
+.adm-clash-row {
+  border-color: var(--pink);
 }
 
-.admin-copy {
-  color: var(--text-muted);
+.adm-badges {
+  display: flex;
+  gap: 0.35rem;
 }
 
-.admin-grid {
-  display: grid;
-  grid-template-columns: 1fr 1.3fr;
-  gap: 1rem;
+.adm-quick-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  margin-top: 0.25rem;
+  align-items: center;
+}
+
+.adm-note-input {
+  flex: 1;
+  min-width: 170px;
+  min-height: 38px;
+  padding: 0.35rem 0.65rem;
+  font-size: 0.84rem;
+}
+
+.admin-small-btn {
+  min-height: 38px;
+  padding: 0.35rem 0.85rem;
+  font-size: 0.82rem;
+}
+
+.adm-form-hint {
+  margin: 0.25rem 0 0.85rem;
 }
 
 .admin-form {
@@ -27,14 +43,21 @@
   gap: 0.75rem;
 }
 
+.adm-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.65rem;
+}
+
 .admin-table-wrap {
   overflow-x: auto;
+  margin-top: 0.65rem;
 }
 
 .admin-table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 0.88rem;
+  font-size: 0.85rem;
 }
 
 .admin-table th,
@@ -44,17 +67,8 @@
   border-bottom: 1px solid var(--panel-border);
 }
 
-.admin-badge {
-  background: var(--violet);
-  color: #ffffff;
-  border-radius: 999px;
-  padding: 0.15rem 0.55rem;
-  font-size: 0.75rem;
-  text-transform: uppercase;
-}
-
-@media (max-width: 760px) {
-  .admin-grid {
+@media (max-width: 520px) {
+  .adm-row {
     grid-template-columns: 1fr;
   }
 }

@@ -455,3 +455,56 @@ ALL STAGE 4 BOOKING TESTS PASSED.
 - Caught potential UTC day shift on `b.starts_at.slice(0, 10)` in booking lists near midnight — replaced with `formatDateIST(b.starts_at)` using `Asia/Kolkata`.
 - `testStage4Bookings.js` initially timed out inside the sandbox trying to reach host Postgres `5432`; re-ran outside the sandbox and all tests passed cleanly.
 - `vite build` clean in 3.02s; Stage 1 regression tests PASS.
+
+---
+
+## Entry 8 — 2026-12-30 15:57 IST
+
+### User Prompt (verbatim)
+> Stage 4 is done. Before Stage 5, redesign the logged-in pages for every role
+> (attendee, club, vendor, admin, guest). They look dull and empty.
+>
+> 1. REMOVE ALL DEVELOPER TEXT from the whole UI: the admin line about the
+>    "PostgreSQL exclusion constraint" and "HTTP 409", "arrive in Stages 3 & 5",
+>    "Signed in as ... (club)", and any mention of stages, constraints, APIs or
+>    status codes. Search every page. Errors must be in plain English, e.g. "That
+>    room is already booked for this time."
+>
+> 2. A REAL DASHBOARD PER ROLE, using only real data from the database (no made-up
+>    numbers), with friendly empty states:
+>    - Admin: pending approvals with quick approve/reject, today's bookings,
+>      counts of events, clubs and users, announcements, shortcuts.
+>    - Club: greeting banner, upcoming events, booking requests with status,
+>      mini calendar, quick "Request a room".
+>    - Vendor: stall card, menu with availability toggles, open/closed state.
+>    - Attendee: fest countdown, next events, announcements, map and schedule
+>      shortcuts.
+>    - Guest: invitation, assigned slot and venue with what exists so far.
+>    Leave out features that aren't built yet instead of showing placeholders.
+>
+> 3. LOOK: greeting banner with disco art, stat tiles with icons, colourful action
+>    cards, event posters, status chips, subtle hover and entry animations, and the
+>    shared backdrop. A grid that fills wide screens and stacks on a 360px phone.
+>    Keep strong contrast, Helvetica Bold, reduced motion and the footer.
+>
+> Reuse shared components and keep the role/page folders. Don't change booking
+> logic; add only small read-only endpoints if needed, with the same permissions.
+> Rerun the Stage 1 and 4 tests, commit, push, log it, and tell me what to check.
+
+### Plan
+1. Sweep all UI files for developer jargon (`Stage`, `PostgreSQL`, `exclusion`, `HTTP 409`, `Signed in as`, `venue-*`, `stall-*`, `sub-room`, etc.) and replace clash errors with plain English (`"That room is already booked for this time."`).
+2. Add small role-protected read-only overview endpoints (`GET /api/admin/overview`, `GET /api/club/overview`, `GET /api/vendor/stalls`, `GET /api/guest/overview`) plus vendor open/closed & item availability toggles (`PATCH /api/vendor/stalls/:stallId/status`, `PATCH /api/vendor/menu/:itemId/availability`). Keep booking logic untouched.
+3. Create shared `DashboardKit.{jsx,css}` (`GreetingBanner`, `StatTile`, `ActionCard`, `EmptyState`, inline `DashIcons`).
+4. Redesign all 5 role home pages (`AdminHomePage`, `ClubHomePage`, `VendorHomePage`, `AttendeeHomePage`, `GuestHomePage`) using only real database data, friendly empty states, disco greeting banners, posters, status chips, and `DiscoBackdrop`.
+5. Re-run developer-text sweep, Vite build, Stage 1 `--live` tests, and Stage 4 Postgres concurrency tests; commit and push.
+
+### What Changed
+- Plain-English clash errors in `server/src/middleware/errorHandler.js` and `server/src/services/bookingService.js`: `"That room is already booked for this time."`.
+- Added read-only endpoints & vendor toggles in `server/src/routes/{admin,club,vendor,guest}/index.js` (no private guest email/phone exposed on `/api/guest/overview`).
+- Added shared `client/src/shared/components/DashboardKit.{jsx,css}`.
+- Redesigned all 5 role dashboards under `client/src/roles/{admin,club,vendor,attendee,guest}/pages/*HomePage/`.
+- Scrubbed developer text from `AdminBookingsPage`, `ClubBookingsPage`, `MapPage`, and `SchedulePage` (removed `"Register (Stage 3)"` placeholder button and Stage 5 wallet note).
+- Verified: UI developer-text sweep returned 0 matches; `vite build` clean (4.36s); `testStage1.js --live` ALL 9 checks PASS; `testStage4Bookings.js` ALL PASS with plain-English `BOOKING_CONFLICT` message.
+
+### What Failed / Issues Found & How Fixed
+- None blocking; minor `edit_file` target mismatch on `server/src/routes/club/index.js` was avoided by writing cleanly from verified file contents.

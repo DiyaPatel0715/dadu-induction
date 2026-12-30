@@ -95,7 +95,7 @@ export function AdminBookingsPage() {
             <p className="pearl-kicker">Admin Approvals · {pendingCount} pending</p>
             <h1 className="abook-title">Room Booking Queue</h1>
             <p className="pearl-muted abook-sub">
-              Approving enforces the PostgreSQL exclusion constraint atomically — simultaneous overlapping approvals are rejected with HTTP 409.
+              Approve or decline room requests. Overlapping times are blocked automatically.
             </p>
           </div>
           <Link to="/admin" className="pearl-btn pearl-btn-ghost">← Admin Home</Link>

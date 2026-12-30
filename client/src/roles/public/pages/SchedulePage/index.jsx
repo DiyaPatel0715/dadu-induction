@@ -330,9 +330,13 @@ export function SchedulePage() {
               >
                 Highlight on Map
               </Link>
-              <Link to="/login" className="pearl-btn pearl-btn-primary">
-                Register (Stage 3)
-              </Link>
+              <button
+                type="button"
+                className="pearl-btn pearl-btn-ghost"
+                onClick={() => setSelected(null)}
+              >
+                Close
+              </button>
             </div>
           </div>
         </div>
