@@ -156,17 +156,17 @@ export function AdminHomePage() {
             tone="pink"
           />
           <ActionCard
+            to="/admin/help-desk"
+            icon={DashIcons.users}
+            title="Help Desk (G Block)"
+            description="Assign rooms and edit StuCCAN contacts."
+            tone="cyan"
+          />
+          <ActionCard
             to="/schedule"
             icon={DashIcons.calendar}
             title="3-Day Schedule"
             description="Browse Day 1–3 timeline and headline concerts."
-            tone="cyan"
-          />
-          <ActionCard
-            to="/map"
-            icon={DashIcons.map}
-            title="Campus Map"
-            description="Explore venues, stages, and food stall menus."
             tone="yellow"
           />
         </section>

@@ -89,17 +89,17 @@ export function ClubHomePage() {
             tone="pink"
           />
           <ActionCard
+            to="/club/help-desk"
+            icon={DashIcons.users}
+            title="Help Desk (G Block)"
+            description="StuCCAN rooms, phone numbers, and quick call."
+            tone="cyan"
+          />
+          <ActionCard
             to="/schedule"
             icon={DashIcons.calendar}
             title="Fest Schedule"
             description="See Day 1–3 slots across every venue."
-            tone="cyan"
-          />
-          <ActionCard
-            to="/map"
-            icon={DashIcons.map}
-            title="Campus Map"
-            description="Jump straight to your event venue."
             tone="yellow"
           />
         </section>

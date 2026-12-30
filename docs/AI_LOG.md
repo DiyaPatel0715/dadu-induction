@@ -546,3 +546,54 @@ ALL STAGE 4 BOOKING TESTS PASSED.
 
 ### What Failed / Issues Found & How Fixed
 - Found 2 leftover smoke-test accounts in Postgres from previous Stage 1 live runs; both were deleted and future runs now clean up automatically in `finally`.
+
+---
+
+## Entry 10 — 2026-12-30 16:04 IST
+
+### User Prompt (verbatim)
+> Add a "Department Help Desk" for G Block.
+>
+> - Departments/bodies: AnD, DoSH, DoTA, DoRA, LSD, DePP, Controlz, DoPY, DoVE,
+>   DoPE, CRC, EC, SUC. DoRA and LSD already exist as clubs, so link them instead
+>   of duplicating them.
+> - Admin can assign, change or remove each department's G Block room, and edit its
+>   StuCCAN's name and phone number. Admin can also add or remove departments.
+> - All club accounts get a read-only "Help Desk" page: a card per department with
+>   room, StuCCAN name, phone, tap-to-call and copy buttons, and search.
+> - Only admins and clubs can access this, enforced on the server. Attendees,
+>   vendors, guests and logged-out visitors must not receive the data.
+> - Two departments can't get the same room for the same period unless the admin
+>   confirms they are sharing it.
+> - Seed clearly fake names and numbers ("Demo StuCCAN"). Never commit real ones.
+> - These assignments cover the whole fest and are separate from timed room
+>   bookings. Don't change the booking logic.
+>
+> Add permission tests, commit, push, log it in AI_LOG.md and tell me what to check.
+
+### Plan
+1. Add `server/src/db/migrations/002_department_help_desk.sql` (separate `department_help_desks` table, leaving `room_bookings` and booking logic untouched).
+2. Seed all 13 departments in `server/src/db/seed.js` with clearly fake `"Demo StuCCAN"` names and `+91 00000 001xx` numbers, linking `DoRA` (`clubIds.dora`) and `LSD` (`clubIds.lsd`) to existing `clubs` rows instead of duplicating them.
+3. Build `server/src/services/helpDeskService.js` with transactional room-sharing conflict checks (`409 ROOM_ALREADY_ASSIGNED` unless `confirmShared: true`) and automatic `is_shared_room` sync on update/clear/delete.
+4. Mount read-only `GET /api/club/help-desk` (`club` + `admin` only) and full CRUD `/api/admin/help-desk*` (`admin` only).
+5. Build `client/src/roles/club/pages/HelpDeskPage/` (search, cards, room/shared/club chips, Call `tel:` + Copy buttons) and `client/src/roles/admin/pages/AdminHelpDeskPage/` (add/edit/clear room/remove + in-page Confirm sharing dialog), linked from `ClubHomePage` and `AdminHomePage`.
+6. Write and run `server/src/scripts/testHelpDesk.js` verifying all RBAC boundaries (401/403/200) and shared-room confirmation/reset behavior, with automatic cleanup in `finally`.
+7. Verify `vite build`, commit locally, and push to `origin/master`.
+
+### What Changed
+- Added `server/src/db/migrations/002_department_help_desk.sql` (applied cleanly).
+- Updated `server/src/db/seed.js` with 13 fake-seeded G Block departments (re-seeded cleanly; `DoRA` and `LSD` linked to existing clubs).
+- Added `server/src/services/helpDeskService.js`, `server/src/routes/club/helpDeskRoutes.js`, `server/src/routes/admin/helpDeskRoutes.js`, and mounted in their `index.js` routers.
+- Added `client/src/roles/club/pages/HelpDeskPage/{index.jsx,HelpDeskPage.css}` (`/club/help-desk`) and `client/src/roles/admin/pages/AdminHelpDeskPage/{index.jsx,AdminHelpDeskPage.css}` (`/admin/help-desk`), wired in `App.jsx` and linked from `ClubHomePage` and `AdminHomePage`.
+- Added `server/src/scripts/testHelpDesk.js`.
+- Verified: `vite build` clean (6.54s); `testHelpDesk.js` ALL 8 checks PASS:
+  - Logged-out → 401
+  - Attendee & Vendor → 403
+  - Club → 200 read-only (all 13 depts, DoRA & LSD linked), 403 on POST/PATCH/DELETE
+  - Duplicate room without confirmation → 409 `ROOM_ALREADY_ASSIGNED`
+  - Confirm sharing → 201, both departments `is_shared_room=true`
+  - Clearing room → remaining occupant resets to `is_shared_room=false`
+  - Booking logic and `room_bookings` table untouched.
+
+### What Failed / Issues Found & How Fixed
+- None.

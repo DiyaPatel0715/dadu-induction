@@ -1,9 +1,11 @@
 import { BrowserRouter, Route, Routes } from 'react-router-dom';
 import { AdminBookingsPage } from './roles/admin/pages/AdminBookingsPage/index.jsx';
+import { AdminHelpDeskPage } from './roles/admin/pages/AdminHelpDeskPage/index.jsx';
 import { AdminHomePage } from './roles/admin/pages/AdminHomePage/index.jsx';
 import { AttendeeHomePage } from './roles/attendee/pages/AttendeeHomePage/index.jsx';
 import { ClubBookingsPage } from './roles/club/pages/ClubBookingsPage/index.jsx';
 import { ClubHomePage } from './roles/club/pages/ClubHomePage/index.jsx';
+import { HelpDeskPage } from './roles/club/pages/HelpDeskPage/index.jsx';
 import { GuestHomePage } from './roles/guest/pages/GuestHomePage/index.jsx';
 import { HomePage } from './roles/public/pages/HomePage/index.jsx';
 import { LoginPage } from './roles/public/pages/LoginPage/index.jsx';
@@ -55,6 +57,14 @@ export function App() {
                 }
               />
               <Route
+                path="/club/help-desk"
+                element={
+                  <ProtectedRoute allowedRoles={['club', 'admin']}>
+                    <HelpDeskPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
                 path="/vendor"
                 element={
                   <ProtectedRoute allowedRoles={['vendor', 'admin']}>
@@ -75,6 +85,14 @@ export function App() {
                 element={
                   <ProtectedRoute allowedRoles={['admin']}>
                     <AdminBookingsPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/admin/help-desk"
+                element={
+                  <ProtectedRoute allowedRoles={['admin']}>
+                    <AdminHelpDeskPage />
                   </ProtectedRoute>
                 }
               />

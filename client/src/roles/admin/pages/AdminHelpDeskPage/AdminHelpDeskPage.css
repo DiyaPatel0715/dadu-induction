@@ -1,0 +1,97 @@
+.ahd-confirm {
+  border-color: var(--yellow);
+  background: #2f2608;
+  display: grid;
+  gap: 0.75rem;
+}
+
+.ahd-confirm-msg {
+  margin: 0;
+  color: #fff6cf;
+}
+
+.ahd-confirm-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.ahd-new-form {
+  margin-top: 0.75rem;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.75rem;
+  align-items: end;
+}
+
+.ahd-new-submit {
+  display: flex;
+  justify-content: flex-start;
+}
+
+.ahd-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  align-items: center;
+}
+
+.ahd-toolbar .pearl-input {
+  flex: 1;
+  min-width: 220px;
+}
+
+.ahd-list {
+  display: grid;
+  gap: 0.85rem;
+}
+
+.ahd-card {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.ahd-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.ahd-code {
+  margin: 0;
+  font-size: 1.3rem;
+  color: var(--cyan);
+}
+
+.ahd-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.ahd-fields {
+  display: grid;
+  grid-template-columns: 0.8fr 1.2fr 1fr;
+  gap: 0.65rem;
+}
+
+.ahd-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.ahd-btn {
+  min-height: 38px;
+  padding: 0.35rem 0.9rem;
+  font-size: 0.84rem;
+}
+
+@media (max-width: 820px) {
+  .ahd-new-form,
+  .ahd-fields {
+    grid-template-columns: 1fr;
+  }
+}
