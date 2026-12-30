@@ -11,6 +11,8 @@ export function EventDetailPage() {
   const { slug } = useParams();
   const { user } = useAuth();
   const isAdmin = user?.role === 'admin';
+  const isVendor = user?.role === 'vendor';
+  const hideRegistration = isAdmin || isVendor;
   const canUsePersonalSchedule = Boolean(user && ['attendee', 'club'].includes(user.role));
 
   const [event, setEvent] = useState(null);
@@ -49,9 +51,9 @@ export function EventDetailPage() {
       .finally(() => setLoading(false));
   }, [slug]);
 
-  // Pre-fill form for signed-in users & load saved sessions (admins cannot register or save personal schedule)
+  // Pre-fill form for signed-in users & load saved sessions (admins/vendors cannot register or save personal schedule)
   useEffect(() => {
-    if (!user || isAdmin) return;
+    if (!user || hideRegistration) return;
     setForm((prev) => ({
       ...prev,
       fullName: prev.fullName || user.name || '',
@@ -65,7 +67,7 @@ export function EventDetailPage() {
         .then((res) => setSavedIds(new Set((res.items || []).map((i) => i.session_id))))
         .catch(() => {});
     }
-  }, [user, isAdmin, canUsePersonalSchedule]);
+  }, [user, hideRegistration, canUsePersonalSchedule]);
 
   function updateMember(idx, val) {
     setForm((prev) => {
@@ -200,9 +202,9 @@ export function EventDetailPage() {
               </div>
             </section>
 
-            <div className={isAdmin ? '' : 'dash-cols'}>
-              {/* Registration form — hidden for admin accounts */}
-              {!isAdmin && (
+            <div className={hideRegistration ? '' : 'dash-cols'}>
+              {/* Registration form — hidden for admin and vendor accounts */}
+              {!hideRegistration && (
                 <section className="pearl-panel ed-card">
                   <h2 className="dash-section-title">Register</h2>
                   {error && <p className="pearl-error" role="alert">{error}</p>}
@@ -368,7 +370,7 @@ export function EventDetailPage() {
                     </Link>
                   )}
                 </div>
-                {isAdmin && error && <p className="pearl-error" role="alert">{error}</p>}
+                {hideRegistration && error && <p className="pearl-error" role="alert">{error}</p>}
                 {schedMsg && <p className="pearl-success">{schedMsg}</p>}
                 <ul className="dash-list">
                   {sessions.map((s) => (

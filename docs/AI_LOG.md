@@ -1033,3 +1033,56 @@ ALL ADMIN NO-REGISTER & ATTENDEE REGRESSION TESTS PASSED.
 ### What Failed / Issues Found & How Fixed
 - Found and removed `1` existing saved schedule item (`my_schedule_items`) linked to an admin user in `pearl_fest`.
 - `npm.cmd --prefix client run build` passed cleanly (`168 modules`, `4.51s`, zero errors).
+
+## Entry 21 — 2026-12-30 17:10 IST
+
+### User Prompt (verbatim)
+> Make the vendor account about running a stall.
+> 1. Vendors keep: stall open/close, menu (add, edit, price, available/sold out),
+>    QR redemption, orders and sales, plus the schedule and map as view only.
+> 2. Remove for vendors: event registration, My Schedule, My Passes and any other
+>    event actions. Block these on the server too.
+> 3. Vendor dashboard: show orders today, sales today, pending or recent orders and
+>    top-selling items, from real data only. If Stage 5 isn't built yet, build it
+>    first.
+> 4. Add a "Crowd planner" to the vendor's schedule: a Day 1/2/3 view of how many
+>    events and concerts run in each hour, so vendors can prepare food for busy
+>    times. Show registration totals only, never names or contacts, and label it
+>    an estimate.
+> 5. Don't change what attendees, clubs or admins can do.
+>
+> Test that a vendor is refused on event actions and can only see their own stall's
+> orders. Commit, push, log it and tell me what to check.
+
+### Plan
+1. Confirm Stage 5 (coupon wallet & QR payments) is already built; extend `server/src/routes/vendor/index.js` with `POST /stalls/:stallId/menu`, `PATCH /menu/:itemId`, `GET /dashboard` (real orders/sales today, recent orders, top items scoped strictly to own stall), and `GET /crowd-planner` (aggregate hourly Day 1/2/3 counts + confirmed registration totals, zero PII).
+2. Block `vendor` alongside `admin` from event registration, `My Schedule`, `My Passes`, and `.ics` export in both `registrationService.js` and HTTP routes (`catalogRoutes.js`, `attendee/registrationRoutes.js`).
+3. Verify zero leftover vendor registrations or saved schedule items in the live DB.
+4. Upgrade `VendorHomePage` with real KPI tiles, add/edit menu UI (inline inputs only while editing), Recent Orders, and Top-Selling Items; add `CrowdPlannerPage` (`/vendor/crowd-planner`) with Day 1/2/3 tabs and clear "Estimate only" banner; add `Crowd Planner` to `VENDOR_TABS`.
+5. Hide Register form/button, `+ My Schedule`, and `My Passes` links for vendors in `SchedulePage` and `EventDetailPage` (schedule/map remain view-only).
+6. Add and run `server/src/scripts/testVendorScope.js` covering refusals, cross-stall isolation, menu add/edit, Crowd Planner PII check, and attendee regression; rebuild client, log, commit, and push.
+
+### What Changed
+- Updated `server/src/services/registrationService.js`, `server/src/routes/public/catalogRoutes.js`, and `server/src/routes/attendee/registrationRoutes.js` to refuse `vendor` alongside `admin` with `403`.
+- Expanded `server/src/routes/vendor/index.js` with menu add/edit CRUD, real-data `GET /api/vendor/dashboard`, and PII-free `GET /api/vendor/crowd-planner`.
+- Rebuilt `client/src/roles/vendor/pages/VendorHomePage/{index.jsx,VendorHomePage.css}` with real stats, menu add/edit/availability, Recent Orders, and Top-Selling Items.
+- Added `client/src/roles/vendor/pages/CrowdPlannerPage/{index.jsx,CrowdPlannerPage.css}` and wired route `/vendor/crowd-planner` in `App.jsx` and `VENDOR_TABS` in `RoleTabs.jsx`.
+- Updated `SchedulePage/index.jsx` and `EventDetailPage/index.jsx` so vendors see events read-only (`View Details`, no Register form or `+ My Schedule`).
+- Checked live DB: `0` leftover vendor registrations, check-ins, event-pass QRs, or saved schedule items.
+- Added `server/src/scripts/testVendorScope.js`.
+
+### Actual Test Output
+```text
+[PASS] Service layer refuses vendor registerForEvent & addToMySchedule (403)
+[PASS] HTTP API refuses vendor on register, my-schedule, passes, .ics, club & admin events (403)
+[PASS] Vendor stall isolation enforced: own stall/orders only, cross-stall writes 403
+[PASS] Vendor can add and edit name/price on own stall menu
+[PASS] Crowd Planner returns Day 1/2/3 hourly estimates with zero PII
+[PASS] Attendee event registration & My Schedule still succeed
+
+ALL VENDOR SCOPE, ISOLATION, CROWD PLANNER & REGRESSION TESTS PASSED.
+```
+
+### What Failed / Issues Found & How Fixed
+- None — `testVendorScope.js` passed all 6 test groups on the first run and cleaned up all temp rows in `finally`.
+- `npm.cmd --prefix client run build` succeeded (`170 modules`, `3.11s`, zero errors; standard Vite chunk-size notice only).

@@ -59,8 +59,15 @@ export async function registerForEvent({
   const result = await withTransaction(async (client) => {
     if (userId) {
       const roleRes = await client.query('SELECT role FROM users WHERE id = $1', [userId]);
-      if (roleRes.rows[0]?.role === 'admin') {
-        throw new HttpError(403, 'Admin accounts cannot register for events.', 'ADMIN_CANNOT_REGISTER');
+      const role = roleRes.rows[0]?.role;
+      if (role === 'admin' || role === 'vendor') {
+        throw new HttpError(
+          403,
+          role === 'admin'
+            ? 'Admin accounts cannot register for events.'
+            : 'Vendor accounts cannot register for events.',
+          'ROLE_CANNOT_REGISTER'
+        );
       }
     }
 
@@ -397,8 +404,15 @@ export async function listMySchedule(userId) {
 
 export async function addToMySchedule(userId, sessionId) {
   const roleRes = await query('SELECT role FROM users WHERE id = $1', [userId]);
-  if (roleRes.rows[0]?.role === 'admin') {
-    throw new HttpError(403, 'Admin accounts cannot keep a personal schedule.', 'ADMIN_FORBIDDEN');
+  const role = roleRes.rows[0]?.role;
+  if (role === 'admin' || role === 'vendor') {
+    throw new HttpError(
+      403,
+      role === 'admin'
+        ? 'Admin accounts cannot keep a personal schedule.'
+        : 'Vendor accounts cannot keep a personal schedule.',
+      'ROLE_FORBIDDEN'
+    );
   }
   await query(
     `INSERT INTO my_schedule_items (user_id, session_id) VALUES ($1, $2) ON CONFLICT DO NOTHING`,

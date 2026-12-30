@@ -31,11 +31,18 @@ function optionalUserId(req) {
   }
 }
 
-async function assertNotAdmin(userId) {
+async function assertCanRegister(userId) {
   if (!userId) return;
   const r = await query('SELECT role FROM users WHERE id = $1', [userId]);
-  if (r.rows[0]?.role === 'admin') {
-    throw new HttpError(403, 'Admin accounts cannot register for events.', 'ADMIN_CANNOT_REGISTER');
+  const role = r.rows[0]?.role;
+  if (role === 'admin' || role === 'vendor') {
+    throw new HttpError(
+      403,
+      role === 'admin'
+        ? 'Admin accounts cannot register for events.'
+        : 'Vendor accounts cannot register for events.',
+      'ROLE_CANNOT_REGISTER'
+    );
   }
 }
 
@@ -250,7 +257,7 @@ router.get('/events/:slug', async (req, res, next) => {
 router.post('/events/:id/register', validate(registerSchema), async (req, res, next) => {
   try {
     const userId = optionalUserId(req);
-    await assertNotAdmin(userId);
+    await assertCanRegister(userId);
     const result = await registerForEvent({
       eventId: req.params.id,
       userId,

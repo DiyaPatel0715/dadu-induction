@@ -1,0 +1,118 @@
+.cp-notice {
+  border-left: 4px solid var(--yellow);
+  background: rgba(255, 216, 77, 0.08);
+  color: #fff6d2;
+  padding: 0.9rem 1.2rem;
+  font-size: 0.9rem;
+}
+
+.cp-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.cp-day-tab {
+  min-height: 40px;
+  padding: 0.4rem 0.95rem;
+  font-size: 0.86rem;
+}
+
+.cp-card {
+  display: grid;
+  gap: 0.8rem;
+}
+
+.cp-scroll {
+  max-height: 540px;
+}
+
+.cp-row {
+  display: grid;
+  grid-template-columns: 120px 1fr 195px;
+  gap: 0.85rem;
+  align-items: center;
+  padding: 0.8rem 0.25rem;
+}
+
+.cp-row.is-busy {
+  border-left: 3px solid var(--pink);
+  padding-left: 0.7rem;
+}
+
+.cp-hour-col {
+  display: grid;
+  gap: 0.25rem;
+  justify-items: start;
+}
+
+.cp-hour-label {
+  color: #ffffff;
+  font-size: 0.96rem;
+}
+
+.cp-chip-xs {
+  font-size: 0.64rem;
+  padding: 0.1rem 0.45rem;
+}
+
+.cp-bar-col {
+  display: grid;
+  gap: 0.3rem;
+}
+
+.cp-bar-track {
+  width: 100%;
+  height: 12px;
+  background: var(--bg-deep);
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.cp-bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--violet);
+  transition: width 0.25s ease;
+}
+
+.cp-bar-fill.is-peak {
+  background: var(--yellow);
+}
+
+.cp-bar-fill.is-concert {
+  background: var(--pink);
+}
+
+.cp-titles {
+  font-size: 0.8rem;
+  margin: 0;
+}
+
+.cp-counts-col {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.cp-est-num {
+  width: 100%;
+  text-align: right;
+  font-size: 0.78rem;
+}
+
+@media (max-width: 780px) {
+  .cp-row {
+    grid-template-columns: 1fr;
+    gap: 0.45rem;
+  }
+  .cp-counts-col {
+    justify-content: flex-start;
+  }
+  .cp-est-num {
+    width: auto;
+    text-align: left;
+  }
+}

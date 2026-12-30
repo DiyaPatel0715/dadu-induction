@@ -1,18 +1,14 @@
-.vendor-stats-3 {
-  grid-template-columns: repeat(3, 1fr);
-}
-
 .vendor-stalls-grid {
   display: grid;
-  gap: 1rem;
+  gap: 1.1rem;
 }
 
 .vendor-stall-card.is-open {
-  border-color: var(--cyan);
+  border-left: 4px solid var(--cyan);
 }
 
 .vendor-stall-card.is-closed {
-  border-color: var(--pink);
+  border-left: 4px solid var(--pink);
 }
 
 .vendor-stall-head {
@@ -30,25 +26,54 @@
   color: var(--yellow);
 }
 
+.vendor-add-form {
+  display: grid;
+  grid-template-columns: 1.5fr 0.6fr auto;
+  gap: 0.65rem;
+  align-items: end;
+  padding-bottom: 1rem;
+  margin-bottom: 0.65rem;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+}
+
 .vendor-menu-list {
-  grid-template-columns: repeat(2, 1fr);
+  display: grid;
 }
 
 .vendor-menu-row {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
   gap: 0.75rem;
 }
 
 .vendor-menu-info {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.75rem;
+}
+
+.vendor-edit-row {
+  width: 100%;
   display: grid;
-  gap: 0.15rem;
+  grid-template-columns: 1.4fr 0.6fr auto;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.vendor-item-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  align-items: center;
 }
 
 .vendor-price {
   color: var(--yellow);
-  font-size: 0.92rem;
+  font-size: 0.94rem;
+  white-space: nowrap;
 }
 
 .vendor-toggle {
@@ -58,14 +83,15 @@
   white-space: nowrap;
 }
 
-@media (max-width: 720px) {
-  .vendor-menu-list {
-    grid-template-columns: 1fr;
-  }
+.vendor-list-panel {
+  display: grid;
+  gap: 0.75rem;
+  align-content: start;
 }
 
-@media (max-width: 560px) {
-  .vendor-stats-3 {
+@media (max-width: 780px) {
+  .vendor-add-form,
+  .vendor-edit-row {
     grid-template-columns: 1fr;
   }
 }

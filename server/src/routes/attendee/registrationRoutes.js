@@ -10,14 +10,16 @@ import {
 
 const router = Router();
 
-// Admin accounts do not hold personal registrations, passes, or saved schedule items.
+// Admin and vendor accounts do not hold personal registrations, passes, or saved schedule items.
 router.use((req, _res, next) => {
-  if (req.user?.role === 'admin') {
+  if (req.user?.role === 'admin' || req.user?.role === 'vendor') {
     return next(
       new HttpError(
         403,
-        'Admin accounts cannot register for events or keep a personal schedule.',
-        'ADMIN_FORBIDDEN'
+        req.user.role === 'admin'
+          ? 'Admin accounts cannot register for events or keep a personal schedule.'
+          : 'Vendor accounts cannot register for events or keep a personal schedule.',
+        'ROLE_FORBIDDEN'
       )
     );
   }

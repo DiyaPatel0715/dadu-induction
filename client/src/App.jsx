@@ -20,6 +20,7 @@ import { LoginPage } from './roles/public/pages/LoginPage/index.jsx';
 import { MapPage } from './roles/public/pages/MapPage/index.jsx';
 import { NotFoundPage } from './roles/public/pages/NotFoundPage/index.jsx';
 import { SchedulePage } from './roles/public/pages/SchedulePage/index.jsx';
+import { CrowdPlannerPage } from './roles/vendor/pages/CrowdPlannerPage/index.jsx';
 import { VendorHomePage } from './roles/vendor/pages/VendorHomePage/index.jsx';
 import { VendorRedeemPage } from './roles/vendor/pages/VendorRedeemPage/index.jsx';
 import { Footer } from './shared/components/Footer.jsx';
@@ -127,6 +128,14 @@ export function App() {
                 element={
                   <ProtectedRoute allowedRoles={['vendor', 'admin']}>
                     <VendorRedeemPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/vendor/crowd-planner"
+                element={
+                  <ProtectedRoute allowedRoles={['vendor', 'admin']}>
+                    <CrowdPlannerPage />
                   </ProtectedRoute>
                 }
               />

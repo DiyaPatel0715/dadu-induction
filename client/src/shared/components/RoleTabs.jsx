@@ -19,8 +19,9 @@ export const CLUB_TABS = [
 ];
 
 export const VENDOR_TABS = [
-  { label: 'Stall & Menu', to: '/vendor', match: (p) => p === '/vendor' },
+  { label: 'Stall & Dashboard', to: '/vendor', match: (p) => p === '/vendor' },
   { label: 'Accept Payment', to: '/vendor/redeem', match: (p) => p === '/vendor/redeem' },
+  { label: 'Crowd Planner', to: '/vendor/crowd-planner', match: (p) => p === '/vendor/crowd-planner' },
 ];
 
 export const ATTENDEE_TABS = [

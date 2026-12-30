@@ -26,7 +26,7 @@ function formatAxisHour(h) {
 
 export function SchedulePage() {
   const { user } = useAuth();
-  const isAdmin = user?.role === 'admin';
+  const isReadOnlyViewer = user?.role === 'admin' || user?.role === 'vendor';
   const [searchParams, setSearchParams] = useSearchParams();
   const { hash } = useLocation();
   const initialDay = Number(searchParams.get('day')) || 1;
@@ -336,7 +336,7 @@ export function SchedulePage() {
                 to={`/events/${selected.event_slug}`}
                 className="pearl-btn pearl-btn-primary"
               >
-                {isAdmin ? 'View Details' : 'Register & Details'}
+                {isReadOnlyViewer ? 'View Details' : 'Register & Details'}
               </Link>
               <Link
                 to={`/map?venue=${selected.is_concert ? 'venue-stage' : selected.svg_group_id}`}
