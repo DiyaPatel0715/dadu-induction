@@ -6,6 +6,7 @@ import { validate } from '../../middleware/validate.js';
 import { createUserByAdmin, serializeUser } from '../../services/authService.js';
 import bookingRoutes from './bookingRoutes.js';
 import helpDeskRoutes from './helpDeskRoutes.js';
+import salesRoutes from './salesRoutes.js';
 
 const router = Router();
 
@@ -123,5 +124,6 @@ router.post('/users', validate(createUserSchema), async (req, res, next) => {
 
 router.use('/', bookingRoutes);
 router.use('/', helpDeskRoutes);
+router.use('/', salesRoutes);
 
 export default router;

@@ -4,6 +4,7 @@ import { query } from '../../db/pool.js';
 import { HttpError, requireAuth, requireRole } from '../../middleware/auth.js';
 import { validate } from '../../middleware/validate.js';
 import { serializeUser } from '../../services/authService.js';
+import redeemRoutes from './redeemRoutes.js';
 
 const router = Router();
 
@@ -96,5 +97,7 @@ router.patch('/menu/:itemId/availability', validate(itemAvailSchema), async (req
     next(err);
   }
 });
+
+router.use('/', redeemRoutes);
 
 export default router;

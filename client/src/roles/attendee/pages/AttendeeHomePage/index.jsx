@@ -51,6 +51,9 @@ export function AttendeeHomePage() {
           tone="violet"
           actions={
             <>
+              <Link to="/attendee/wallet" className="pearl-btn pearl-btn-yellow">
+                Coupon Wallet
+              </Link>
               <Link to="/schedule" className="pearl-btn pearl-btn-primary">
                 Browse Schedule
               </Link>

@@ -72,16 +72,16 @@ export async function issuePassQr(client, { purpose, userId = null, subjectId })
  */
 export function parseAndVerifyQrToken(rawToken, expectedPurpose) {
   if (typeof rawToken !== 'string') {
-    throw new HttpError(400, 'QR token must be a string.', 'MALFORMED_QR');
+    throw new HttpError(400, 'Please enter a valid payment code.', 'MALFORMED_QR');
   }
   const parts = rawToken.trim().split('.');
   if (parts.length !== 8 || parts[0] !== 'v1') {
-    throw new HttpError(400, 'Malformed QR token.', 'MALFORMED_QR');
+    throw new HttpError(400, 'That payment code looks incomplete or invalid.', 'MALFORMED_QR');
   }
 
   const [version, jti, purpose, userIdOrGuest, field5, field6, nonce, providedSig] = parts;
   if (expectedPurpose && purpose !== expectedPurpose) {
-    throw new HttpError(403, `QR token is not valid for ${expectedPurpose}.`, 'WRONG_QR_PURPOSE');
+    throw new HttpError(403, 'That code cannot be used for this payment.', 'WRONG_QR_PURPOSE');
   }
 
   const payloadStr = [version, jti, purpose, userIdOrGuest, field5, field6, nonce].join('.');
@@ -90,7 +90,7 @@ export function parseAndVerifyQrToken(rawToken, expectedPurpose) {
   const a = Buffer.from(providedSig, 'hex');
   const b = Buffer.from(expectedSig, 'hex');
   if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
-    throw new HttpError(403, 'QR signature verification failed (forged token).', 'INVALID_QR_SIGNATURE');
+    throw new HttpError(403, 'This payment code is not valid.', 'INVALID_QR_SIGNATURE');
   }
 
   return {

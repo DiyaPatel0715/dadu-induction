@@ -1,28 +1,78 @@
-import { withTransaction } from '../db/pool.js';
+import { query, withTransaction } from '../db/pool.js';
 import { HttpError } from '../middleware/auth.js';
-import { parseAndVerifyQrToken } from './qrService.js';
+import { issueWalletPaymentQr, parseAndVerifyQrToken } from './qrService.js';
 
 /**
- * Core wallet & coupon redemption logic — written ONCE and reused by:
- *   - Vendors redeeming at food stalls (orders computed from server menu prices)
- *   - Clubs redeeming at their own paid events (e.g. Basement Rave)
- *   - DoRA redeeming casino play-chip packs (no cash-out)
+ * Core coupon wallet & QR redemption service — written ONCE and reused by:
+ *   - Attendees (mock top-up, balance, history, buyer-approved single-use QR)
+ *   - Vendors (authoritative menu quote, QR redemption at own stall, sales)
+ *   - Clubs (QR redemption for own paid events & casino play chips, no cash-out)
+ *   - Admins (all transactions & sales overview)
  */
 
+export async function getWalletSummary(userId) {
+  await query(
+    'INSERT INTO wallets (user_id, balance_paise) VALUES ($1, 0) ON CONFLICT (user_id) DO NOTHING',
+    [userId]
+  );
+  await query(
+    'INSERT INTO casino_chip_balances (user_id, chip_balance) VALUES ($1, 0) ON CONFLICT (user_id) DO NOTHING',
+    [userId]
+  );
+
+  const [balRes, chipsRes, histRes] = await Promise.all([
+    query('SELECT balance_paise, updated_at FROM wallets WHERE user_id = $1', [userId]),
+    query('SELECT chip_balance FROM casino_chip_balances WHERE user_id = $1', [userId]),
+    query(
+      `SELECT l.id, l.entry_type, l.target_type, l.amount_paise, l.balance_after,
+              l.note, l.created_at, s.name AS stall_name, e.title AS event_title
+       FROM wallet_ledger l
+       LEFT JOIN stalls s ON s.id = l.stall_id
+       LEFT JOIN events e ON e.id = l.event_id
+       WHERE l.wallet_user_id = $1
+       ORDER BY l.created_at DESC
+       LIMIT 100`,
+      [userId]
+    ),
+  ]);
+
+  return {
+    balancePaise: balRes.rows[0]?.balance_paise || 0,
+    casinoChips: chipsRes.rows[0]?.chip_balance || 0,
+    history: histRes.rows,
+  };
+}
+
+/** Lists all paid events & casino play-chip packs available for wallet purchase. */
+export async function listPaidEvents() {
+  const res = await query(
+    `SELECT e.id, e.slug, e.title, e.wallet_mode, e.entry_fee_paise, e.poster_url,
+            c.name AS club_name, c.slug AS club_slug
+     FROM events e
+     LEFT JOIN clubs c ON c.id = e.club_id
+     WHERE e.is_published = TRUE AND e.wallet_mode <> 'free' AND e.entry_fee_paise > 0
+     ORDER BY e.title ASC`
+  );
+  return res.rows;
+}
+
 /** Mock wallet top-up with row lock + idempotency key + append-only ledger. */
-export async function topUpWallet({ userId, amountPaise, idempotencyKey, note = 'Mock coupon top-up' }) {
+export async function topUpWallet({ userId, amountPaise, idempotencyKey, note = 'Mock wallet top-up' }) {
   if (!Number.isInteger(amountPaise) || amountPaise <= 0 || amountPaise > 1_000_000) {
-    throw new HttpError(400, 'Top-up amount must be between ₹1 and ₹10,000.', 'INVALID_AMOUNT');
+    throw new HttpError(400, 'Please enter a top-up amount between ₹1 and ₹10,000.', 'INVALID_AMOUNT');
   }
 
   return withTransaction(async (client) => {
-    // Idempotency check returns existing ledger result on safe retries
     const existing = await client.query(
       'SELECT * FROM wallet_ledger WHERE idempotency_key = $1',
       [idempotencyKey]
     );
     if (existing.rowCount > 0) {
-      return { ledgerEntry: existing.rows[0], replayed: true };
+      if (existing.rows[0].wallet_user_id !== userId) {
+        throw new HttpError(409, 'This request key was already used.', 'IDEMPOTENCY_CONFLICT');
+      }
+      const w = await client.query('SELECT balance_paise FROM wallets WHERE user_id = $1', [userId]);
+      return { ledgerEntry: existing.rows[0], balancePaise: w.rows[0]?.balance_paise ?? existing.rows[0].balance_after, replayed: true };
     }
 
     await client.query(
@@ -51,9 +101,74 @@ export async function topUpWallet({ userId, amountPaise, idempotencyKey, note = 
   });
 }
 
+/** Issues a signed short-lived single-use payment QR after buyer approves the max amount. */
+export async function createBuyerPaymentQr({ userId, maxAmountPaise, targetScope = 'any' }) {
+  if (!['any', 'stall', 'event', 'casino_chips'].includes(targetScope)) {
+    throw new HttpError(400, 'Please pick a valid payment type.', 'INVALID_SCOPE');
+  }
+  return withTransaction(async (client) => {
+    const wRes = await client.query('SELECT balance_paise FROM wallets WHERE user_id = $1', [userId]);
+    const balance = wRes.rows[0]?.balance_paise || 0;
+    if (maxAmountPaise > balance) {
+      throw new HttpError(
+        409,
+        `Not enough balance. Your wallet has ₹${(balance / 100).toFixed(0)}.`,
+        'INSUFFICIENT_BALANCE'
+      );
+    }
+    return issueWalletPaymentQr(client, { userId, maxAmountPaise, targetScope });
+  });
+}
+
+/** Computes authoritative stall order total from DB menu prices. */
+async function resolveStallOrderItems(client, { vendorUserId, vendorRole, stallId, items }) {
+  if (!Array.isArray(items) || items.length === 0) {
+    throw new HttpError(400, 'Pick at least one menu item.', 'EMPTY_ORDER');
+  }
+  const stallRes = await client.query(
+    'SELECT id, name, vendor_user_id, is_open FROM stalls WHERE id = $1',
+    [stallId]
+  );
+  const stall = stallRes.rows[0];
+  if (!stall) throw new HttpError(404, 'Stall not found.', 'STALL_NOT_FOUND');
+  if (vendorRole !== 'admin' && stall.vendor_user_id !== vendorUserId) {
+    throw new HttpError(403, 'You can only charge orders for your own stall.', 'NOT_STALL_OWNER');
+  }
+  if (!stall.is_open) {
+    throw new HttpError(409, `${stall.name} is currently closed.`, 'STALL_CLOSED');
+  }
+
+  const menuIds = items.map((i) => i.menuItemId);
+  const menuRes = await client.query(
+    `SELECT id, name, price_paise, is_available FROM menu_items WHERE stall_id = $1 AND id = ANY($2::uuid[])`,
+    [stallId, menuIds]
+  );
+  const menuMap = new Map(menuRes.rows.map((m) => [m.id, m]));
+
+  let totalPaise = 0;
+  const resolvedItems = items.map((reqItem) => {
+    const m = menuMap.get(reqItem.menuItemId);
+    if (!m) throw new HttpError(400, 'That item does not belong to this stall.', 'INVALID_MENU_ITEM');
+    if (!m.is_available) throw new HttpError(409, `${m.name} is currently sold out.`, 'ITEM_UNAVAILABLE');
+    if (!Number.isInteger(reqItem.quantity) || reqItem.quantity <= 0 || reqItem.quantity > 50) {
+      throw new HttpError(400, 'Quantity must be between 1 and 50.', 'INVALID_QUANTITY');
+    }
+    totalPaise += m.price_paise * reqItem.quantity;
+    return { menuItemId: m.id, name: m.name, unitPricePaise: m.price_paise, quantity: reqItem.quantity };
+  });
+
+  return { stall, resolvedItems, totalPaise };
+}
+
+export async function quoteStallOrder({ vendorUserId, vendorRole, stallId, items }) {
+  return withTransaction((client) =>
+    resolveStallOrderItems(client, { vendorUserId, vendorRole, stallId, items })
+  );
+}
+
 /**
  * Shared atomic QR debit helper. Must be called inside withTransaction(client).
- * Always locks qr_tokens BEFORE wallets to avoid deadlocks under concurrent scans.
+ * Always locks qr_tokens BEFORE wallets to prevent deadlocks under concurrent scans.
  */
 async function debitWalletWithQr(
   client,
@@ -61,28 +176,27 @@ async function debitWalletWithQr(
 ) {
   const parsed = parseAndVerifyQrToken(rawQrToken, 'wallet_pay');
 
-  // Lock the QR row first (consistent lock order across all callers)
   const qrRes = await client.query(
     'SELECT * FROM qr_tokens WHERE jti = $1 FOR UPDATE',
     [parsed.jti]
   );
   const qrRow = qrRes.rows[0];
   if (!qrRow || qrRow.nonce_hash !== parsed.nonceHash || qrRow.signature !== parsed.signature) {
-    throw new HttpError(403, 'QR token not recognized.', 'INVALID_QR');
+    throw new HttpError(403, 'This payment code is not valid.', 'INVALID_QR');
   }
   if (qrRow.used_at !== null) {
-    throw new HttpError(409, 'This payment QR has already been redeemed.', 'QR_ALREADY_USED');
+    throw new HttpError(409, 'This payment code has already been used.', 'QR_ALREADY_USED');
   }
   if (qrRow.expires_at && new Date(qrRow.expires_at).getTime() <= Date.now()) {
-    throw new HttpError(410, 'This payment QR has expired. Ask the attendee to generate a fresh one.', 'QR_EXPIRED');
+    throw new HttpError(410, 'This payment code has expired. Ask the guest to create a new one.', 'QR_EXPIRED');
   }
   if (qrRow.target_scope !== 'any' && expectedScope && qrRow.target_scope !== expectedScope) {
-    throw new HttpError(403, `This QR is restricted to "${qrRow.target_scope}" payments.`, 'QR_SCOPE_MISMATCH');
+    throw new HttpError(403, 'This payment code cannot be used for this type of purchase.', 'QR_SCOPE_MISMATCH');
   }
   if (totalPaise > qrRow.max_amount_paise) {
     throw new HttpError(
       403,
-      `Order total (₹${(totalPaise / 100).toFixed(2)}) exceeds buyer-approved QR limit (₹${(qrRow.max_amount_paise / 100).toFixed(2)}).`,
+      `Order total (₹${(totalPaise / 100).toFixed(0)}) is higher than the approved limit (₹${(qrRow.max_amount_paise / 100).toFixed(0)}).`,
       'EXCEEDS_QR_LIMIT'
     );
   }
@@ -93,7 +207,7 @@ async function debitWalletWithQr(
     [qrRow.user_id]
   );
   if (walletRes.rowCount === 0 || walletRes.rows[0].balance_paise < totalPaise) {
-    throw new HttpError(409, 'Insufficient coupon wallet balance.', 'INSUFFICIENT_BALANCE');
+    throw new HttpError(409, 'Not enough balance in the wallet.', 'INSUFFICIENT_BALANCE');
   }
 
   const newBalance = walletRes.rows[0].balance_paise - totalPaise;
@@ -138,46 +252,25 @@ async function debitWalletWithQr(
 }
 
 /** Vendor food stall redemption — server computes total strictly from menu_items.price_paise. */
-export async function redeemForStallOrder({ vendorUserId, stallId, items, rawQrToken, idempotencyKey }) {
-  if (!Array.isArray(items) || items.length === 0) {
-    throw new HttpError(400, 'Order must contain at least one menu item.', 'EMPTY_ORDER');
-  }
-
+export async function redeemForStallOrder({ vendorUserId, vendorRole = 'vendor', stallId, items, rawQrToken, idempotencyKey }) {
   return withTransaction(async (client) => {
     const existing = await client.query('SELECT * FROM orders WHERE idempotency_key = $1', [idempotencyKey]);
     if (existing.rowCount > 0) {
-      return { order: existing.rows[0], replayed: true };
-    }
-
-    const stallRes = await client.query(
-      'SELECT id, name, vendor_user_id, is_open FROM stalls WHERE id = $1',
-      [stallId]
-    );
-    const stall = stallRes.rows[0];
-    if (!stall) throw new HttpError(404, 'Stall not found.', 'STALL_NOT_FOUND');
-    if (stall.vendor_user_id !== vendorUserId) {
-      throw new HttpError(403, 'You can only redeem orders for your own stall.', 'NOT_STALL_OWNER');
-    }
-    if (!stall.is_open) throw new HttpError(409, 'This stall is currently closed.', 'STALL_CLOSED');
-
-    // Compute authoritative total from DB menu prices
-    const menuIds = items.map((i) => i.menuItemId);
-    const menuRes = await client.query(
-      `SELECT id, name, price_paise, is_available FROM menu_items WHERE stall_id = $1 AND id = ANY($2::uuid[])`,
-      [stallId, menuIds]
-    );
-    const menuMap = new Map(menuRes.rows.map((m) => [m.id, m]));
-
-    let totalPaise = 0;
-    const resolvedItems = items.map((reqItem) => {
-      const m = menuMap.get(reqItem.menuItemId);
-      if (!m) throw new HttpError(400, 'Menu item does not belong to this stall.', 'INVALID_MENU_ITEM');
-      if (!m.is_available) throw new HttpError(409, `"${m.name}" is currently sold out.`, 'ITEM_UNAVAILABLE');
-      if (!Number.isInteger(reqItem.quantity) || reqItem.quantity <= 0 || reqItem.quantity > 50) {
-        throw new HttpError(400, 'Quantity must be between 1 and 50.', 'INVALID_QUANTITY');
+      if (vendorRole !== 'admin' && existing.rows[0].vendor_user_id !== vendorUserId) {
+        throw new HttpError(409, 'This request key was already used.', 'IDEMPOTENCY_CONFLICT');
       }
-      totalPaise += m.price_paise * reqItem.quantity;
-      return { menuItemId: m.id, name: m.name, unitPricePaise: m.price_paise, quantity: reqItem.quantity };
+      const orderItemsRes = await client.query(
+        'SELECT menu_item_id AS "menuItemId", item_name AS name, unit_price_paise AS "unitPricePaise", quantity FROM order_items WHERE order_id = $1',
+        [existing.rows[0].id]
+      );
+      return { order: existing.rows[0], items: orderItemsRes.rows, replayed: true };
+    }
+
+    const { stall, resolvedItems, totalPaise } = await resolveStallOrderItems(client, {
+      vendorUserId,
+      vendorRole,
+      stallId,
+      items,
     });
 
     const debit = await debitWalletWithQr(client, {
@@ -189,7 +282,7 @@ export async function redeemForStallOrder({ vendorUserId, stallId, items, rawQrT
       targetType: 'stall',
       expectedScope: 'stall',
       stallId,
-      note: `Stall order at ${stall.name}`,
+      note: `Order at ${stall.name}`,
     });
 
     const orderRes = await client.query(
@@ -208,16 +301,11 @@ export async function redeemForStallOrder({ vendorUserId, stallId, items, rawQrT
       );
     }
 
-    // Link order_id onto the ledger note lookup by updating? No — ledger is append-only!
-    // Reference order.id directly via orders.qr_jti = wallet_ledger.qr_jti (immutable audit trail).
-    return { order, items: resolvedItems, buyerBalancePaise: debit.newBalancePaise, replayed: false };
+    return { order, items: resolvedItems, stallName: stall.name, replayed: false };
   });
 }
 
-/**
- * Club redemption for its OWN paid event (e.g. Basement Rave) or casino play chips (no cash-out).
- * Reuses the exact same atomic lock & HMAC verification path as food stalls.
- */
+/** Club redemption for its OWN paid event (or casino play chips, no cash-out). */
 export async function redeemForClubEvent({ clubUser, eventId, quantity = 1, rawQrToken, idempotencyKey }) {
   if (!Number.isInteger(quantity) || quantity <= 0 || quantity > 20) {
     throw new HttpError(400, 'Quantity must be between 1 and 20.', 'INVALID_QUANTITY');
@@ -226,7 +314,7 @@ export async function redeemForClubEvent({ clubUser, eventId, quantity = 1, rawQ
   return withTransaction(async (client) => {
     const existing = await client.query('SELECT * FROM wallet_ledger WHERE idempotency_key = $1', [idempotencyKey]);
     if (existing.rowCount > 0) {
-      return { ledgerEntry: existing.rows[0], replayed: true };
+      return { ledgerEntry: existing.rows[0], totalPaise: Math.abs(existing.rows[0].amount_paise), replayed: true };
     }
 
     const evRes = await client.query(
@@ -235,11 +323,11 @@ export async function redeemForClubEvent({ clubUser, eventId, quantity = 1, rawQ
     );
     const ev = evRes.rows[0];
     if (!ev) throw new HttpError(404, 'Event not found.', 'EVENT_NOT_FOUND');
-    if (ev.club_id !== clubUser.club_id) {
-      throw new HttpError(403, 'You can only redeem coupons for your own club events.', 'NOT_EVENT_CLUB');
+    if (clubUser.role !== 'admin' && ev.club_id !== clubUser.club_id) {
+      throw new HttpError(403, 'You can only accept payments for your own club events.', 'NOT_EVENT_CLUB');
     }
     if (ev.wallet_mode === 'free' || ev.entry_fee_paise <= 0) {
-      throw new HttpError(400, `"${ev.title}" is free and does not accept coupon redemption.`, 'EVENT_IS_FREE');
+      throw new HttpError(400, `${ev.title} is free and does not require payment.`, 'EVENT_IS_FREE');
     }
 
     const totalPaise = ev.entry_fee_paise * quantity;
@@ -256,12 +344,12 @@ export async function redeemForClubEvent({ clubUser, eventId, quantity = 1, rawQ
       eventId: ev.id,
       clubId: ev.club_id,
       note: isCasino
-        ? `${quantity}x Casino play-chip pack (no cash-out)`
-        : `${quantity}x Entry fee for ${ev.title}`,
+        ? `${quantity}x Casino play chips (no cash-out)`
+        : `${quantity}x Entry for ${ev.title}`,
     });
 
     if (isCasino) {
-      const chipsGranted = quantity * 100; // 100 play chips per ₹50 pack
+      const chipsGranted = quantity * 100;
       await client.query(
         'INSERT INTO casino_chip_balances (user_id, chip_balance) VALUES ($1, 0) ON CONFLICT (user_id) DO NOTHING',
         [debit.buyerUserId]
@@ -275,11 +363,121 @@ export async function redeemForClubEvent({ clubUser, eventId, quantity = 1, rawQ
     return {
       eventId: ev.id,
       eventTitle: ev.title,
+      quantity,
       totalPaise,
       walletMode: ev.wallet_mode,
+      chipsGranted: isCasino ? quantity * 100 : 0,
       ledgerEntry: debit.ledgerEntry,
-      buyerBalancePaise: debit.newBalancePaise,
       replayed: false,
     };
   });
+}
+
+export async function listVendorSales(vendorUserId, isAdmin = false) {
+  const res = isAdmin
+    ? await query(`
+        SELECT o.id, o.total_paise, o.created_at, s.name AS stall_name, u.name AS buyer_name
+        FROM orders o
+        JOIN stalls s ON s.id = o.stall_id
+        JOIN users u ON u.id = o.buyer_user_id
+        ORDER BY o.created_at DESC
+        LIMIT 50`)
+    : await query(
+        `SELECT o.id, o.total_paise, o.created_at, s.name AS stall_name, u.name AS buyer_name
+         FROM orders o
+         JOIN stalls s ON s.id = o.stall_id
+         JOIN users u ON u.id = o.buyer_user_id
+         WHERE s.vendor_user_id = $1
+         ORDER BY o.created_at DESC
+         LIMIT 50`,
+        [vendorUserId]
+      );
+  return res.rows;
+}
+
+export async function listClubPaidEvents(clubId, isAdmin = false) {
+  const res = isAdmin
+    ? await query(
+        `SELECT id, title, wallet_mode, entry_fee_paise, poster_url
+         FROM events WHERE wallet_mode <> 'free' AND entry_fee_paise > 0 ORDER BY title`)
+    : await query(
+        `SELECT id, title, wallet_mode, entry_fee_paise, poster_url
+         FROM events WHERE club_id = $1 AND wallet_mode <> 'free' AND entry_fee_paise > 0 ORDER BY title`,
+        [clubId]
+      );
+  return res.rows;
+}
+
+export async function listClubEventRedemptions(clubId, isAdmin = false) {
+  const res = isAdmin
+    ? await query(
+        `SELECT l.id, l.amount_paise, l.entry_type, l.note, l.created_at,
+                e.title AS event_title, u.name AS buyer_name
+         FROM wallet_ledger l
+         JOIN events e ON e.id = l.event_id
+         JOIN users u ON u.id = l.wallet_user_id
+         WHERE l.target_type IN ('event', 'casino_chips')
+         ORDER BY l.created_at DESC LIMIT 50`)
+    : await query(
+        `SELECT l.id, l.amount_paise, l.entry_type, l.note, l.created_at,
+                e.title AS event_title, u.name AS buyer_name
+         FROM wallet_ledger l
+         JOIN events e ON e.id = l.event_id
+         JOIN users u ON u.id = l.wallet_user_id
+         WHERE l.club_id = $1 AND l.target_type IN ('event', 'casino_chips')
+         ORDER BY l.created_at DESC LIMIT 50`,
+        [clubId]
+      );
+  return res.rows;
+}
+
+export async function getAdminSalesOverview() {
+  const [totalsRes, stallSalesRes, eventSalesRes, txRes] = await Promise.all([
+    query(`
+      SELECT
+        COALESCE(SUM(CASE WHEN entry_type = 'topup' THEN amount_paise ELSE 0 END), 0)::int AS total_topups_paise,
+        COALESCE(SUM(CASE WHEN target_type = 'stall' THEN ABS(amount_paise) ELSE 0 END), 0)::int AS stall_sales_paise,
+        COALESCE(SUM(CASE WHEN target_type IN ('event', 'casino_chips') THEN ABS(amount_paise) ELSE 0 END), 0)::int AS event_sales_paise,
+        COUNT(*)::int AS total_transactions
+      FROM wallet_ledger
+    `),
+    query(`
+      SELECT s.id, s.name, COUNT(o.id)::int AS orders_count,
+             COALESCE(SUM(o.total_paise), 0)::int AS sales_paise
+      FROM stalls s
+      LEFT JOIN orders o ON o.stall_id = s.id
+      GROUP BY s.id, s.name
+      ORDER BY sales_paise DESC, s.name ASC
+    `),
+    query(`
+      SELECT e.id, e.title, e.wallet_mode,
+             COUNT(l.id)::int AS payments_count,
+             COALESCE(SUM(ABS(l.amount_paise)), 0)::int AS sales_paise
+      FROM events e
+      LEFT JOIN wallet_ledger l ON l.event_id = e.id AND l.target_type IN ('event', 'casino_chips')
+      WHERE e.wallet_mode <> 'free'
+      GROUP BY e.id, e.title, e.wallet_mode
+      ORDER BY sales_paise DESC, e.title ASC
+    `),
+    query(`
+      SELECT l.id, l.entry_type, l.target_type, l.amount_paise, l.balance_after,
+             l.note, l.created_at,
+             buyer.name AS buyer_name,
+             s.name AS stall_name,
+             e.title AS event_title
+      FROM wallet_ledger l
+      JOIN users buyer ON buyer.id = l.wallet_user_id
+      LEFT JOIN stalls s ON s.id = l.stall_id
+      LEFT JOIN events e ON e.id = l.event_id
+      ORDER BY l.created_at DESC
+      LIMIT 150
+    `),
+  ]);
+
+  return {
+    totals: totalsRes.rows[0],
+    byStall: stallSalesRes.rows,
+    byEvent: eventSalesRes.rows,
+    transactions: txRes.rows,
+  };
 }

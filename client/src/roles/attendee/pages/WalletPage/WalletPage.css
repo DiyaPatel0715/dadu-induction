@@ -1,0 +1,146 @@
+.wal-stats-2 {
+  grid-template-columns: 1fr 1fr;
+}
+
+.wal-card {
+  display: grid;
+  gap: 0.85rem;
+  align-content: start;
+}
+
+.wal-quick-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.wal-amt-btn {
+  flex: 1;
+  min-width: 82px;
+}
+
+.wal-custom-topup {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.wal-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.wal-tab {
+  min-height: 36px;
+  padding: 0.3rem 0.8rem;
+  font-size: 0.82rem;
+}
+
+.wal-picker {
+  display: grid;
+  gap: 0.65rem;
+}
+
+.wal-item-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.45rem;
+}
+
+.wal-item-row,
+.wal-qty-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.55rem 0.7rem;
+  background: var(--bg-deep);
+  border: 1.5px solid var(--panel-border);
+  border-radius: var(--radius-sm);
+}
+
+.wal-item-price {
+  display: block;
+  font-size: 0.8rem;
+  color: var(--yellow);
+}
+
+.wal-stepper {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.wal-step-btn {
+  min-height: 34px;
+  width: 34px;
+  padding: 0;
+}
+
+.wal-qty {
+  min-width: 18px;
+  text-align: center;
+}
+
+.wal-approve-box {
+  background: var(--bg-deep);
+  border: 2px solid var(--yellow);
+  border-radius: var(--radius-sm);
+  padding: 0.8rem;
+  display: grid;
+  gap: 0.6rem;
+}
+
+.wal-total-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.wal-total {
+  color: var(--yellow);
+  font-size: 1.25rem;
+}
+
+.wal-check-label {
+  display: flex;
+  gap: 0.5rem;
+  align-items: flex-start;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.wal-check-label input {
+  width: 18px;
+  height: 18px;
+  margin-top: 2px;
+  flex-shrink: 0;
+}
+
+.wal-tx-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.wal-credit {
+  color: var(--cyan);
+  white-space: nowrap;
+}
+
+.wal-debit {
+  color: var(--pink);
+  white-space: nowrap;
+}
+
+@media (max-width: 560px) {
+  .wal-stats-2 {
+    grid-template-columns: 1fr;
+  }
+  .wal-custom-topup {
+    flex-direction: column;
+  }
+}

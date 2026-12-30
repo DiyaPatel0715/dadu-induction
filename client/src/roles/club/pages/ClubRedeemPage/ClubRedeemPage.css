@@ -1,0 +1,57 @@
+.crd-receipt {
+  border-color: var(--cyan);
+  background: #0d333d;
+  display: grid;
+  gap: 0.3rem;
+}
+
+.crd-form,
+.crd-fields {
+  display: grid;
+  gap: 0.85rem;
+  align-content: start;
+}
+
+.crd-qty-row,
+.crd-quote,
+.crd-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.crd-quote {
+  background: var(--bg-deep);
+  border: 2px solid var(--yellow);
+  border-radius: var(--radius-sm);
+  padding: 0.75rem;
+}
+
+.crd-total {
+  margin: 0;
+  color: var(--yellow);
+  font-size: 1.5rem;
+}
+
+.crd-amt {
+  color: var(--yellow);
+  white-space: nowrap;
+}
+
+.crd-stepper {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.crd-step-btn {
+  min-height: 36px;
+  width: 36px;
+  padding: 0;
+}
+
+.crd-qty {
+  min-width: 18px;
+  text-align: center;
+}

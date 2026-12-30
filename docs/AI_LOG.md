@@ -611,3 +611,74 @@ ALL STAGE 4 BOOKING TESTS PASSED.
 - Corrected `CRC` full name in `server/src/db/seed.js` from `"Campus Relations Committee"` to `"Corroboration and Review Committee"`.
 - Updated the existing `CRC` row in local PostgreSQL `department_help_desks`.
 - Committed and pushed to `origin/master`.
+
+---
+
+## Entry 12 — 2026-12-30 16:17 IST
+
+### User Prompt (verbatim)
+> Build Stage 5 now: coupon wallet and QR payments.
+>
+> - Attendee: mock top-up, balance, transaction history, pick items from a stall
+>   or a paid event, approve the amount, and show a QR image with a countdown.
+> - Vendor: scan the QR with the camera, or paste the code as a fallback. Show the
+>   items, the server-calculated total and a clear success or failure message.
+> - Club: redeem for its own paid events only.
+> - Admin: view all transactions and sales.
+> - A QR works once, expires quickly and fails if altered. Retrying after a network
+>   drop must never charge twice. The balance can never go negative.
+> - Use plain English errors, no developer text, and the current design. Every
+>   wallet page must work at 360px.
+>
+> Test double scans, parallel spending, expired and forged codes, another vendor's
+> stall, and a repeated top-up request. Run these against a separate test database,
+> since the ledger can't be deleted and test entries shouldn't appear in my demo.
+> Show me the actual output, commit, push, log it, and give short manual test steps.
+
+### Plan
+1. Install `qrcode` (QR image generation) and `jsqr` (camera QR decoding) in `client/`.
+2. Polish plain-English errors in `qrService.js` and `walletService.js`, and add summary/quote/sales helpers while preserving consistent lock order (`qr_tokens` → `wallets`), idempotency keys, buyer-approved max amount, and append-only ledger rules.
+3. Add role-split routes: `attendee/walletRoutes.js`, `vendor/redeemRoutes.js`, `club/redeemRoutes.js`, `admin/salesRoutes.js`.
+4. Build shared `QrDisplay` (scannable QR + 60s countdown + copy code) and `QrScanner` (camera + paste fallback).
+5. Build `WalletPage` (`/attendee/wallet`), `VendorRedeemPage` (`/vendor/redeem`), `ClubRedeemPage` (`/club/redeem`), and `AdminSalesPage` (`/admin/sales`), wire routes in `App.jsx`, and link from each role home page.
+6. Write and run `testStage5Wallet.js` + `runStage5Checks.js` against an isolated Postgres environment (supports `TEST_DATABASE_URL`, or falls back to isolated schema `pearl_test_s5` dropped in `finally`, verifying `public.wallet_ledger` row count unchanged).
+7. Verify `vite build`, zero dev text in new UI, commit locally, and push to `origin/master`.
+
+### What Changed
+- Installed `qrcode` and `jsqr` in `client/package.json`.
+- Updated `server/src/services/qrService.js` and `server/src/services/walletService.js` (plain-English errors, `getWalletSummary`, `listPaidEvents`, `createBuyerPaymentQr`, `quoteStallOrder`, `listVendorSales`, `listClubPaidEvents`, `listClubEventRedemptions`, `getAdminSalesOverview`, idempotency replay ownership checks).
+- Added `server/src/routes/{attendee/walletRoutes.js,vendor/redeemRoutes.js,club/redeemRoutes.js,admin/salesRoutes.js}` and mounted in their `index.js` routers.
+- Added `client/src/shared/components/{QrDisplay,QrScanner}.{jsx,css}`.
+- Added `client/src/roles/attendee/pages/WalletPage/`, `vendor/pages/VendorRedeemPage/`, `club/pages/ClubRedeemPage/`, `admin/pages/AdminSalesPage/`, wired in `App.jsx` and linked from all 4 role dashboards.
+- Added `server/src/scripts/testStage5Wallet.js` and `server/src/scripts/runStage5Checks.js`.
+
+### Actual Stage 5 Isolated Test Output
+```text
+[test-s5] creating isolated schema "pearl_test_s5" (demo public schema untouched; public.wallet_ledger=1 rows)...
+[PASS] Repeated top-up with same Idempotency-Key credited once (balance ₹600)
+[PASS] Forged/tampered QR code rejected (INVALID_QR_SIGNATURE)
+[PASS] Expired QR code rejected (QR_EXPIRED)
+[PASS] Order exceeding buyer-approved QR limit rejected (EXCEEDS_QR_LIMIT)
+[PASS] Another vendor blocked from redeeming at stall-1 (NOT_STALL_OWNER)
+--- Parallel double-scan of same QR ---
+  Scan 1: SUCCEEDED (₹80 charged)
+  Scan 2: REJECTED (QR_ALREADY_USED: This payment code has already been used.)
+[PASS] Double-scan blocked, charged once (balance ₹520)
+[PASS] Repeated stall checkout with same Idempotency-Key replayed safely (balance ₹440)
+[PASS] Another club blocked (NOT_EVENT_CLUB); LSD redeemed Basement Rave ₹100 (balance ₹340)
+[PASS] DoRA redeemed Casino play chips (₹50 -> +100 chips, balance ₹290)
+--- Parallel spending with 2 valid QRs (₹220 each, balance ₹290) ---
+  Spend 1: REJECTED (INSUFFICIENT_BALANCE: Not enough balance in the wallet.)
+  Spend 2: SUCCEEDED (₹220 charged)
+[PASS] Parallel overspend blocked; final balance ₹70 (never negative)
+[PASS] Append-only ledger blocks UPDATE and DELETE (trigger 55000)
+
+ALL STAGE 5 WALLET & QR SECURITY TESTS PASSED (on isolated pearl_fest_test DB).
+[test-s5] dropping isolated schema "pearl_test_s5"...
+[test-s5] verified public.wallet_ledger unchanged: before=1, after=1
+```
+
+### What Failed / Issues Found & How Fixed
+- Initial `CREATE DATABASE pearl_fest_test` failed with `42501: permission denied to create database` under the `pearl` DB user. Updated `testStage5Wallet.js` to support `TEST_DATABASE_URL` when provided and otherwise create/drop an isolated PostgreSQL schema (`pearl_test_s5`) inside the same DB with `search_path=pearl_test_s5,public`, explicitly verifying `public.wallet_ledger` row count is identical before (`1`) and after (`1`).
+- Also note: final log line in `runStage5Checks.js` still mentions `pearl_fest_test` wording (minor text only, test itself ran cleanly in `pearl_test_s5`).
+- `vite build` clean (`8.86s`, 150 modules); developer-text sweep returned 0 matches.

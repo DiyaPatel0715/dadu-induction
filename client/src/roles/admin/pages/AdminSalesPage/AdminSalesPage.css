@@ -1,0 +1,56 @@
+.asl-list {
+  margin-top: 0.75rem;
+}
+
+.asl-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.asl-amt {
+  color: var(--yellow);
+  white-space: nowrap;
+}
+
+.asl-tx-panel {
+  display: grid;
+  gap: 0.85rem;
+}
+
+.asl-controls {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.65rem;
+  align-items: center;
+}
+
+.asl-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.asl-tab {
+  min-height: 36px;
+  padding: 0.3rem 0.75rem;
+  font-size: 0.8rem;
+}
+
+.asl-search {
+  max-width: 280px;
+  flex: 1;
+  min-width: 200px;
+}
+
+.asl-credit {
+  color: var(--cyan);
+  white-space: nowrap;
+}
+
+.asl-debit {
+  color: var(--pink);
+  white-space: nowrap;
+}

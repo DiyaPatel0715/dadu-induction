@@ -108,6 +108,9 @@ export function AdminHomePage() {
               <Link to="/admin/bookings" className="pearl-btn pearl-btn-primary">
                 Open Booking Calendar
               </Link>
+              <Link to="/admin/sales" className="pearl-btn pearl-btn-yellow">
+                Transactions &amp; Sales
+              </Link>
               <Link to="/schedule" className="pearl-btn pearl-btn-ghost">
                 View Schedule
               </Link>

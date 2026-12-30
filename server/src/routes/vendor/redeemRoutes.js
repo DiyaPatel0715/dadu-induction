@@ -1,0 +1,72 @@
+import { Router } from 'express';
+import { z } from 'zod';
+import { requireIdempotencyKey } from '../../middleware/idempotency.js';
+import { validate } from '../../middleware/validate.js';
+import {
+  listVendorSales,
+  quoteStallOrder,
+  redeemForStallOrder,
+} from '../../services/walletService.js';
+
+const router = Router();
+
+const itemSchema = z.object({
+  menuItemId: z.string().uuid(),
+  quantity: z.coerce.number().int().min(1).max(50),
+});
+
+const quoteSchema = z.object({
+  stallId: z.string().uuid(),
+  items: z.array(itemSchema).min(1),
+});
+
+const redeemSchema = z.object({
+  stallId: z.string().uuid(),
+  items: z.array(itemSchema).min(1),
+  qrToken: z.string().min(10),
+});
+
+router.post('/orders/quote', validate(quoteSchema), async (req, res, next) => {
+  try {
+    const quote = await quoteStallOrder({
+      vendorUserId: req.user.id,
+      vendorRole: req.user.role,
+      stallId: req.body.stallId,
+      items: req.body.items,
+    });
+    res.json({
+      stallName: quote.stall.name,
+      items: quote.resolvedItems,
+      totalPaise: quote.totalPaise,
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post('/redeem', requireIdempotencyKey, validate(redeemSchema), async (req, res, next) => {
+  try {
+    const result = await redeemForStallOrder({
+      vendorUserId: req.user.id,
+      vendorRole: req.user.role,
+      stallId: req.body.stallId,
+      items: req.body.items,
+      rawQrToken: req.body.qrToken,
+      idempotencyKey: req.idempotencyKey,
+    });
+    res.status(result.replayed ? 200 : 201).json(result);
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.get('/sales', async (req, res, next) => {
+  try {
+    const sales = await listVendorSales(req.user.id, req.user.role === 'admin');
+    res.json({ sales });
+  } catch (err) {
+    next(err);
+  }
+});
+
+export default router;

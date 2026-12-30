@@ -88,12 +88,17 @@ export function VendorHomePage() {
           subtitle="Keep your menu fresh and let fest-goers know when your stall is open."
           tone="yellow"
           actions={
-            <Link
-              to={stalls[0] ? `/map?stall=${stalls[0].svg_group_id}` : '/map'}
-              className="pearl-btn pearl-btn-secondary"
-            >
-              View Stall on Map
-            </Link>
+            <>
+              <Link to="/vendor/redeem" className="pearl-btn pearl-btn-primary">
+                Accept Payment
+              </Link>
+              <Link
+                to={stalls[0] ? `/map?stall=${stalls[0].svg_group_id}` : '/map'}
+                className="pearl-btn pearl-btn-secondary"
+              >
+                View Stall on Map
+              </Link>
+            </>
           }
         />
 

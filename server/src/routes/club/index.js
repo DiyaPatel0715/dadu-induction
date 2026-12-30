@@ -4,6 +4,7 @@ import { requireAuth, requireRole } from '../../middleware/auth.js';
 import { serializeUser } from '../../services/authService.js';
 import bookingRoutes from './bookingRoutes.js';
 import helpDeskRoutes from './helpDeskRoutes.js';
+import redeemRoutes from './redeemRoutes.js';
 
 const router = Router();
 
@@ -71,5 +72,6 @@ router.get('/overview', async (req, res, next) => {
 
 router.use('/', bookingRoutes);
 router.use('/', helpDeskRoutes);
+router.use('/', redeemRoutes);
 
 export default router;
