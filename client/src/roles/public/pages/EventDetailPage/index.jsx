@@ -10,6 +10,8 @@ import './EventDetailPage.css';
 export function EventDetailPage() {
   const { slug } = useParams();
   const { user } = useAuth();
+  const isAdmin = user?.role === 'admin';
+  const canUsePersonalSchedule = Boolean(user && ['attendee', 'club'].includes(user.role));
 
   const [event, setEvent] = useState(null);
   const [sessions, setSessions] = useState([]);
@@ -47,9 +49,9 @@ export function EventDetailPage() {
       .finally(() => setLoading(false));
   }, [slug]);
 
-  // Pre-fill form for signed-in users & load saved sessions
+  // Pre-fill form for signed-in users & load saved sessions (admins cannot register or save personal schedule)
   useEffect(() => {
-    if (!user) return;
+    if (!user || isAdmin) return;
     setForm((prev) => ({
       ...prev,
       fullName: prev.fullName || user.name || '',
@@ -58,12 +60,12 @@ export function EventDetailPage() {
       phone: prev.phone || user.phone || '',
       college: user.college || prev.college,
     }));
-    if (['attendee', 'club', 'admin'].includes(user.role)) {
+    if (canUsePersonalSchedule) {
       apiFetch('/attendee/my-schedule')
         .then((res) => setSavedIds(new Set((res.items || []).map((i) => i.session_id))))
         .catch(() => {});
     }
-  }, [user]);
+  }, [user, isAdmin, canUsePersonalSchedule]);
 
   function updateMember(idx, val) {
     setForm((prev) => {
@@ -198,39 +200,40 @@ export function EventDetailPage() {
               </div>
             </section>
 
-            <div className="dash-cols">
-              {/* Registration form */}
-              <section className="pearl-panel ed-card">
-                <h2 className="dash-section-title">Register</h2>
-                {error && <p className="pearl-error" role="alert">{error}</p>}
+            <div className={isAdmin ? '' : 'dash-cols'}>
+              {/* Registration form — hidden for admin accounts */}
+              {!isAdmin && (
+                <section className="pearl-panel ed-card">
+                  <h2 className="dash-section-title">Register</h2>
+                  {error && <p className="pearl-error" role="alert">{error}</p>}
 
-                {regResult ? (
-                  <div className="ed-done">
-                    <span className={`pearl-chip ${regResult.status === 'confirmed' ? 'pearl-chip-cyan' : 'pearl-chip-yellow'}`}>
-                      {regResult.status === 'confirmed' ? 'Confirmed' : 'Waitlisted'}
-                    </span>
-                    <h3 className="ed-done-title">
-                      {regResult.status === 'confirmed'
-                        ? "You're in!"
-                        : "You're on the waitlist"}
-                    </h3>
-                    <p className="dash-meta">
-                      {regResult.status === 'confirmed'
-                        ? 'Show this pass at the venue door to check in.'
-                        : 'If a spot opens up, the club can confirm you from the list.'}
-                    </p>
-                    {passQrUrl && regResult.status === 'confirmed' && (
-                      <div className="ed-qr-wrap">
-                        <img src={passQrUrl} alt="Event entry pass QR code" className="ed-qr-img" />
-                      </div>
-                    )}
-                    {user && (
-                      <Link to="/attendee/passes" className="pearl-btn pearl-btn-secondary">
-                        View All My Passes
-                      </Link>
-                    )}
-                  </div>
-                ) : (
+                  {regResult ? (
+                    <div className="ed-done">
+                      <span className={`pearl-chip ${regResult.status === 'confirmed' ? 'pearl-chip-cyan' : 'pearl-chip-yellow'}`}>
+                        {regResult.status === 'confirmed' ? 'Confirmed' : 'Waitlisted'}
+                      </span>
+                      <h3 className="ed-done-title">
+                        {regResult.status === 'confirmed'
+                          ? "You're in!"
+                          : "You're on the waitlist"}
+                      </h3>
+                      <p className="dash-meta">
+                        {regResult.status === 'confirmed'
+                          ? 'Show this pass at the venue door to check in.'
+                          : 'If a spot opens up, the club can confirm you from the list.'}
+                      </p>
+                      {passQrUrl && regResult.status === 'confirmed' && (
+                        <div className="ed-qr-wrap">
+                          <img src={passQrUrl} alt="Event entry pass QR code" className="ed-qr-img" />
+                        </div>
+                      )}
+                      {canUsePersonalSchedule && (
+                        <Link to="/attendee/passes" className="pearl-btn pearl-btn-secondary">
+                          View All My Passes
+                        </Link>
+                      )}
+                    </div>
+                  ) : (
                   <form onSubmit={handleRegister} className="ed-form">
                     <div>
                       <label className="pearl-label" htmlFor="rg-name">Full name</label>
@@ -351,12 +354,21 @@ export function EventDetailPage() {
                       {busy ? 'Submitting…' : seatsLeft === 0 ? 'Join waitlist' : 'Register'}
                     </button>
                   </form>
-                )}
-              </section>
+                  )}
+                </section>
+              )}
 
-              {/* Sessions & Add to My Schedule */}
+              {/* Sessions & Venue (personal "+ My Schedule" hidden for admins) */}
               <section className="pearl-panel ed-card">
-                <h2 className="dash-section-title">Sessions &amp; Venue</h2>
+                <div className="dash-section-head">
+                  <h2 className="dash-section-title">Sessions &amp; Venue</h2>
+                  {isAdmin && (
+                    <Link to="/admin/events" className="pearl-btn pearl-btn-secondary ed-sm-btn">
+                      View Registrations
+                    </Link>
+                  )}
+                </div>
+                {isAdmin && error && <p className="pearl-error" role="alert">{error}</p>}
                 {schedMsg && <p className="pearl-success">{schedMsg}</p>}
                 <ul className="dash-list">
                   {sessions.map((s) => (
@@ -381,7 +393,7 @@ export function EventDetailPage() {
                         >
                           Map
                         </Link>
-                        {user && ['attendee', 'club', 'admin'].includes(user.role) && (
+                        {canUsePersonalSchedule && (
                           <button
                             type="button"
                             className={`pearl-btn ed-sm-btn ${savedIds.has(s.id) ? 'pearl-btn-secondary' : 'pearl-btn-yellow'}`}

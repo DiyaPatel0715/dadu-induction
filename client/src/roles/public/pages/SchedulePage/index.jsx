@@ -4,6 +4,7 @@ import { apiFetch } from '../../../../shared/api/client.js';
 import { ConcertLineup } from '../../../../shared/components/ConcertLineup.jsx';
 import { DiscoBackdrop } from '../../../../shared/components/DiscoBackdrop.jsx';
 import { EventCard } from '../../../../shared/components/EventCard.jsx';
+import { useAuth } from '../../../../shared/hooks/useAuth.jsx';
 import {
   formatCalendarDate,
   formatConcertRange,
@@ -24,6 +25,8 @@ function formatAxisHour(h) {
 }
 
 export function SchedulePage() {
+  const { user } = useAuth();
+  const isAdmin = user?.role === 'admin';
   const [searchParams, setSearchParams] = useSearchParams();
   const { hash } = useLocation();
   const initialDay = Number(searchParams.get('day')) || 1;
@@ -333,7 +336,7 @@ export function SchedulePage() {
                 to={`/events/${selected.event_slug}`}
                 className="pearl-btn pearl-btn-primary"
               >
-                Register &amp; Details
+                {isAdmin ? 'View Details' : 'Register & Details'}
               </Link>
               <Link
                 to={`/map?venue=${selected.is_concert ? 'venue-stage' : selected.svg_group_id}`}

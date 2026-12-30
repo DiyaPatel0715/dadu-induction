@@ -31,6 +31,14 @@ function optionalUserId(req) {
   }
 }
 
+async function assertNotAdmin(userId) {
+  if (!userId) return;
+  const r = await query('SELECT role FROM users WHERE id = $1', [userId]);
+  if (r.rows[0]?.role === 'admin') {
+    throw new HttpError(403, 'Admin accounts cannot register for events.', 'ADMIN_CANNOT_REGISTER');
+  }
+}
+
 /** GET /api/venues — all venues including D Block sub-rooms and map SVG IDs. */
 router.get('/venues', async (_req, res, next) => {
   try {
@@ -242,6 +250,7 @@ router.get('/events/:slug', async (req, res, next) => {
 router.post('/events/:id/register', validate(registerSchema), async (req, res, next) => {
   try {
     const userId = optionalUserId(req);
+    await assertNotAdmin(userId);
     const result = await registerForEvent({
       eventId: req.params.id,
       userId,

@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { HttpError } from '../../middleware/auth.js';
 import {
   addToMySchedule,
   generateMyScheduleIcs,
@@ -8,6 +9,20 @@ import {
 } from '../../services/registrationService.js';
 
 const router = Router();
+
+// Admin accounts do not hold personal registrations, passes, or saved schedule items.
+router.use((req, _res, next) => {
+  if (req.user?.role === 'admin') {
+    return next(
+      new HttpError(
+        403,
+        'Admin accounts cannot register for events or keep a personal schedule.',
+        'ADMIN_FORBIDDEN'
+      )
+    );
+  }
+  return next();
+});
 
 router.get('/registrations', async (req, res, next) => {
   try {

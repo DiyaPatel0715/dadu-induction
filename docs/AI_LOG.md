@@ -985,3 +985,51 @@ ALL STAGE 3 REGISTRATION, CHECK-IN, CLASH & RBAC TESTS PASSED.
 - Fixed Chromium 121+ scrollbar override issue by wrapping Firefox's `scrollbar-width`/`scrollbar-color` inside `@supports not selector(::-webkit-scrollbar)` so Chrome/Edge render the rich purple `#7b4dff` thumb on `#090720`.
 - Verified `DiscoMirrorball.{jsx,css}` were untouched via `git status --short`.
 - Rebuilt client cleanly with `npm.cmd --prefix client run build` (`168 modules`, zero errors).
+
+## Entry 20 — 2026-12-30 17:05 IST
+
+### User Prompt (verbatim)
+> Admins should not register for events.
+> 1. For admin accounts, hide the Register button and form, "Add to My Schedule",
+>    and the My Schedule and My Passes links, everywhere they appear (schedule,
+>    event details, map, menus, dashboard).
+> 2. Block those actions for admin on the server too, not just in the UI.
+> 3. Admin must keep everything else: viewing the full schedule, concerts and map,
+>    the registration counts and lists, CSV export, check-in scanning, and all
+>    management features.
+> 4. Remove any existing admin registrations or saved schedule items.
+> 5. Attendees must work exactly as before. Don't change other roles.
+>
+> Add a test that admin gets refused and attendee still succeeds. Commit, push, log
+> it and tell me what to check.
+
+### Plan
+1. Guard both service layer (`registerForEvent`, `addToMySchedule`) and HTTP routes (`POST /api/events/:id/register`, all `/api/attendee/registrations` & `/api/attendee/my-schedule*` routes) to reject `admin` accounts with `403`.
+2. Delete any existing admin registrations, check-ins, event-pass QRs, and saved schedule items from the database.
+3. Hide Register form/button, `+ My Schedule`, `My Schedule`, and `My Passes` UI from admins across `SchedulePage`, `EventDetailPage`, and route guards in `App.jsx` (confirmed `AdminHomePage`, `MapPage`, `NavBar`, and `ADMIN_TABS` already had none). Give admins a clean `View Details` / `View Registrations` link to `/admin/events`.
+4. Add `server/src/scripts/testAdminNoRegister.js` verifying admin is refused, admin retains viewing/CSV, and attendee still succeeds; clean up all test rows in `finally`.
+5. Rebuild client, run test, log, commit, and push.
+
+### What Changed
+- Updated `server/src/services/registrationService.js` (`registerForEvent` and `addToMySchedule` refuse `admin` with `403`).
+- Updated `server/src/routes/public/catalogRoutes.js` (`assertNotAdmin` on `POST /api/events/:id/register`).
+- Updated `server/src/routes/attendee/registrationRoutes.js` (router-level `admin` refusal returning `403` for registrations, passes, my-schedule, and `.ics` export).
+- Updated `client/src/App.jsx` (`allowedRoles={['attendee', 'club']}` on `/attendee/my-schedule` and `/attendee/passes`).
+- Updated `client/src/roles/public/pages/SchedulePage/index.jsx` (shows `View Details` instead of `Register & Details` for admins).
+- Updated `client/src/roles/public/pages/EventDetailPage/index.jsx` (hides Register form, `+ My Schedule`, and `View All My Passes` for admins; skips `/attendee/my-schedule` fetch; adds `View Registrations` link to `/admin/events`).
+- Cleaned live database: deleted `1` existing `my_schedule_items` row belonging to an admin account (`0` admin checkins, QRs, or registrations existed).
+- Added `server/src/scripts/testAdminNoRegister.js`.
+
+### Actual Test Output
+```text
+[PASS] Service layer refuses admin registerForEvent & addToMySchedule (403)
+[PASS] HTTP API refuses admin on register, my-schedule, passes & .ics export (403)
+[PASS] Admin keeps event counts, registration list & CSV export (200)
+[PASS] Attendee still succeeds on register, passes, my-schedule & .ics export
+
+ALL ADMIN NO-REGISTER & ATTENDEE REGRESSION TESTS PASSED.
+```
+
+### What Failed / Issues Found & How Fixed
+- Found and removed `1` existing saved schedule item (`my_schedule_items`) linked to an admin user in `pearl_fest`.
+- `npm.cmd --prefix client run build` passed cleanly (`168 modules`, `4.51s`, zero errors).

@@ -61,7 +61,7 @@ export function App() {
               <Route
                 path="/attendee/my-schedule"
                 element={
-                  <ProtectedRoute allowedRoles={['attendee', 'club', 'admin']}>
+                  <ProtectedRoute allowedRoles={['attendee', 'club']}>
                     <MySchedulePage />
                   </ProtectedRoute>
                 }
@@ -69,7 +69,7 @@ export function App() {
               <Route
                 path="/attendee/passes"
                 element={
-                  <ProtectedRoute allowedRoles={['attendee', 'club', 'admin']}>
+                  <ProtectedRoute allowedRoles={['attendee', 'club']}>
                     <MyPassesPage />
                   </ProtectedRoute>
                 }

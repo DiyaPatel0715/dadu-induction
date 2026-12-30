@@ -57,6 +57,13 @@ export async function registerForEvent({
   const membersList = cleanMembers(teamMembers);
 
   const result = await withTransaction(async (client) => {
+    if (userId) {
+      const roleRes = await client.query('SELECT role FROM users WHERE id = $1', [userId]);
+      if (roleRes.rows[0]?.role === 'admin') {
+        throw new HttpError(403, 'Admin accounts cannot register for events.', 'ADMIN_CANNOT_REGISTER');
+      }
+    }
+
     // Lock the event row so simultaneous last-seat registrations serialize strictly.
     const evRes = await client.query(
       'SELECT id, slug, title, club_id, capacity, is_team_event, max_team_size FROM events WHERE id = $1 FOR UPDATE',
@@ -389,6 +396,10 @@ export async function listMySchedule(userId) {
 }
 
 export async function addToMySchedule(userId, sessionId) {
+  const roleRes = await query('SELECT role FROM users WHERE id = $1', [userId]);
+  if (roleRes.rows[0]?.role === 'admin') {
+    throw new HttpError(403, 'Admin accounts cannot keep a personal schedule.', 'ADMIN_FORBIDDEN');
+  }
   await query(
     `INSERT INTO my_schedule_items (user_id, session_id) VALUES ($1, $2) ON CONFLICT DO NOTHING`,
     [userId, sessionId]
