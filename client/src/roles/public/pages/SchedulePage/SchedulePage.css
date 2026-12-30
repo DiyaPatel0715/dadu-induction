@@ -55,21 +55,112 @@
   gap: 0.65rem;
 }
 
-.timeline-hint {
-  margin: 0;
-  font-size: 0.82rem;
+.timeline-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.65rem;
 }
 
+.timeline-hint {
+  margin: 0;
+  font-size: 0.86rem;
+}
+
+.timeline-arrows {
+  display: flex;
+  gap: 0.4rem;
+}
+
+.timeline-arrow-btn {
+  min-height: 36px;
+  padding: 0.25rem 0.75rem;
+  font-size: 0.8rem;
+}
+
+.timeline-preview {
+  min-height: 1.65rem;
+  padding: 0.4rem 0.75rem;
+  border-left: 3px solid var(--violet);
+  background: rgba(123, 77, 255, 0.08);
+  border-radius: 0 8px 8px 0;
+  font-size: 0.84rem;
+}
+
+.timeline-preview-title {
+  color: var(--yellow);
+}
+
+/* Always-visible purple horizontal scrollbars at both top & bottom */
+.timeline-top-scroll,
 .timeline-scroll {
-  overflow-x: auto;
-  padding-bottom: 0.5rem;
+  overflow-x: scroll;
   -webkit-overflow-scrolling: touch;
 }
 
+.timeline-top-scroll {
+  height: 14px;
+}
+
+.timeline-scroll {
+  max-height: 68vh;
+  overflow-y: auto;
+  padding-bottom: 0.35rem;
+  cursor: grab;
+  outline: none;
+}
+
+.timeline-scroll:focus-visible {
+  outline: 2px solid var(--yellow);
+  outline-offset: 2px;
+  border-radius: 10px;
+}
+
+.timeline-scroll.is-dragging {
+  cursor: grabbing;
+  user-select: none;
+}
+
+/* Explicit bold purple scrollbars in Chromium/Edge & Firefox */
+@supports not selector(::-webkit-scrollbar) {
+  .timeline-top-scroll,
+  .timeline-scroll {
+    scrollbar-width: auto;
+    scrollbar-color: #7b4dff #090720;
+  }
+}
+
+.timeline-top-scroll::-webkit-scrollbar,
+.timeline-scroll::-webkit-scrollbar {
+  height: 12px;
+  width: 10px;
+}
+
+.timeline-top-scroll::-webkit-scrollbar-track,
+.timeline-scroll::-webkit-scrollbar-track {
+  background: #090720;
+  border-radius: 999px;
+}
+
+.timeline-top-scroll::-webkit-scrollbar-thumb,
+.timeline-scroll::-webkit-scrollbar-thumb {
+  background: #7b4dff;
+  border: 2px solid #090720;
+  border-radius: 999px;
+}
+
+.timeline-top-scroll::-webkit-scrollbar-thumb:hover,
+.timeline-scroll::-webkit-scrollbar-thumb:hover {
+  background: #9b75ff;
+}
+
+/* Wide enough that laptop viewports show active horizontal scrollbar for later/overnight hours */
 .timeline-canvas {
-  min-width: 900px;
+  min-width: 1480px;
   display: grid;
   gap: 0.5rem;
+  padding-right: 0.5rem;
 }
 
 .timeline-axis,
@@ -80,9 +171,30 @@
   align-items: center;
 }
 
+.timeline-axis {
+  position: sticky;
+  top: 0;
+  z-index: 6;
+  background: var(--panel-bg);
+  padding: 0.35rem 0 0.45rem;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+}
+
 .timeline-venue-col {
+  position: sticky;
+  left: 0;
+  z-index: 5;
+  background: var(--panel-bg);
+  padding: 0.35rem 0.5rem 0.35rem 0;
   font-size: 0.82rem;
   color: var(--text-muted);
+  border-right: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.timeline-corner {
+  z-index: 7;
+  color: #ffffff;
+  font-size: 0.84rem;
 }
 
 .timeline-venue-link {
@@ -91,7 +203,7 @@
 
 .timeline-track {
   position: relative;
-  min-height: 54px;
+  min-height: 56px;
   background: var(--bg-deep);
   border: 1px solid var(--panel-border);
   border-radius: 10px;
@@ -99,18 +211,31 @@
 }
 
 .timeline-ticks {
-  min-height: 26px;
+  min-height: 28px;
   background: transparent;
   border: 0;
+  overflow: visible;
 }
 
 .timeline-tick {
   position: absolute;
   top: 4px;
   transform: translateX(-50%);
-  font-size: 0.72rem;
-  color: var(--text-muted);
+  font-size: 0.74rem;
+  color: #e4e0ff;
   white-space: nowrap;
+}
+
+.timeline-tick.is-first {
+  transform: translateX(0);
+}
+
+.timeline-tick.is-last {
+  transform: translateX(-100%);
+}
+
+.timeline-concert-group {
+  display: contents;
 }
 
 .timeline-bar {
@@ -162,6 +287,12 @@
 .bar-concert {
   background: var(--pink);
   color: #0b0a26;
+}
+
+.bar-soundcheck {
+  background: rgba(255, 79, 184, 0.2);
+  color: #ffd6ee;
+  border: 1.5px dashed rgba(255, 79, 184, 0.65);
 }
 
 .bar-overnight {
@@ -264,5 +395,13 @@
   }
   .sched-tabs .pearl-btn {
     width: 100%;
+  }
+  .timeline-axis,
+  .timeline-row {
+    grid-template-columns: 116px 1fr;
+    gap: 0.45rem;
+  }
+  .timeline-venue-col {
+    font-size: 0.74rem;
   }
 }

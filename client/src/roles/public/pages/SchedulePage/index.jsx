@@ -10,19 +10,9 @@ import {
   formatConcertRange,
   formatRupees,
   formatSessionRange,
-  getIstHourValue,
 } from '../../../../shared/utils/time.js';
+import { VenueTimeline } from './VenueTimeline.jsx';
 import './SchedulePage.css';
-
-const HOURS = [10, 12, 14, 16, 18, 20, 22, 24, 26, 28, 30];
-const TIMELINE_START = 10;
-const TIMELINE_SPAN = 20; // 10:00 -> 30:00 (06:00 next day for overnight events)
-
-function formatAxisHour(h) {
-  if (h === 24) return '24:00';
-  if (h > 24) return `+${String(h - 24).padStart(2, '0')}:00`;
-  return `${String(h).padStart(2, '0')}:00`;
-}
 
 export function SchedulePage() {
   const { user } = useAuth();
@@ -194,72 +184,12 @@ export function SchedulePage() {
           </button>
         </div>
       ) : view === 'timeline' ? (
-        <section className="pearl-panel timeline-wrap" aria-label={`Day ${day} timeline by venue`}>
-          <p className="pearl-muted timeline-hint">
-            Scroll sideways on phones to browse 10:00 → 24:00 → +06:00 overnight slots.
-          </p>
-          <div className="timeline-scroll">
-            <div className="timeline-canvas">
-              <div className="timeline-axis">
-                <div className="timeline-venue-col">Venue</div>
-                <div className="timeline-track timeline-ticks">
-                  {HOURS.map((h) => (
-                    <span
-                      key={h}
-                      className="timeline-tick"
-                      style={{ left: `${((h - TIMELINE_START) / TIMELINE_SPAN) * 100}%` }}
-                    >
-                      {formatAxisHour(h)}
-                    </span>
-                  ))}
-                </div>
-              </div>
-
-              {venueRows.map((row) => (
-                <div key={row.venueSlug} className="timeline-row">
-                  <div className="timeline-venue-col">
-                    <Link to={`/map?venue=${row.svgGroupId}`} className="timeline-venue-link">
-                      {row.venueName}
-                    </Link>
-                  </div>
-                  <div className="timeline-track">
-                    {row.items.map((s) => {
-                      const startH = Math.max(TIMELINE_START, getIstHourValue(s.starts_at, dayDates[day]));
-                      const endH = Math.min(TIMELINE_START + TIMELINE_SPAN, getIstHourValue(s.ends_at, dayDates[day]));
-                      const leftPct = ((startH - TIMELINE_START) / TIMELINE_SPAN) * 100;
-                      const widthPct = Math.max(7, ((endH - startH) / TIMELINE_SPAN) * 100);
-                      const tone = s.is_concert
-                        ? 'bar-concert'
-                        : s.is_overnight
-                          ? 'bar-overnight'
-                          : s.wallet_mode !== 'free'
-                            ? 'bar-paid'
-                            : 'bar-default';
-                      return (
-                        <button
-                          key={s.session_id}
-                          type="button"
-                          className={`timeline-bar ${tone}`}
-                          style={{ left: `${leftPct}%`, width: `${widthPct}%` }}
-                          onClick={() => setSelected(s)}
-                          title={`${s.title} (${formatSessionRange(s.starts_at, s.ends_at, s.is_overnight)})`}
-                        >
-                          <span className="timeline-bar-title">{s.title}</span>
-                          <span className="timeline-bar-time">
-                            {s.is_overnight ? 'OVERNIGHT · ' : ''}
-                            {s.is_concert
-                              ? formatConcertRange(s.stage_starts_at || s.starts_at, s.ends_at)
-                              : formatSessionRange(s.starts_at, s.ends_at, s.is_overnight)}
-                          </span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        </section>
+        <VenueTimeline
+          day={day}
+          dayDate={dayDates[day]}
+          venueRows={venueRows}
+          onSelectSession={setSelected}
+        />
       ) : (
         <section className="sched-cards-grid" aria-label={`Day ${day} events`}>
           {sessions.map((s) => (

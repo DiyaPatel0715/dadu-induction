@@ -1144,3 +1144,39 @@ ALL STAGE 6 GUEST, CHECK-IN & LIVE DASHBOARD TESTS PASSED.
 ### What Failed / Issues Found & How Fixed
 - Initial run of `testHelpDesk.js` failed with `ECONNREFUSED` because no API server was running on `localhost:4000`; started a temporary server within the test command and stopped it in `finally`, after which both `testStage1 --live` and `testHelpDesk` passed cleanly.
 - Audited `docs/AI_LOG.md`: contains Entries 1–22 logging prompts, plans, changes, failures, and fixes. Note: no external web-chat URLs are stored in the repo; `README.md` includes a placeholder section under AI Disclosure for the user to paste shareable chat links before submission.
+
+## Entry 23 — 2026-12-30 20:26 IST
+
+### User Prompt (verbatim)
+> Fix the schedule's Venue Timeline:
+> 1. On laptop, show an always-visible purple horizontal scroll bar, at both the
+>    top and bottom of the timeline. Also allow click-and-drag, Shift + mouse wheel,
+>    arrow keys and left/right buttons. Keep swipe on phones.
+> 2. Keep the venue names column and the time header fixed while scrolling. Times
+>    are being cut off at both ends (10:00 shows as ":00"), so fix that.
+> 3. Replace "Scroll sideways on phones..." with "Scroll sideways to see later and
+>    overnight events."
+> 4. Concert blocks should start at 21:00, not 18:00. Show 18:00–21:00 as a
+>    separate faded block labelled "Soundcheck".
+> 5. Show long event names in full on hover or tap.
+>
+> Don't change any booking data or other pages. Commit, push, log it and tell me
+> what to check.
+
+### Plan
+1. Extract the timeline into `client/src/roles/public/pages/SchedulePage/VenueTimeline.jsx` so `SchedulePage/index.jsx` stays clean and nothing else changes.
+2. Add synced always-visible purple horizontal scrollbars (`overflow-x: scroll`, `#7b4dff` thumb on `#090720` track for Chrome/Edge/Firefox) at both the top and bottom of the timeline (`min-width: 1480px`), plus **◀ Left / Right ▶** buttons, click-and-drag scrolling (with drag-vs-click threshold), Shift + mouse wheel, ArrowLeft/ArrowRight keys, and natural touch swipe on phones.
+3. Make the venue names column (`position: sticky; left: 0`), time axis header (`position: sticky; top: 0`), and corner cell (`z-index: 7`) stay fixed while scrolling. Set `.timeline-ticks` `overflow: visible` and anchor first/last tick labels (`translateX(0)` / `translateX(-100%)`) so `10:00` and `+06:00` are never clipped.
+4. Update hint text to `"Scroll sideways to see later and overnight events."`
+5. Split concerts into a faded dashed **Soundcheck** block (`18:00–21:00`, labelled `6 PM – 9 PM`) and the main pink concert block (`21:00–24:00`, labelled `9 PM – midnight`).
+6. Add a live full-title preview bar directly above the timeline on hover/focus (plus native `title` attribute), while tapping any block opens the existing full-detail modal.
+
+### What Changed
+- Added `client/src/roles/public/pages/SchedulePage/VenueTimeline.jsx`.
+- Updated `client/src/roles/public/pages/SchedulePage/index.jsx` (swapped inline timeline for `<VenueTimeline />`, leaving filters, cards, concerts, and modal untouched).
+- Updated `client/src/roles/public/pages/SchedulePage/SchedulePage.css` (dual purple scrollbars, sticky headers/column, unclipped ticks, Soundcheck styling, hover preview bar, compact `116px` sticky column on phones `<= 520px`).
+- Zero booking data or other pages modified.
+
+### What Failed / Issues Found & How Fixed
+- Root cause of clipped `10:00` / `+06:00` labels: `.timeline-track` had `overflow: hidden` combined with `transform: translateX(-50%)` on edge ticks; fixed with `overflow: visible` on `.timeline-ticks` plus `.is-first` / `.is-last` alignment.
+- `npm.cmd --prefix client run build` succeeded (`173 modules`, `4.71s`, zero errors).
