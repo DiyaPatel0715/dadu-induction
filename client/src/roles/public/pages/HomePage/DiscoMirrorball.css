@@ -1,0 +1,34 @@
+/* Faint volumetric beams cast behind the PEARL panel */
+.hero-beams-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 1;
+  pointer-events: none;
+}
+
+/* Hanging 3D mirrorball centered from top ceiling anchor */
+.hero-mirrorball-wrap {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 4;
+  pointer-events: none;
+  will-change: transform;
+}
+
+.hero-mirrorball-canvas {
+  display: block;
+}
+
+/* Soft drifting light flecks across the entire hero including gently over PEARL letters */
+.hero-flecks-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 5;
+  pointer-events: none;
+}

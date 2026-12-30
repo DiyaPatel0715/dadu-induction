@@ -3,7 +3,6 @@ import { Link, useNavigate } from 'react-router-dom';
 import { apiFetch } from '../../../../shared/api/client.js';
 import { ConcertLineup } from '../../../../shared/components/ConcertLineup.jsx';
 import {
-  MirrorballIcon,
   NeonSpiral,
   ReflectiveCd,
 } from '../../../../shared/components/DiscoMotifs.jsx';
@@ -14,6 +13,7 @@ import {
   formatCalendarDate,
   GOOGLE_MAPS_CAMPUS_URL,
 } from '../../../../shared/utils/time.js';
+import { useHeroDiscoCanvas } from './DiscoMirrorball.jsx';
 import { FestCountdown } from './FestCountdown.jsx';
 import { MirrorPearl } from './MirrorPearl.jsx';
 import './HomePage.css';
@@ -23,15 +23,24 @@ export function HomePage() {
   const [concerts, setConcerts] = useState([]);
   const [events, setEvents] = useState([]);
   const [announcements, setAnnouncements] = useState([]);
-  const [spinPulse, setSpinPulse] = useState(false);
 
   const heroRef = useRef(null);
+  const ballCanvasRef = useRef(null);
+  const beamsCanvasRef = useRef(null);
+  const flecksCanvasRef = useRef(null);
   const pointerRaf = useRef(0);
-  const spinTimer = useRef(0);
 
   const progress = useScrollProgress(580);
   const tabVisible = useTabVisible();
   const navigate = useNavigate();
+
+  const { setPointerNormalized } = useHeroDiscoCanvas({
+    heroRef,
+    ballCanvasRef,
+    beamsCanvasRef,
+    flecksCanvasRef,
+    tabVisible,
+  });
 
   useEffect(() => {
     Promise.all([
@@ -46,27 +55,31 @@ export function HomePage() {
       setAnnouncements((a.announcements || []).slice(0, 3));
     });
     return () => {
-      window.clearTimeout(spinTimer.current);
       window.cancelAnimationFrame(pointerRaf.current);
     };
   }, []);
 
-  // Track mouse or finger drag to move mirror-tile light sheen smoothly (no React re-render per frame)
+  // Track mouse or finger drag to shift light gently on letters and mirrorball (no sudden spins)
   function updateLightPosition(clientX, clientY) {
     const el = heroRef.current;
     if (!el) return;
     window.cancelAnimationFrame(pointerRaf.current);
     pointerRaf.current = window.requestAnimationFrame(() => {
       const rect = el.getBoundingClientRect();
-      const xPct = Math.min(100, Math.max(0, ((clientX - rect.left) / rect.width) * 100));
-      const yPct = Math.min(100, Math.max(0, ((clientY - rect.top) / rect.height) * 100));
-      el.style.setProperty('--lx', `${xPct.toFixed(1)}%`);
-      el.style.setProperty('--ly', `${yPct.toFixed(1)}%`);
+      const nx = Math.min(1, Math.max(0, (clientX - rect.left) / rect.width));
+      const ny = Math.min(1, Math.max(0, (clientY - rect.top) / rect.height));
+      el.style.setProperty('--lx', `${(nx * 100).toFixed(1)}%`);
+      el.style.setProperty('--ly', `${(ny * 100).toFixed(1)}%`);
+      setPointerNormalized(nx * 2 - 1, ny * 2 - 1);
     });
   }
 
   function handlePointerMove(e) {
     updateLightPosition(e.clientX, e.clientY);
+  }
+
+  function handlePointerLeave() {
+    setPointerNormalized(0, 0);
   }
 
   function handleTouchMove(e) {
@@ -75,17 +88,7 @@ export function HomePage() {
     }
   }
 
-  function handleSpinBall() {
-    window.clearTimeout(spinTimer.current);
-    setSpinPulse(false);
-    window.requestAnimationFrame(() => {
-      setSpinPulse(true);
-      spinTimer.current = window.setTimeout(() => setSpinPulse(false), 4500);
-    });
-  }
-
   // Scroll-driven GPU-only transforms (disabled automatically when reduced-motion is on)
-  const ballDropY = Math.round(progress * 90);
   const ballRotate = (progress * 16).toFixed(1);
   const cdLeftY = Math.round(progress * -48);
   const cdRightY = Math.round(progress * 52);
@@ -96,18 +99,14 @@ export function HomePage() {
       {/* Interactive disco opening screen */}
       <section
         ref={heroRef}
-        className={`hero-stage ${spinPulse ? 'is-throwing-light' : ''} ${tabVisible ? '' : 'is-paused'}`}
+        className={`hero-stage ${tabVisible ? '' : 'is-paused'}`}
         aria-label="PEARL 2027 opening banner"
         onPointerMove={handlePointerMove}
+        onPointerLeave={handlePointerLeave}
         onTouchMove={handleTouchMove}
       >
-        {/* Gentle slow-sweeping coloured lights triggered by tapping the mirrorball */}
-        <div className="hero-light-beams" aria-hidden="true">
-          <span className="beam beam-cyan" />
-          <span className="beam beam-pink" />
-          <span className="beam beam-yellow" />
-          <span className="beam beam-violet" />
-        </div>
+        {/* Faint volumetric beams radiated behind the PEARL panel */}
+        <canvas ref={beamsCanvasRef} className="hero-beams-canvas" aria-hidden="true" />
 
         {/* Cursor / finger glow behind panel */}
         <div className="hero-pointer-glow" aria-hidden="true" />
@@ -134,18 +133,13 @@ export function HomePage() {
           <NeonSpiral size={110} color="#35E6FF" />
         </div>
 
-        {/* Tappable mirrorball: spins and throws gentle coloured light across screen */}
-        <button
-          type="button"
-          className={`hero-mirrorball-btn ${spinPulse ? 'is-spinning' : ''}`}
-          style={{ transform: `translate3d(0, ${ballDropY}px, 0) rotate(${ballRotate}deg)` }}
-          onClick={handleSpinBall}
-          aria-label="Spin the mirrorball to cast coloured lights"
-          title="Tap to spin mirrorball"
-        >
-          <MirrorballIcon size={126} className="hero-mirrorball-svg" />
-          <span className="hero-ball-hint" aria-hidden="true">Tap ball</span>
-        </button>
+        {/* Continuous slow-turning 3D hanging mirrorball */}
+        <div className="hero-mirrorball-wrap" aria-hidden="true">
+          <canvas ref={ballCanvasRef} className="hero-mirrorball-canvas" />
+        </div>
+
+        {/* Soft flecks of reflected light drifting slowly across the whole hero (incl. over PEARL) */}
+        <canvas ref={flecksCanvasRef} className="hero-flecks-canvas" aria-hidden="true" />
 
         <div className="hero-content">
           <div className="hero-plate">
@@ -159,7 +153,7 @@ export function HomePage() {
             {/* Interactive mirror-tile letters */}
             <MirrorPearl />
             <p className="hero-interact-hint">
-              Move pointer or drag to catch the light · Tap a letter or the mirrorball
+              Move pointer or drag to catch the light · Tap a letter
             </p>
 
             {/* Live countdown to DB fest dates */}

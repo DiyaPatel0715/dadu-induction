@@ -906,3 +906,42 @@ ALL STAGE 3 REGISTRATION, CHECK-IN, CLASH & RBAC TESTS PASSED.
 ### What Failed / Issues Found & How Fixed
 - Initial `edit_file` target `.abook-main-grid {` matched twice in `AdminBookingsPage.css` (including inside `@media (max-width: 960px)`); cleaned up the duplicate block immediately.
 - Re-ran `npm.cmd --prefix client run build`: passed cleanly (`166 modules`, `dist/assets/index-C_Q6uA6N.css 55.48 kB`, `dist/assets/index-BBISgGhN.js 484.45 kB`, `10.34s`).
+
+## Entry 18 — 2026-12-30 16:54 IST
+
+### User Prompt (verbatim)
+> Redo the mirrorball on the opening page. Remove the "tap to spin" behaviour and
+> any hint text for it. I want it glamorous and natural, like a real disco ball in
+> a dark club.
+>
+> - It hangs from a thin chain at the top and turns slowly and continuously, with a
+>   very slight sway.
+> - Make it look 3D: curved rows of mirror tiles that get smaller towards the
+>   edges, shading for depth, and highlights that glint softly as it turns.
+> - It throws small soft flecks of light that drift slowly across the whole hero,
+>   including over the PEARL letters, with a few faint light beams behind.
+> - Palette: silver with touches of pink, violet, cyan and warm gold.
+> - On mouse movement or finger drag, the light shifts subtly. No sudden spins.
+>
+> Keep PEARL as the focus and all text high contrast. No fast flashing. It must be
+> smooth on a phone (canvas is fine), pause when off screen or the tab is hidden,
+> and show a still version with reduced motion. Don't change anything else. Commit,
+> push, log it and tell me what to check.
+
+### Plan
+1. Remove the tap-to-spin button, spin animation, CSS beam blobs, and mirrorball hint text from `HomePage`.
+2. Build a 3D orthographic-projected HTML5 `<canvas>` disco mirrorball (`DiscoMirrorball.{jsx,css}`) hanging flush from a thin linked metallic chain with swivel collar, continuous slow turn, and very slight pendulum sway.
+3. Render curved latitude rows of mirror tiles shrinking toward poles/edges with depth limb darkening, facet-level tinting (silver with touches of pink, violet, cyan, warm gold), and soft breathing specular glints + occasional gentle 4-point star flares.
+4. Add faint volumetric light beams behind `.hero-plate` and soft drifting elliptical flecks of light above the hero (including gently over the `PEARL` letters, `pointer-events: none`), subtly shifted by smoothly damped mouse/touch movement.
+5. Cap canvas DPR at 2, reduce fleck count on phones, pause with `IntersectionObserver` + `useTabVisible`, and render a single crisp static frame when `prefers-reduced-motion: reduce` is active.
+6. Build client, log, commit, and push without changing anything else.
+
+### What Changed
+- Added `client/src/roles/public/pages/HomePage/DiscoMirrorball.jsx` and `DiscoMirrorball.css`.
+- Updated `client/src/roles/public/pages/HomePage/index.jsx` (removed `spinPulse`, `spinTimer`, `handleSpinBall`, `MirrorballIcon`, `Tap ball` badge, and `"or the mirrorball"` hint; wired canvas layers + damped pointer tracking).
+- Updated `client/src/roles/public/pages/HomePage/HomePage.css` (removed old tap-to-spin/beam-blob CSS and added clean top clearance so the hanging mirrorball never overlaps the `PEARL` panel on short or narrow screens).
+
+### What Failed / Issues Found & How Fixed
+- Increased mirrorball canvas height slightly (`190 → 204` desktop, `142 → 152` phone) and aligned beam origin Y (`114`/`84`) with exact ball center so the soft outer halo never clips at the bottom edge.
+- Verified zero leftover references to `Tap ball`, `spinPulse`, `MirrorballIcon`, `spinTimer`, or `handleSpin` in `HomePage/`.
+- `npm.cmd --prefix client run build` passed cleanly (`168 modules`, `dist/assets/index-CVq4bp0R.css 53.38 kB`, `dist/assets/index-XRBW5Yu3.js 492.63 kB`, `8.56s`).
