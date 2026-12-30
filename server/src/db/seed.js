@@ -688,7 +688,7 @@ async function seed() {
       ['DoPY', 'Dept of Photography', null, 'G-108', 'Demo StuCCAN (DoPY)', '+91 00000 00108'],
       ['DoVE', 'Dept of Visual Effects', null, 'G-109', 'Demo StuCCAN (DoVE)', '+91 00000 00109'],
       ['DoPE', 'Dept of Professional Events', null, 'G-110', 'Demo StuCCAN (DoPE)', '+91 00000 00110'],
-      ['CRC', 'Campus Relations Committee', null, 'G-111', 'Demo StuCCAN (CRC)', '+91 00000 00111'],
+      ['CRC', 'Corroboration and Review Committee', null, 'G-111', 'Demo StuCCAN (CRC)', '+91 00000 00111'],
       ['EC', 'Election Commission', null, 'G-112', 'Demo StuCCAN (EC)', '+91 00000 00112'],
       ['SUC', 'Students Union Council', null, 'G-113', 'Demo StuCCAN (SUC)', '+91 00000 00113'],
     ];

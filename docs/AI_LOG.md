@@ -597,3 +597,17 @@ ALL STAGE 4 BOOKING TESTS PASSED.
 
 ### What Failed / Issues Found & How Fixed
 - None.
+
+---
+
+## Entry 11 — 2026-12-30 16:15 IST
+
+### User Prompt (verbatim)
+> CRC
+> Campus Relations Committee
+> its corroboration and review commitee
+
+### What Changed
+- Corrected `CRC` full name in `server/src/db/seed.js` from `"Campus Relations Committee"` to `"Corroboration and Review Committee"`.
+- Updated the existing `CRC` row in local PostgreSQL `department_help_desks`.
+- Committed and pushed to `origin/master`.
