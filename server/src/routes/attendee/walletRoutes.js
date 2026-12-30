@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { requireIdempotencyKey } from '../../middleware/idempotency.js';
 import { validate } from '../../middleware/validate.js';
+import { liveBus } from '../../services/eventBus.js';
 import {
   createBuyerPaymentQr,
   getWalletSummary,
@@ -50,6 +51,7 @@ router.post('/wallet/topup', requireIdempotencyKey, validate(topupSchema), async
       idempotencyKey: req.idempotencyKey,
       note: req.body.note || 'Mock wallet top-up',
     });
+    if (!result.replayed) liveBus.emit('live', { type: 'sale' });
     res.status(result.replayed ? 200 : 201).json(result);
   } catch (err) {
     next(err);

@@ -1,6 +1,7 @@
 import { BrowserRouter, Route, Routes } from 'react-router-dom';
 import { AdminBookingsPage } from './roles/admin/pages/AdminBookingsPage/index.jsx';
 import { AdminEventsPage } from './roles/admin/pages/AdminEventsPage/index.jsx';
+import { AdminGuestsPage } from './roles/admin/pages/AdminGuestsPage/index.jsx';
 import { AdminHelpDeskPage } from './roles/admin/pages/AdminHelpDeskPage/index.jsx';
 import { AdminHomePage } from './roles/admin/pages/AdminHomePage/index.jsx';
 import { AdminSalesPage } from './roles/admin/pages/AdminSalesPage/index.jsx';
@@ -176,6 +177,14 @@ export function App() {
                 element={
                   <ProtectedRoute allowedRoles={['admin']}>
                     <AdminEventsPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/admin/guests"
+                element={
+                  <ProtectedRoute allowedRoles={['admin']}>
+                    <AdminGuestsPage />
                   </ProtectedRoute>
                 }
               />

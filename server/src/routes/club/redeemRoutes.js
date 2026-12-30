@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { requireIdempotencyKey } from '../../middleware/idempotency.js';
 import { validate } from '../../middleware/validate.js';
+import { liveBus } from '../../services/eventBus.js';
 import {
   listClubEventRedemptions,
   listClubPaidEvents,
@@ -43,6 +44,7 @@ router.post('/redeem', requireIdempotencyKey, validate(redeemEventSchema), async
       rawQrToken: req.body.qrToken,
       idempotencyKey: req.idempotencyKey,
     });
+    if (!result.replayed) liveBus.emit('live', { type: 'sale' });
     res.status(result.replayed ? 200 : 201).json(result);
   } catch (err) {
     next(err);

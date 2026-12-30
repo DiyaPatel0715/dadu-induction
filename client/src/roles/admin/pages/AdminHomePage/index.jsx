@@ -10,7 +10,7 @@ import {
 import { DiscoBackdrop } from '../../../../shared/components/DiscoBackdrop.jsx';
 import { ADMIN_TABS, RoleTabs } from '../../../../shared/components/RoleTabs.jsx';
 import { useAuth } from '../../../../shared/hooks/useAuth.jsx';
-import { formatCalendarDate, formatDateIST, formatTimeIST } from '../../../../shared/utils/time.js';
+import { formatCalendarDate, formatDateIST, formatRupees, formatTimeIST } from '../../../../shared/utils/time.js';
 import { AccountsSection } from './AccountsSection.jsx';
 import './AdminHomePage.css';
 
@@ -20,6 +20,8 @@ export function AdminHomePage() {
   const isAccountsTab = searchParams.get('tab') === 'accounts';
 
   const [overview, setOverview] = useState(null);
+  const [live, setLive] = useState(null);
+  const [liveConnected, setLiveConnected] = useState(false);
   const [users, setUsers] = useState([]);
   const [clubs, setClubs] = useState([]);
   const [reasons, setReasons] = useState({});
@@ -51,6 +53,28 @@ export function AdminHomePage() {
 
   useEffect(() => {
     loadData();
+  }, [loadData]);
+
+  // Live SSE updates for bookings, sales, footfall, and pending approvals (no refresh needed)
+  useEffect(() => {
+    const stream = new EventSource('/api/admin/live/stream', { withCredentials: true });
+    stream.onopen = () => setLiveConnected(true);
+    stream.onerror = () => setLiveConnected(false);
+    stream.addEventListener('metrics', (ev) => {
+      try {
+        const data = JSON.parse(ev.data);
+        setLive(data);
+        if (data.trigger === 'booking') {
+          loadData();
+        }
+      } catch {
+        // Ignore malformed event frame
+      }
+    });
+    return () => {
+      stream.close();
+      setLiveConnected(false);
+    };
   }, [loadData]);
 
   async function decide(id, decision) {
@@ -127,32 +151,47 @@ export function AdminHomePage() {
           />
         ) : (
           <>
-            <section className="dash-stats-grid" aria-label="Fest totals">
+            <section className="dash-stats-grid" aria-label="Live fest metrics">
               <StatTile
                 icon={DashIcons.clock}
-                value={counts ? counts.pending_bookings_count : '—'}
+                value={live ? live.bookings.pending : counts ? counts.pending_bookings_count : '—'}
                 label="Pending Approvals"
                 tone="pink"
               />
               <StatTile
-                icon={DashIcons.spark}
-                value={counts ? counts.events_count : '—'}
-                label="Events"
-                tone="yellow"
-              />
-              <StatTile
-                icon={DashIcons.music}
-                value={counts ? counts.clubs_count : '—'}
-                label="Clubs & Depts"
+                icon={DashIcons.check}
+                value={live ? live.bookings.approved : '—'}
+                label="Approved Bookings"
                 tone="violet"
               />
               <StatTile
+                icon={DashIcons.spark}
+                value={
+                  live
+                    ? live.sales.total_sales_paise > 0
+                      ? formatRupees(live.sales.total_sales_paise)
+                      : '₹0'
+                    : '—'
+                }
+                label={liveConnected ? 'Live Sales (Wallet)' : 'Sales (Wallet)'}
+                tone="yellow"
+              />
+              <StatTile
                 icon={DashIcons.users}
-                value={counts ? counts.users_count : '—'}
-                label="Accounts"
+                value={live ? live.footfall.total_checkins : '—'}
+                label={liveConnected ? 'Live Footfall (Check-ins)' : 'Footfall (Check-ins)'}
                 tone="cyan"
               />
             </section>
+
+            {live && (
+              <p className="dash-meta" style={{ margin: '-0.5rem 0 0', textAlign: 'right' }}>
+                {liveConnected ? '● Live updates active' : 'Reconnecting live feed…'} ·{' '}
+                {live.guests.accepted}/{live.guests.total} guests accepted ·{' '}
+                {live.registrations.confirmed} confirmed registrations
+                {live.updatedAt ? ` · Updated ${formatTimeIST(live.updatedAt)} IST` : ''}
+              </p>
+            )}
 
             {/* Full-width pending approvals (no awkward short/tall side pairing) */}
             <section className="pearl-panel">

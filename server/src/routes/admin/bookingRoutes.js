@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { validate } from '../../middleware/validate.js';
+import { liveBus } from '../../services/eventBus.js';
 import {
   bookRoomByAdmin,
   cancelBooking,
@@ -111,6 +112,7 @@ router.post('/bookings', validate(createBookingSchema), async (req, res, next) =
       adminUserId: req.user.id,
       clubId: req.body.clubId || null,
     });
+    liveBus.emit('live', { type: 'booking' });
     res.status(201).json(result);
   } catch (err) {
     next(err);
@@ -125,6 +127,7 @@ router.patch('/bookings/:id/decision', validate(decisionSchema), async (req, res
       reviewNote: req.body.reviewNote,
       adminUserId: req.user.id,
     });
+    liveBus.emit('live', { type: 'booking' });
     res.json({ booking });
   } catch (err) {
     next(err);
@@ -138,6 +141,7 @@ router.patch('/bookings/:id/cancel', async (req, res, next) => {
       actor: req.user,
       reason: req.body?.reason || 'Cancelled by admin',
     });
+    liveBus.emit('live', { type: 'booking' });
     res.json({ booking });
   } catch (err) {
     next(err);

@@ -4,8 +4,10 @@ import { query } from '../../db/pool.js';
 import { requireAuth, requireRole } from '../../middleware/auth.js';
 import { validate } from '../../middleware/validate.js';
 import { createUserByAdmin, serializeUser } from '../../services/authService.js';
+import { liveBus } from '../../services/eventBus.js';
 import bookingRoutes from './bookingRoutes.js';
 import eventRoutes from './eventRoutes.js';
+import guestRoutes from './guestRoutes.js';
 import helpDeskRoutes from './helpDeskRoutes.js';
 import salesRoutes from './salesRoutes.js';
 
@@ -123,9 +125,120 @@ router.post('/users', validate(createUserSchema), async (req, res, next) => {
   }
 });
 
+async function getLiveMetrics() {
+  const [bookingsRes, salesRes, footfallRes, guestsRes, regsRes] = await Promise.all([
+    query(`
+      SELECT
+        COUNT(*)::int AS total,
+        COUNT(*) FILTER (WHERE status = 'pending')::int AS pending,
+        COUNT(*) FILTER (WHERE status = 'approved')::int AS approved,
+        COUNT(*) FILTER (WHERE status = 'rejected')::int AS rejected
+      FROM room_bookings
+    `),
+    query(`
+      SELECT
+        (SELECT COUNT(*)::int FROM orders) AS orders_count,
+        (SELECT COALESCE(SUM(total_paise), 0)::int FROM orders) AS stall_sales_paise,
+        (SELECT COALESCE(SUM(ABS(amount_paise)), 0)::int FROM wallet_ledger WHERE entry_type IN ('redeem', 'play_chip_purchase')) AS total_sales_paise,
+        (SELECT COALESCE(SUM(ABS(amount_paise)), 0)::int FROM wallet_ledger
+          WHERE entry_type IN ('redeem', 'play_chip_purchase')
+            AND (created_at AT TIME ZONE 'Asia/Kolkata')::date = (NOW() AT TIME ZONE 'Asia/Kolkata')::date
+        ) AS today_sales_paise,
+        (SELECT COALESCE(SUM(amount_paise), 0)::int FROM wallet_ledger WHERE entry_type = 'topup') AS topups_paise
+    `),
+    query(`
+      SELECT
+        COUNT(*)::int AS total_checkins,
+        COUNT(*) FILTER (WHERE registration_id IS NOT NULL)::int AS attendee_checkins,
+        COUNT(*) FILTER (WHERE guest_id IS NOT NULL)::int AS guest_checkins,
+        (COUNT(DISTINCT registration_id) + COUNT(DISTINCT guest_id))::int AS unique_people
+      FROM checkins
+    `),
+    query(`
+      SELECT
+        COUNT(*)::int AS total,
+        COUNT(*) FILTER (WHERE invite_status = 'accepted')::int AS accepted,
+        COUNT(*) FILTER (WHERE invite_status = 'pending')::int AS pending
+      FROM guests
+    `),
+    query(`
+      SELECT
+        COUNT(*) FILTER (WHERE status = 'confirmed')::int AS confirmed,
+        COUNT(*) FILTER (WHERE status = 'waitlisted')::int AS waitlisted
+      FROM registrations
+    `),
+  ]);
+
+  return {
+    bookings: bookingsRes.rows[0],
+    sales: salesRes.rows[0],
+    footfall: footfallRes.rows[0],
+    guests: guestsRes.rows[0],
+    registrations: regsRes.rows[0],
+    updatedAt: new Date().toISOString(),
+  };
+}
+
+// Live KPI snapshot endpoint (bookings, sales, footfall, pending approvals)
+router.get('/live/metrics', async (_req, res, next) => {
+  try {
+    res.json(await getLiveMetrics());
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Live SSE stream pushing KPI snapshots whenever bookings, sales, registrations, check-ins, or guests change
+router.get('/live/stream', async (req, res) => {
+  res.setHeader('Content-Type', 'text/event-stream');
+  res.setHeader('Cache-Control', 'no-cache');
+  res.setHeader('Connection', 'keep-alive');
+  res.flushHeaders?.();
+
+  let timer = null;
+  let closed = false;
+
+  async function pushSnapshot(eventType = 'snapshot') {
+    if (closed) return;
+    try {
+      const data = await getLiveMetrics();
+      if (!closed) {
+        res.write(`event: metrics\ndata: ${JSON.stringify({ ...data, trigger: eventType })}\n\n`);
+      }
+    } catch {
+      // Keep stream alive across transient DB hiccups
+    }
+  }
+
+  function schedulePush(payload) {
+    if (closed) return;
+    if (timer) clearTimeout(timer);
+    timer = setTimeout(() => {
+      pushSnapshot(payload?.type || 'update');
+    }, 150);
+  }
+
+  await pushSnapshot('initial');
+
+  liveBus.on('live', schedulePush);
+  liveBus.on('registration', schedulePush);
+  const heartbeat = setInterval(() => {
+    if (!closed) res.write(': keep-alive\n\n');
+  }, 25000);
+
+  req.on('close', () => {
+    closed = true;
+    if (timer) clearTimeout(timer);
+    clearInterval(heartbeat);
+    liveBus.off('live', schedulePush);
+    liveBus.off('registration', schedulePush);
+  });
+});
+
 router.use('/', bookingRoutes);
 router.use('/', helpDeskRoutes);
 router.use('/', salesRoutes);
 router.use('/', eventRoutes);
+router.use('/', guestRoutes);
 
 export default router;

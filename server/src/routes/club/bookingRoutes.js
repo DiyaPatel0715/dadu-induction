@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { validate } from '../../middleware/validate.js';
+import { liveBus } from '../../services/eventBus.js';
 import {
   cancelBooking,
   listBookableVenues,
@@ -52,6 +53,7 @@ router.post('/bookings', validate(createBookingSchema), async (req, res, next) =
       requestedBy: req.user.id,
       clubId: req.user.club_id || null,
     });
+    liveBus.emit('live', { type: 'booking' });
     res.status(201).json(result);
   } catch (err) {
     next(err);
@@ -65,6 +67,7 @@ router.patch('/bookings/:id/cancel', async (req, res, next) => {
       actor: req.user,
       reason: req.body?.reason || 'Cancelled by club',
     });
+    liveBus.emit('live', { type: 'booking' });
     res.json({ booking });
   } catch (err) {
     next(err);

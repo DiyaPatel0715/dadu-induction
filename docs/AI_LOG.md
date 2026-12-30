@@ -1086,3 +1086,61 @@ ALL VENDOR SCOPE, ISOLATION, CROWD PLANNER & REGRESSION TESTS PASSED.
 ### What Failed / Issues Found & How Fixed
 - None — `testVendorScope.js` passed all 6 test groups on the first run and cleaned up all temp rows in `finally`.
 - `npm.cmd --prefix client run build` succeeded (`170 modules`, `3.11s`, zero errors; standard Vite chunk-size notice only).
+
+## Entry 22 — 2026-12-30 20:24 IST
+
+### User Prompt (verbatim)
+> First run all existing tests and show me the real output. Confirm Stages 3 and 5
+> are complete; if anything is missing or failing, fix it before continuing.
+>
+> Then build Stage 6:
+> 1. Guests/performers: admin registers and invites them, they get a QR pass,
+>    check-in at the venue, and schedule and logistics details.
+> 2. Admin live dashboard: bookings, sales, footfall and pending approvals,
+>    updating without a refresh.
+> 3. Docs: README (setup, seed data, demo logins, folder map), architecture doc
+>    (system diagram, database schema, tech choices and reasons), a one-page
+>    security and failure note (fraud, concurrency, peak load, network drops) and
+>    a 5-minute pitch outline (problem, solution, impact, what's next).
+> 4. AI disclosure: check docs/AI_LOG.md has my prompts and your workflow, and add
+>    a README section for chat links.
+>
+> Finally, check every line of the attached problem statement and give me a table:
+> requirement, done / partly / missing, and where to see it. Document only what
+> really exists. Commit, push and log it.
+
+### Plan
+1. Run all 7 existing test scripts (`testStage1 --live`, `testHelpDesk`, `testStage3Registrations`, `testStage4Bookings`, `testStage5Wallet`, `testAdminNoRegister`, `testVendorScope`) and verify Stages 3 and 5 are complete.
+2. Add migration `006_guest_pass_token.sql`, `guestService.js`, `admin/guestRoutes.js`, invitee-only `GET /api/guest/invite/:token` & `POST /api/guest/invite/:token/respond`, `AdminGuestsPage` (`/admin/guests` with QR pass + QR check-in scanner), and offline-cached invite portal inside `GuestHomePage` (`/guest?invite=...`).
+3. Add `GET /api/admin/live/metrics` & `GET /api/admin/live/stream` (SSE), emit `liveBus` events on committed bookings, sales/top-ups, registrations, check-ins, and guest updates, and wire live KPI tiles into `AdminHomePage` updating without a refresh.
+4. Write `README.md` (with folder map, setup, demo logins, tests, and AI Disclosure + chat links section), `docs/ARCHITECTURE.md`, `docs/SECURITY_AND_FAILURE.md`, and `docs/PITCH_OUTLINE.md` documenting only what really exists.
+5. Add and run `server/src/scripts/testStage6.js`, rebuild client, audit every requirement in the problem statement PDF, commit, and push.
+
+### What Changed
+- Verified all 7 existing tests pass (`Stage 3` & `Stage 5` confirmed complete; temporary API server launched/stopped cleanly for `testStage1 --live` and `testHelpDesk`).
+- Added `server/src/db/migrations/006_guest_pass_token.sql` (applied to `pearl_fest`).
+- Added `server/src/services/guestService.js`, `server/src/routes/admin/guestRoutes.js`, and expanded `server/src/routes/guest/index.js`.
+- Added `GET /api/admin/live/metrics` & `GET /api/admin/live/stream` in `server/src/routes/admin/index.js`; wired `liveBus.emit('live', ...)` in `admin/bookingRoutes.js`, `club/bookingRoutes.js`, `vendor/redeemRoutes.js`, `club/redeemRoutes.js`, and `attendee/walletRoutes.js`.
+- Built `client/src/roles/admin/pages/AdminGuestsPage/{index.jsx,AdminGuestsPage.css}`, wired `/admin/guests` in `App.jsx` and `RoleTabs.jsx`, upgraded `GuestHomePage` (`/guest?invite=...` RSVP + offline QR pass + logistics), and upgraded `AdminHomePage` with live SSE KPI tiles.
+- Updated `README.md` and added `docs/ARCHITECTURE.md`, `docs/SECURITY_AND_FAILURE.md`, and `docs/PITCH_OUTLINE.md`.
+- Added `server/src/scripts/testStage6.js`.
+
+### Actual Test Output
+- Existing suite: `testStage1 --live` (9/9 PASS), `testHelpDesk` (8/8 PASS), `testStage3Registrations` (7/7 PASS), `testStage4Bookings` (11/11 PASS), `testStage5Wallet` (ALL PASS on isolated `pearl_test_s5`, `public.wallet_ledger` unchanged: `before=3, after=3`), `testAdminNoRegister` (4/4 PASS), `testVendorScope` (6/6 PASS).
+- Stage 6 (`testStage6.js`):
+```text
+[PASS] RBAC blocks attendee from /api/admin/guests and /api/admin/live/metrics (403)
+[PASS] Guest registered with invite link & QR pass; public overview hides private fields
+[PASS] Invite token lookup & RSVP accept succeeded; invalid token rejected (404)
+[PASS] Guest QR check-in: session 1 OK, duplicate blocked (409), session 2 OK
+[PASS] Forged guest QR pass rejected (403)
+[PASS] Live admin metrics reflect +2 guest check-ins immediately
+[PASS] Admin SSE stream (/api/admin/live/stream) pushes live metrics snapshot
+
+ALL STAGE 6 GUEST, CHECK-IN & LIVE DASHBOARD TESTS PASSED.
+```
+- `npm.cmd --prefix client run build` passed cleanly (`172 modules`, `6.10s`, zero errors).
+
+### What Failed / Issues Found & How Fixed
+- Initial run of `testHelpDesk.js` failed with `ECONNREFUSED` because no API server was running on `localhost:4000`; started a temporary server within the test command and stopped it in `finally`, after which both `testStage1 --live` and `testHelpDesk` passed cleanly.
+- Audited `docs/AI_LOG.md`: contains Entries 1–22 logging prompts, plans, changes, failures, and fixes. Note: no external web-chat URLs are stored in the repo; `README.md` includes a placeholder section under AI Disclosure for the user to paste shareable chat links before submission.
