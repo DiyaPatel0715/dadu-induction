@@ -62,14 +62,14 @@ export function ClubHomePage() {
           tone="pink"
           actions={
             <>
-              <Link to="/club/bookings" className="pearl-btn pearl-btn-primary">
+              <Link to="/club/events" className="pearl-btn pearl-btn-primary">
+                Registrations &amp; Check-in
+              </Link>
+              <Link to="/club/bookings" className="pearl-btn pearl-btn-secondary">
                 Request a room
               </Link>
               <Link to="/club/redeem" className="pearl-btn pearl-btn-yellow">
                 Accept Payments
-              </Link>
-              <Link to="/schedule" className="pearl-btn pearl-btn-ghost">
-                Full Schedule
               </Link>
             </>
           }

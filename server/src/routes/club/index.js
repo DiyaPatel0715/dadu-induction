@@ -3,6 +3,7 @@ import { query } from '../../db/pool.js';
 import { requireAuth, requireRole } from '../../middleware/auth.js';
 import { serializeUser } from '../../services/authService.js';
 import bookingRoutes from './bookingRoutes.js';
+import eventRoutes from './eventRoutes.js';
 import helpDeskRoutes from './helpDeskRoutes.js';
 import redeemRoutes from './redeemRoutes.js';
 
@@ -73,5 +74,6 @@ router.get('/overview', async (req, res, next) => {
 router.use('/', bookingRoutes);
 router.use('/', helpDeskRoutes);
 router.use('/', redeemRoutes);
+router.use('/', eventRoutes);
 
 export default router;

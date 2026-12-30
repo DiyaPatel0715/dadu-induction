@@ -775,3 +775,63 @@ ALL STAGE 4 BOOKING & ROOM MANAGEMENT TESTS PASSED.
 ### What Failed / Issues Found & How Fixed
 - Caught a `pg` deprecation warning from running `Promise.all` on 3 queries against the same transaction `client` inside `deleteRoomIfUnused` — converted to sequential `await` calls and re-ran cleanly with zero warnings.
 - `vite build` clean (`4.38s`, 154 modules).
+
+---
+
+## Entry 15 — 2026-12-30 16:26 IST
+
+### User Prompt (verbatim)
+> Build Stage 3 now, with an admin events overview.
+>
+> REGISTRATION
+> - Each event has a form: name, BITS ID or email, phone, college. Team events
+>   also take team name, team number and members.
+> - Block duplicates, enforce capacity and add a waitlist.
+> - The organising club sees its registrations live, with CSV export.
+> - My Schedule with clash warnings (including overnight) and calendar export.
+> - QR event passes that still open on a weak network, and check-in per session.
+>
+> ADMIN EVENTS PAGE
+> - A list of all events with club, day, time and venue, showing confirmed count,
+>   capacity, waitlisted and checked-in numbers for each.
+> - Team events show both teams and total people.
+> - Search, filter by club and day, and sort by registrations.
+> - Click an event to see who registered, with CSV export.
+> - Counts come from the database and update live. Events with none show 0.
+>
+> Only admins see all events; a club sees only its own. Enforce this on the server.
+> Use plain English, the current design, and make it work at 360px. Test duplicate
+> and simultaneous last-seat registrations and the permissions, using test data
+> that is cleaned up. Commit, push, log it and tell me what to check.
+
+### Plan
+1. Add `005_registration_pass_jti.sql` (`pass_jti` and `pass_token` on `registrations`) and lightweight SSE emitter `server/src/services/eventBus.js`.
+2. Upgrade `server/src/services/registrationService.js` with row-locked registration + waitlist, duplicate guard, signed `event_pass` QR issuance, per-session check-ins, live event stats (teams + total people, `0` when none), CSV export (formula-injection sanitized), My Schedule cross-midnight clash detection, and UTC `.ics` export.
+3. Mount public `POST /api/events/:id/register` & `/availability`, attendee `/registrations`, `/my-schedule`, `/export.ics`, club `/events`, `/events/stream` (SSE), `/events/:id/registrations` (+ CSV), `/checkin`, and admin `/events`, `/events/stream` (SSE), `/events/:id/registrations` (+ CSV), `/checkin`.
+4. Build 5 360px-ready pages: `EventDetailPage` (`/events/:slug`), `MySchedulePage` (`/attendee/my-schedule`), `MyPassesPage` (`/attendee/passes`, cached in `localStorage` for weak/offline networks), `ClubEventsPage` (`/club/events`), and `AdminEventsPage` (`/admin/events`).
+5. Run migration, Vite build, and `testStage3Registrations.js` (cleaning up all test data in `finally`); commit and push.
+
+### What Changed
+- Added `server/src/db/migrations/005_registration_pass_jti.sql` (applied cleanly) and `server/src/services/eventBus.js`.
+- Upgraded `server/src/services/registrationService.js`.
+- Updated `server/src/routes/public/catalogRoutes.js`; added `attendee/registrationRoutes.js`, `club/eventRoutes.js`, and `admin/eventRoutes.js`.
+- Built `client/src/roles/public/pages/EventDetailPage/`, `attendee/pages/MySchedulePage/`, `attendee/pages/MyPassesPage/`, `club/pages/ClubEventsPage/`, and `admin/pages/AdminEventsPage/`.
+- Wired all routes in `App.jsx`, added **Register & Details** link in `SchedulePage` modal, and linked from `AttendeeHomePage`, `ClubHomePage`, and `AdminHomePage`.
+- Added `server/src/scripts/testStage3Registrations.js`.
+
+### Actual Stage 3 Test Output
+```text
+[PASS] Simultaneous last-seat registrations: 1 confirmed, 1 waitlisted
+[PASS] Duplicate registration blocked (DUPLICATE_REGISTRATION)
+[PASS] Team event live counts: 1 team, 3 people, 1 waitlisted
+[PASS] Per-session check-in: Day 1 OK, duplicate Day 1 blocked, Day 2 OK
+[PASS] Cross-midnight clash detected in My Schedule & valid UTC .ics exported
+[PASS] CSV export sanitizes spreadsheet formulas
+[PASS] Server RBAC enforced: club sees only own events/CSV; admin sees all; attendee/logged-out blocked
+
+ALL STAGE 3 REGISTRATION, CHECK-IN, CLASH & RBAC TESTS PASSED.
+```
+
+### What Failed / Issues Found & How Fixed
+- First live run of `testStage3Registrations.js` hit a single transient `ECONNRESET` during HTTP login; re-ran immediately and all 7 checks passed cleanly.
+- `vite build` clean (`5.73s`, 164 modules).

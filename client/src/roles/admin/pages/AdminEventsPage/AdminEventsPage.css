@@ -1,0 +1,95 @@
+.aev-filters {
+  display: grid;
+  grid-template-columns: 1.4fr 1fr 0.7fr auto;
+  gap: 0.65rem;
+  align-items: center;
+}
+
+.aev-sort-btn {
+  min-height: 44px;
+  white-space: nowrap;
+}
+
+.aev-layout {
+  display: grid;
+  grid-template-columns: 1.25fr 1fr;
+  gap: 1rem;
+  align-items: start;
+}
+
+.aev-list-panel,
+.aev-detail-panel {
+  display: grid;
+  gap: 0.8rem;
+}
+
+.aev-scroll-box {
+  max-height: 520px;
+  overflow-y: auto;
+  overscroll-behavior: auto;
+  padding-right: 0.25rem;
+}
+
+.aev-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.55rem;
+}
+
+.aev-row-btn {
+  width: 100%;
+  text-align: left;
+  background: var(--bg-deep);
+  border: 1.5px solid var(--panel-border);
+  border-radius: var(--radius-sm);
+  padding: 0.8rem;
+  display: grid;
+  gap: 0.35rem;
+  cursor: pointer;
+  color: inherit;
+}
+
+.aev-row-btn.is-active,
+.aev-row-btn:hover {
+  border-color: var(--cyan);
+}
+
+.aev-row-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.aev-metrics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  align-items: center;
+}
+
+.aev-csv-btn {
+  min-height: 38px;
+  padding: 0.3rem 0.85rem;
+  font-size: 0.82rem;
+}
+
+@media (max-width: 960px) {
+  .aev-filters {
+    grid-template-columns: 1fr 1fr;
+  }
+  .aev-layout {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 560px) {
+  .aev-filters {
+    grid-template-columns: 1fr;
+  }
+  .aev-scroll-box {
+    max-height: 380px;
+  }
+}

@@ -325,6 +325,12 @@ export function SchedulePage() {
             <p className="modal-desc">{selected.description}</p>
             <div className="modal-actions">
               <Link
+                to={`/events/${selected.event_slug}`}
+                className="pearl-btn pearl-btn-primary"
+              >
+                Register &amp; Details
+              </Link>
+              <Link
                 to={`/map?venue=${selected.is_concert ? 'venue-stage' : selected.svg_group_id}`}
                 className="pearl-btn pearl-btn-secondary"
               >

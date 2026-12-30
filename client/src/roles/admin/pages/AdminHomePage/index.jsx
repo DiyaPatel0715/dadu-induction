@@ -105,14 +105,14 @@ export function AdminHomePage() {
           tone="cyan"
           actions={
             <>
-              <Link to="/admin/bookings" className="pearl-btn pearl-btn-primary">
-                Open Booking Calendar
+              <Link to="/admin/events" className="pearl-btn pearl-btn-primary">
+                Events &amp; Registrations
+              </Link>
+              <Link to="/admin/bookings" className="pearl-btn pearl-btn-secondary">
+                Booking Calendar
               </Link>
               <Link to="/admin/sales" className="pearl-btn pearl-btn-yellow">
                 Transactions &amp; Sales
-              </Link>
-              <Link to="/schedule" className="pearl-btn pearl-btn-ghost">
-                View Schedule
               </Link>
             </>
           }

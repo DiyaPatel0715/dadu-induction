@@ -1,0 +1,42 @@
+.ms-clash-box {
+  border-color: var(--pink);
+  background: #3d122d;
+  display: grid;
+  gap: 0.4rem;
+}
+
+.ms-clash-list {
+  margin: 0;
+  padding-left: 1.2rem;
+  color: #ffd6ee;
+}
+
+.ms-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.ms-badges {
+  display: flex;
+  gap: 0.35rem;
+  margin-bottom: 0.25rem;
+}
+
+.ms-title {
+  color: #ffffff;
+  font-size: 1.05rem;
+}
+
+.ms-actions {
+  display: flex;
+  gap: 0.45rem;
+}
+
+.ms-btn {
+  min-height: 36px;
+  padding: 0.3rem 0.75rem;
+  font-size: 0.8rem;
+}

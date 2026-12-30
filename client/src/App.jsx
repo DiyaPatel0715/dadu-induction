@@ -1,15 +1,20 @@
 import { BrowserRouter, Route, Routes } from 'react-router-dom';
 import { AdminBookingsPage } from './roles/admin/pages/AdminBookingsPage/index.jsx';
+import { AdminEventsPage } from './roles/admin/pages/AdminEventsPage/index.jsx';
 import { AdminHelpDeskPage } from './roles/admin/pages/AdminHelpDeskPage/index.jsx';
 import { AdminHomePage } from './roles/admin/pages/AdminHomePage/index.jsx';
 import { AdminSalesPage } from './roles/admin/pages/AdminSalesPage/index.jsx';
 import { AttendeeHomePage } from './roles/attendee/pages/AttendeeHomePage/index.jsx';
+import { MyPassesPage } from './roles/attendee/pages/MyPassesPage/index.jsx';
+import { MySchedulePage } from './roles/attendee/pages/MySchedulePage/index.jsx';
 import { WalletPage } from './roles/attendee/pages/WalletPage/index.jsx';
 import { ClubBookingsPage } from './roles/club/pages/ClubBookingsPage/index.jsx';
+import { ClubEventsPage } from './roles/club/pages/ClubEventsPage/index.jsx';
 import { ClubHomePage } from './roles/club/pages/ClubHomePage/index.jsx';
 import { ClubRedeemPage } from './roles/club/pages/ClubRedeemPage/index.jsx';
 import { HelpDeskPage } from './roles/club/pages/HelpDeskPage/index.jsx';
 import { GuestHomePage } from './roles/guest/pages/GuestHomePage/index.jsx';
+import { EventDetailPage } from './roles/public/pages/EventDetailPage/index.jsx';
 import { HomePage } from './roles/public/pages/HomePage/index.jsx';
 import { LoginPage } from './roles/public/pages/LoginPage/index.jsx';
 import { MapPage } from './roles/public/pages/MapPage/index.jsx';
@@ -32,6 +37,7 @@ export function App() {
             <Routes>
               <Route path="/" element={<HomePage />} />
               <Route path="/schedule" element={<SchedulePage />} />
+              <Route path="/events/:slug" element={<EventDetailPage />} />
               <Route path="/map" element={<MapPage />} />
               <Route path="/login" element={<LoginPage />} />
               <Route path="/guest" element={<GuestHomePage />} />
@@ -49,6 +55,22 @@ export function App() {
                 element={
                   <ProtectedRoute allowedRoles={['attendee', 'club', 'admin']}>
                     <WalletPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/attendee/my-schedule"
+                element={
+                  <ProtectedRoute allowedRoles={['attendee', 'club', 'admin']}>
+                    <MySchedulePage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/attendee/passes"
+                element={
+                  <ProtectedRoute allowedRoles={['attendee', 'club', 'admin']}>
+                    <MyPassesPage />
                   </ProtectedRoute>
                 }
               />
@@ -81,6 +103,14 @@ export function App() {
                 element={
                   <ProtectedRoute allowedRoles={['club', 'admin']}>
                     <ClubRedeemPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/club/events"
+                element={
+                  <ProtectedRoute allowedRoles={['club', 'admin']}>
+                    <ClubEventsPage />
                   </ProtectedRoute>
                 }
               />
@@ -129,6 +159,14 @@ export function App() {
                 element={
                   <ProtectedRoute allowedRoles={['admin']}>
                     <AdminSalesPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/admin/events"
+                element={
+                  <ProtectedRoute allowedRoles={['admin']}>
+                    <AdminEventsPage />
                   </ProtectedRoute>
                 }
               />

@@ -1,9 +1,41 @@
-import { withTransaction } from '../db/pool.js';
+import { query, withTransaction } from '../db/pool.js';
 import { HttpError } from '../middleware/auth.js';
+import { liveBus } from './eventBus.js';
+import { issuePassQr, parseAndVerifyQrToken } from './qrService.js';
+
+function cleanMembers(members) {
+  if (!Array.isArray(members)) return [];
+  return members
+    .map((m) => String(m || '').trim())
+    .filter(Boolean);
+}
+
+/** Formats RFC 4180 CSV with basic spreadsheet formula-injection protection. */
+function csvCell(val) {
+  let s = val === null || val === undefined ? '' : String(val);
+  if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`;
+  return `"${s.replace(/"/g, '""')}"`;
+}
+
+export function formatRegistrationsCsv(rows, isTeamEvent = false) {
+  const headers = isTeamEvent
+    ? ['Name', 'BITS ID', 'Email', 'Phone', 'College', 'Team Name', 'Team Number', 'Members', 'Status', 'Checked-in Sessions', 'Registered At']
+    : ['Name', 'BITS ID', 'Email', 'Phone', 'College', 'Status', 'Checked-in Sessions', 'Registered At'];
+
+  const lines = [headers.map(csvCell).join(',')];
+  for (const r of rows) {
+    const membersStr = Array.isArray(r.team_members) ? r.team_members.join('; ') : '';
+    const base = isTeamEvent
+      ? [r.full_name, r.bits_id || '', r.email || '', r.phone, r.college, r.team_name || '', r.team_number || '', membersStr, r.status, r.checkin_count || 0, new Date(r.created_at).toISOString()]
+      : [r.full_name, r.bits_id || '', r.email || '', r.phone, r.college, r.status, r.checkin_count || 0, new Date(r.created_at).toISOString()];
+    lines.push(base.map(csvCell).join(','));
+  }
+  return lines.join('\r\n');
+}
 
 /**
- * Registers an attendee (or team) for an event with duplicate prevention and capacity waitlist.
- * Uses a row lock on events so concurrent registrations cannot exceed capacity.
+ * Registers an attendee (or team) for an event with duplicate prevention,
+ * row-locked capacity enforcement, waitlist, and signed event-pass QR issuance.
  */
 export async function registerForEvent({
   eventId,
@@ -20,22 +52,33 @@ export async function registerForEvent({
   const normEmail = email ? email.trim().toLowerCase() : null;
   const normBitsId = bitsId ? bitsId.trim().toUpperCase() : null;
   if (!normEmail && !normBitsId) {
-    throw new HttpError(400, 'Provide either a BITS ID or an email address.', 'CONTACT_REQUIRED');
+    throw new HttpError(400, 'Please enter either your BITS ID or email address.', 'CONTACT_REQUIRED');
   }
+  const membersList = cleanMembers(teamMembers);
 
-  return withTransaction(async (client) => {
+  const result = await withTransaction(async (client) => {
+    // Lock the event row so simultaneous last-seat registrations serialize strictly.
     const evRes = await client.query(
-      'SELECT id, title, capacity, is_team_event, max_team_size FROM events WHERE id = $1 FOR UPDATE',
+      'SELECT id, slug, title, club_id, capacity, is_team_event, max_team_size FROM events WHERE id = $1 FOR UPDATE',
       [eventId]
     );
     const ev = evRes.rows[0];
     if (!ev) throw new HttpError(404, 'Event not found.', 'EVENT_NOT_FOUND');
 
-    if (ev.is_team_event && !teamName?.trim()) {
-      throw new HttpError(400, 'Team name is required for team events.', 'TEAM_NAME_REQUIRED');
-    }
-    if (ev.is_team_event && ev.max_team_size && teamMembers.length > ev.max_team_size) {
-      throw new HttpError(400, `Team exceeds max size of ${ev.max_team_size}.`, 'TEAM_TOO_LARGE');
+    if (ev.is_team_event) {
+      if (!teamName?.trim()) {
+        throw new HttpError(400, 'Please enter a team name.', 'TEAM_NAME_REQUIRED');
+      }
+      if (membersList.length === 0) {
+        throw new HttpError(400, 'Please list at least one team member.', 'TEAM_MEMBERS_REQUIRED');
+      }
+      if (ev.max_team_size && membersList.length > ev.max_team_size) {
+        throw new HttpError(
+          400,
+          `This event allows at most ${ev.max_team_size} members per team.`,
+          'TEAM_TOO_LARGE'
+        );
+      }
     }
 
     const confirmedRes = await client.query(
@@ -44,49 +87,355 @@ export async function registerForEvent({
     );
     const status = confirmedRes.rows[0].cnt < ev.capacity ? 'confirmed' : 'waitlisted';
 
-    const insertRes = await client.query(
-      `INSERT INTO registrations
-         (event_id, user_id, full_name, bits_id, email, phone, college, team_name, team_number, team_members, status)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10::jsonb, $11)
-       RETURNING *`,
-      [
-        eventId,
-        userId,
-        fullName.trim(),
-        normBitsId,
-        normEmail,
-        phone.trim(),
-        college.trim(),
-        teamName?.trim() || null,
-        teamNumber?.trim() || null,
-        JSON.stringify(teamMembers),
-        status,
-      ]
+    let created;
+    try {
+      const insertRes = await client.query(
+        `INSERT INTO registrations
+           (event_id, user_id, full_name, bits_id, email, phone, college, team_name, team_number, team_members, status)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10::jsonb, $11)
+         RETURNING *`,
+        [
+          eventId,
+          userId,
+          fullName.trim(),
+          normBitsId,
+          normEmail,
+          phone.trim(),
+          college.trim(),
+          ev.is_team_event ? teamName.trim() : null,
+          ev.is_team_event ? (teamNumber?.trim() || null) : null,
+          JSON.stringify(ev.is_team_event ? membersList : []),
+          status,
+        ]
+      );
+      created = insertRes.rows[0];
+    } catch (err) {
+      if (err?.code === '23505') {
+        throw new HttpError(409, 'You are already registered for this event.', 'DUPLICATE_REGISTRATION');
+      }
+      throw err;
+    }
+
+    // Issue a signed event-pass QR token (used for per-session check-in; works offline when cached).
+    const pass = await issuePassQr(client, {
+      purpose: 'event_pass',
+      userId,
+      subjectId: created.id,
+    });
+    const updatedRes = await client.query(
+      'UPDATE registrations SET pass_jti = $1, pass_token = $2 WHERE id = $3 RETURNING *',
+      [pass.jti, pass.token, created.id]
     );
-    return insertRes.rows[0];
+
+    return {
+      registration: updatedRes.rows[0],
+      event: { id: ev.id, title: ev.title, club_id: ev.club_id },
+    };
   });
+
+  liveBus.emit('registration', { eventId: result.event.id, clubId: result.event.club_id });
+  return result;
 }
 
-/** Records a check-in unique per (registration_id OR guest_id, session_id) for multi-day entry. */
-export async function recordSessionCheckin({ registrationId = null, guestId = null, sessionId, actorUserId }) {
-  if ((registrationId ? 1 : 0) + (guestId ? 1 : 0) !== 1) {
-    throw new HttpError(400, 'Provide exactly one of registrationId or guestId.', 'INVALID_CHECKIN_SUBJECT');
+/** Lists events with live DB counts (0 when none). Filters optionally by clubId, day, search. */
+export async function listEventsWithStats({ clubId = null, day = null, search = '' } = {}) {
+  const params = [];
+  const where = ['e.is_published = TRUE'];
+
+  if (clubId) {
+    params.push(clubId);
+    where.push(`e.club_id = $${params.length}`);
+  }
+  if (day) {
+    params.push(Number(day));
+    where.push(`EXISTS (SELECT 1 FROM event_sessions s2 WHERE s2.event_id = e.id AND s2.display_day = $${params.length})`);
+  }
+  if (search && search.trim()) {
+    params.push(`%${search.trim().toLowerCase()}%`);
+    where.push(`(LOWER(e.title) LIKE $${params.length} OR LOWER(COALESCE(c.name, '')) LIKE $${params.length})`);
   }
 
-  return withTransaction(async (client) => {
+  const res = await query(
+    `SELECT e.id, e.slug, e.title, e.club_id, e.co_organiser, e.poster_url,
+            e.is_team_event, e.max_team_size, e.capacity, e.wallet_mode, e.entry_fee_paise,
+            e.is_concert,
+            c.name AS club_name, c.slug AS club_slug,
+            COALESCE(reg.confirmed_count, 0)::int AS confirmed_count,
+            COALESCE(reg.waitlisted_count, 0)::int AS waitlisted_count,
+            COALESCE(reg.teams_count, 0)::int AS teams_count,
+            COALESCE(reg.total_people_count, 0)::int AS total_people_count,
+            COALESCE(chk.checked_in_count, 0)::int AS checked_in_count,
+            COALESCE(sess.sessions_json, '[]'::jsonb) AS sessions
+     FROM events e
+     LEFT JOIN clubs c ON c.id = e.club_id
+     LEFT JOIN (
+       SELECT event_id,
+              COUNT(*) FILTER (WHERE status = 'confirmed')::int AS confirmed_count,
+              COUNT(*) FILTER (WHERE status = 'waitlisted')::int AS waitlisted_count,
+              COUNT(*) FILTER (WHERE status = 'confirmed')::int AS teams_count,
+              COALESCE(SUM(
+                CASE WHEN status = 'confirmed'
+                  THEN GREATEST(1, CASE WHEN jsonb_typeof(team_members) = 'array' THEN jsonb_array_length(team_members) ELSE 0 END)
+                  ELSE 0
+                END
+              ), 0)::int AS total_people_count
+       FROM registrations
+       GROUP BY event_id
+     ) reg ON reg.event_id = e.id
+     LEFT JOIN (
+       SELECT s.event_id, COUNT(DISTINCT ch.registration_id)::int AS checked_in_count
+       FROM checkins ch
+       JOIN event_sessions s ON s.id = ch.session_id
+       WHERE ch.registration_id IS NOT NULL
+       GROUP BY s.event_id
+     ) chk ON chk.event_id = e.id
+     LEFT JOIN (
+       SELECT s.event_id,
+              jsonb_agg(
+                jsonb_build_object(
+                  'id', s.id,
+                  'display_day', s.display_day,
+                  'starts_at', s.starts_at,
+                  'ends_at', s.ends_at,
+                  'is_overnight', s.is_overnight,
+                  'venue_name', v.name,
+                  'svg_group_id', v.svg_group_id
+                ) ORDER BY s.display_day, s.starts_at
+              ) AS sessions_json
+       FROM event_sessions s
+       JOIN venues v ON v.id = s.venue_id
+       GROUP BY s.event_id
+     ) sess ON sess.event_id = e.id
+     WHERE ${where.join(' AND ')}
+     ORDER BY e.title ASC`,
+    params
+  );
+
+  return res.rows;
+}
+
+/** Lists registrations for an event, enforcing club ownership unless actor is admin. */
+export async function getEventRegistrations({ eventId, actor }) {
+  const evRes = await query(
+    `SELECT e.id, e.title, e.club_id, e.is_team_event, e.capacity, c.name AS club_name
+     FROM events e LEFT JOIN clubs c ON c.id = e.club_id WHERE e.id = $1`,
+    [eventId]
+  );
+  const ev = evRes.rows[0];
+  if (!ev) throw new HttpError(404, 'Event not found.', 'EVENT_NOT_FOUND');
+  if (actor.role !== 'admin' && ev.club_id !== actor.club_id) {
+    throw new HttpError(403, 'You can only view registrations for your own club events.', 'FORBIDDEN');
+  }
+
+  const regsRes = await query(
+    `SELECT r.id, r.full_name, r.bits_id, r.email, r.phone, r.college,
+            r.team_name, r.team_number, r.team_members, r.status, r.created_at,
+            (SELECT COUNT(*)::int FROM checkins ch WHERE ch.registration_id = r.id) AS checkin_count
+     FROM registrations r
+     WHERE r.event_id = $1
+     ORDER BY r.status ASC, r.created_at ASC`,
+    [eventId]
+  );
+  return { event: ev, registrations: regsRes.rows };
+}
+
+/** Lists an attendee's own registrations with signed QR passes and per-session check-ins. */
+export async function listMyRegistrations(userId) {
+  const res = await query(
+    `SELECT r.id, r.event_id, r.full_name, r.bits_id, r.email, r.team_name, r.team_number,
+            r.team_members, r.status, r.pass_token, r.created_at,
+            e.slug AS event_slug, e.title AS event_title, e.poster_url, e.is_team_event,
+            c.name AS club_name,
+            COALESCE(sess.sessions_json, '[]'::jsonb) AS sessions,
+            COALESCE(chk.checked_sessions, '[]'::jsonb) AS checked_in_session_ids
+     FROM registrations r
+     JOIN events e ON e.id = r.event_id
+     LEFT JOIN clubs c ON c.id = e.club_id
+     LEFT JOIN (
+       SELECT s.event_id,
+              jsonb_agg(
+                jsonb_build_object(
+                  'id', s.id,
+                  'display_day', s.display_day,
+                  'starts_at', s.starts_at,
+                  'ends_at', s.ends_at,
+                  'is_overnight', s.is_overnight,
+                  'venue_name', v.name,
+                  'svg_group_id', v.svg_group_id
+                ) ORDER BY s.display_day, s.starts_at
+              ) AS sessions_json
+       FROM event_sessions s
+       JOIN venues v ON v.id = s.venue_id
+       GROUP BY s.event_id
+     ) sess ON sess.event_id = e.id
+     LEFT JOIN (
+       SELECT registration_id, jsonb_agg(session_id) AS checked_sessions
+       FROM checkins
+       WHERE registration_id IS NOT NULL
+       GROUP BY registration_id
+     ) chk ON chk.registration_id = r.id
+     WHERE r.user_id = $1
+     ORDER BY r.created_at DESC`,
+    [userId]
+  );
+  return res.rows;
+}
+
+/** Verifies an event_pass QR token and records a check-in unique per (registration, session). */
+export async function checkInByPassQr({ rawQrToken, sessionId, actor }) {
+  const parsed = parseAndVerifyQrToken(rawQrToken, 'event_pass');
+
+  const result = await withTransaction(async (client) => {
+    const qrRes = await client.query('SELECT * FROM qr_tokens WHERE jti = $1', [parsed.jti]);
+    const qr = qrRes.rows[0];
+    if (!qr || qr.nonce_hash !== parsed.nonceHash || qr.signature !== parsed.signature) {
+      throw new HttpError(403, 'This pass code is not valid.', 'INVALID_PASS');
+    }
+
+    const regRes = await client.query(
+      `SELECT r.id, r.event_id, r.full_name, r.team_name, r.status,
+              e.title AS event_title, e.club_id
+       FROM registrations r
+       JOIN events e ON e.id = r.event_id
+       WHERE r.id = $1`,
+      [parsed.subjectId]
+    );
+    const reg = regRes.rows[0];
+    if (!reg) throw new HttpError(404, 'Registration not found.', 'REGISTRATION_NOT_FOUND');
+    if (actor.role !== 'admin' && reg.club_id !== actor.club_id) {
+      throw new HttpError(403, 'You can only check in attendees for your own club events.', 'FORBIDDEN');
+    }
+    if (reg.status !== 'confirmed') {
+      throw new HttpError(409, 'Only confirmed registrations can check in. This person is waitlisted or cancelled.', 'NOT_CONFIRMED');
+    }
+
     const sessRes = await client.query(
       'SELECT id, event_id, venue_id, display_day FROM event_sessions WHERE id = $1',
       [sessionId]
     );
     const sess = sessRes.rows[0];
-    if (!sess) throw new HttpError(404, 'Event session not found.', 'SESSION_NOT_FOUND');
+    if (!sess) throw new HttpError(404, 'Session not found.', 'SESSION_NOT_FOUND');
+    if (sess.event_id !== reg.event_id) {
+      throw new HttpError(400, 'That pass is for a different event.', 'SESSION_MISMATCH');
+    }
 
-    const res = await client.query(
-      `INSERT INTO checkins (registration_id, guest_id, session_id, venue_id, checked_in_by)
-       VALUES ($1, $2, $3, $4, $5)
-       RETURNING *`,
-      [registrationId, guestId, sessionId, sess.venue_id, actorUserId]
-    );
-    return res.rows[0];
+    try {
+      const ins = await client.query(
+        `INSERT INTO checkins (registration_id, session_id, venue_id, checked_in_by)
+         VALUES ($1, $2, $3, $4)
+         RETURNING *`,
+        [reg.id, sess.id, sess.venue_id, actor.id]
+      );
+      return {
+        checkin: ins.rows[0],
+        attendeeName: reg.full_name,
+        teamName: reg.team_name,
+        eventTitle: reg.event_title,
+        eventId: reg.event_id,
+        clubId: reg.club_id,
+        day: sess.display_day,
+      };
+    } catch (err) {
+      if (err?.code === '23505') {
+        throw new HttpError(409, 'Already checked in for this session.', 'ALREADY_CHECKED_IN');
+      }
+      throw err;
+    }
   });
+
+  liveBus.emit('registration', { eventId: result.eventId, clubId: result.clubId });
+  return result;
+}
+
+/** My Schedule + cross-midnight clash detection using true TIMESTAMPTZ intervals. */
+export async function listMySchedule(userId) {
+  const res = await query(
+    `SELECT s.id AS session_id, s.display_day, s.starts_at, s.ends_at,
+            s.stage_starts_at, s.is_overnight, s.label,
+            e.id AS event_id, e.slug AS event_slug, e.title, e.poster_url,
+            e.is_concert, e.wallet_mode,
+            v.name AS venue_name, v.svg_group_id,
+            c.name AS club_name
+     FROM my_schedule_items ms
+     JOIN event_sessions s ON s.id = ms.session_id
+     JOIN events e ON e.id = s.event_id
+     JOIN venues v ON v.id = s.venue_id
+     LEFT JOIN clubs c ON c.id = e.club_id
+     WHERE ms.user_id = $1
+     ORDER BY s.starts_at ASC, e.title ASC`,
+    [userId]
+  );
+
+  const items = res.rows;
+  const clashes = [];
+  for (let i = 0; i < items.length; i += 1) {
+    const s1 = new Date(items[i].starts_at).getTime();
+    const e1 = new Date(items[i].ends_at).getTime();
+    for (let j = i + 1; j < items.length; j += 1) {
+      const s2 = new Date(items[j].starts_at).getTime();
+      const e2 = new Date(items[j].ends_at).getTime();
+      // Half-open overlap check catches cross-midnight clashes automatically!
+      if (s1 < e2 && s2 < e1) {
+        clashes.push({
+          sessionA: items[i].session_id,
+          sessionB: items[j].session_id,
+          titleA: items[i].title,
+          titleB: items[j].title,
+        });
+      }
+    }
+  }
+  return { items, clashes };
+}
+
+export async function addToMySchedule(userId, sessionId) {
+  await query(
+    `INSERT INTO my_schedule_items (user_id, session_id) VALUES ($1, $2) ON CONFLICT DO NOTHING`,
+    [userId, sessionId]
+  );
+  return listMySchedule(userId);
+}
+
+export async function removeFromMySchedule(userId, sessionId) {
+  await query('DELETE FROM my_schedule_items WHERE user_id = $1 AND session_id = $2', [
+    userId,
+    sessionId,
+  ]);
+  return listMySchedule(userId);
+}
+
+function icsUtc(iso) {
+  return new Date(iso).toISOString().replace(/[-:]/g, '').replace(/\.\d{3}Z$/, 'Z');
+}
+
+function icsEscape(str) {
+  return String(str || '').replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\n/g, '\\n');
+}
+
+/** Generates RFC 5545 .ics calendar using explicit UTC Z instants (zero timezone shift). */
+export async function generateMyScheduleIcs(userId) {
+  const { items } = await listMySchedule(userId);
+  const lines = [
+    'BEGIN:VCALENDAR',
+    'VERSION:2.0',
+    'PRODID:-//PEARL 2027//BITS Pilani Hyderabad//EN',
+    'CALSCALE:GREGORIAN',
+    'X-WR-CALNAME:PEARL 2027 My Schedule',
+  ];
+  const nowStamp = icsUtc(new Date().toISOString());
+  for (const s of items) {
+    lines.push(
+      'BEGIN:VEVENT',
+      `UID:${s.session_id}@pearl2027.bits-hyderabad`,
+      `DTSTAMP:${nowStamp}`,
+      `DTSTART:${icsUtc(s.starts_at)}`,
+      `DTEND:${icsUtc(s.ends_at)}`,
+      `SUMMARY:${icsEscape(s.title)}`,
+      `LOCATION:${icsEscape(s.venue_name)}`,
+      `DESCRIPTION:${icsEscape(`${s.club_name || 'PEARL'}${s.is_overnight ? ' (Overnight)' : ''}`)}`,
+      'END:VEVENT'
+    );
+  }
+  lines.push('END:VCALENDAR');
+  return `${lines.join('\r\n')}\r\n`;
 }

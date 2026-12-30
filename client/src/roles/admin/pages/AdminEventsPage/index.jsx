@@ -1,0 +1,248 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { apiFetch } from '../../../../shared/api/client.js';
+import { EmptyState, GreetingBanner } from '../../../../shared/components/DashboardKit.jsx';
+import { DiscoBackdrop } from '../../../../shared/components/DiscoBackdrop.jsx';
+import { formatSessionRange } from '../../../../shared/utils/time.js';
+import './AdminEventsPage.css';
+
+export function AdminEventsPage() {
+  const [events, setEvents] = useState([]);
+  const [clubs, setClubs] = useState([]);
+  const [search, setSearch] = useState('');
+  const [clubFilter, setClubFilter] = useState('');
+  const [dayFilter, setDayFilter] = useState('');
+  const [sortDir, setSortDir] = useState('desc'); // sort by registrations ('desc' | 'asc')
+  const [selectedId, setSelectedId] = useState('');
+  const [detail, setDetail] = useState(null);
+  const [error, setError] = useState('');
+
+  const loadEvents = useCallback(async () => {
+    try {
+      const qs = new URLSearchParams();
+      if (clubFilter) qs.set('club', clubFilter);
+      if (dayFilter) qs.set('day', dayFilter);
+      if (search.trim()) qs.set('search', search.trim());
+      const [evRes, cRes] = await Promise.all([
+        apiFetch(`/admin/events?${qs.toString()}`),
+        apiFetch('/clubs'),
+      ]);
+      setEvents(evRes.events || []);
+      setClubs(cRes.clubs || []);
+    } catch (err) {
+      setError(err.message);
+    }
+  }, [clubFilter, dayFilter, search]);
+
+  const loadDetail = useCallback(async (evId) => {
+    if (!evId) return;
+    try {
+      const res = await apiFetch(`/admin/events/${evId}/registrations`);
+      setDetail(res);
+    } catch (err) {
+      setError(err.message);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadEvents();
+  }, [loadEvents]);
+
+  useEffect(() => {
+    if (selectedId) loadDetail(selectedId);
+  }, [selectedId, loadDetail]);
+
+  // Live SSE updates across all events
+  useEffect(() => {
+    const stream = new EventSource('/api/admin/events/stream', { withCredentials: true });
+    stream.addEventListener('update', () => {
+      loadEvents();
+      if (selectedId) loadDetail(selectedId);
+    });
+    return () => stream.close();
+  }, [loadEvents, loadDetail, selectedId]);
+
+  const sortedEvents = useMemo(() => {
+    const factor = sortDir === 'desc' ? -1 : 1;
+    return [...events].sort((a, b) => {
+      const diff = (a.confirmed_count - b.confirmed_count) * factor;
+      if (diff !== 0) return diff;
+      return a.title.localeCompare(b.title);
+    });
+  }, [events, sortDir]);
+
+  const activeEvent = events.find((e) => e.id === selectedId);
+
+  return (
+    <>
+      <DiscoBackdrop />
+      <main className="pearl-shell dash-page">
+        <GreetingBanner
+          kicker="All Campus Events"
+          title="Events & Registrations"
+          subtitle="Live registration, waitlist, and check-in totals straight from the database. Click any event to view attendees."
+          tone="cyan"
+          actions={
+            <Link to="/admin" className="pearl-btn pearl-btn-ghost">
+              ← Admin Home
+            </Link>
+          }
+        />
+
+        {error && <p className="pearl-error" role="alert">{error}</p>}
+
+        {/* Filters */}
+        <section className="pearl-panel aev-filters">
+          <input
+            type="search"
+            className="pearl-input aev-search"
+            placeholder="Search event or club…"
+            aria-label="Search events"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
+          <select
+            className="pearl-input aev-select"
+            aria-label="Filter by club"
+            value={clubFilter}
+            onChange={(e) => setClubFilter(e.target.value)}
+          >
+            <option value="">All clubs</option>
+            {clubs.map((c) => (
+              <option key={c.slug} value={c.slug}>{c.name}</option>
+            ))}
+          </select>
+          <select
+            className="pearl-input aev-select"
+            aria-label="Filter by day"
+            value={dayFilter}
+            onChange={(e) => setDayFilter(e.target.value)}
+          >
+            <option value="">All days</option>
+            <option value="1">Day 1</option>
+            <option value="2">Day 2</option>
+            <option value="3">Day 3</option>
+          </select>
+          <button
+            type="button"
+            className="pearl-btn pearl-btn-secondary aev-sort-btn"
+            onClick={() => setSortDir((d) => (d === 'desc' ? 'asc' : 'desc'))}
+          >
+            Registrations {sortDir === 'desc' ? '▼' : '▲'}
+          </button>
+        </section>
+
+        <div className="aev-layout">
+          <section className="pearl-panel aev-list-panel">
+            <div className="dash-section-head">
+              <h2 className="dash-section-title">Events ({sortedEvents.length})</h2>
+            </div>
+
+            {sortedEvents.length === 0 ? (
+              <EmptyState title="No matching events" body="Try clearing one of the filters." />
+            ) : (
+              <div className="aev-scroll-box">
+                <ul className="aev-list">
+                  {sortedEvents.map((ev) => {
+                    const first = ev.sessions?.[0];
+                    const daysLabel = Array.from(new Set((ev.sessions || []).map((s) => `D${s.display_day}`))).join(', ');
+                    return (
+                      <li key={ev.id}>
+                        <button
+                          type="button"
+                          className={`aev-row-btn ${selectedId === ev.id ? 'is-active' : ''}`}
+                          onClick={() => setSelectedId(ev.id)}
+                        >
+                          <div className="aev-row-top">
+                            <strong>{ev.title}</strong>
+                            <span className="pearl-chip pearl-chip-violet">{daysLabel || 'TBA'}</span>
+                          </div>
+                          <p className="dash-meta">
+                            {ev.club_name}
+                            {first ? ` · ${formatSessionRange(first.starts_at, first.ends_at, first.is_overnight)} · ${first.venue_name}` : ''}
+                          </p>
+                          <div className="aev-metrics">
+                            <span className="pearl-chip pearl-chip-cyan">
+                              {ev.confirmed_count} / {ev.capacity}
+                            </span>
+                            <span className="pearl-chip pearl-chip-yellow">
+                              {ev.waitlisted_count} waitlist
+                            </span>
+                            <span className="pearl-chip pearl-chip-pink">
+                              {ev.checked_in_count} checked in
+                            </span>
+                            {ev.is_team_event && (
+                              <span className="dash-meta">
+                                {ev.teams_count} teams · {ev.total_people_count} people
+                              </span>
+                            )}
+                          </div>
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            )}
+          </section>
+
+          <section className="pearl-panel aev-detail-panel">
+            {!activeEvent ? (
+              <EmptyState
+                icon="←"
+                title="Pick an event"
+                body="Tap any event to inspect who registered and download the CSV."
+              />
+            ) : (
+              <>
+                <div className="dash-section-head">
+                  <div>
+                    <h2 className="dash-section-title">{activeEvent.title}</h2>
+                    <p className="dash-meta">{activeEvent.club_name}</p>
+                  </div>
+                  <a
+                    href={`/api/admin/events/${activeEvent.id}/registrations?format=csv`}
+                    className="pearl-btn pearl-btn-yellow aev-csv-btn"
+                  >
+                    Export CSV
+                  </a>
+                </div>
+
+                {!detail || detail.registrations.length === 0 ? (
+                  <EmptyState title="No registrations yet" body="New sign-ups will appear here live." />
+                ) : (
+                  <div className="aev-scroll-box">
+                    <ul className="dash-list">
+                      {detail.registrations.map((r) => (
+                        <li key={r.id} className="dash-list-row">
+                          <div className="dash-list-top">
+                            <strong>
+                              {r.full_name}
+                              {r.team_name ? ` — ${r.team_name}` : ''}
+                            </strong>
+                            <span className={`pearl-chip ${r.status === 'confirmed' ? 'pearl-chip-cyan' : 'pearl-chip-yellow'}`}>
+                              {r.status}
+                            </span>
+                          </div>
+                          <p className="dash-meta">
+                            {r.bits_id || r.email} · {r.phone} · {r.college}
+                          </p>
+                          {Array.isArray(r.team_members) && r.team_members.length > 0 && (
+                            <p className="dash-meta">Members: {r.team_members.join(', ')}</p>
+                          )}
+                          <p className="dash-meta">
+                            Checked-in sessions: {r.checkin_count || 0}
+                          </p>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+              </>
+            )}
+          </section>
+        </div>
+      </main>
+    </>
+  );
+}

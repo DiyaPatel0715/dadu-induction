@@ -54,11 +54,11 @@ export function AttendeeHomePage() {
               <Link to="/attendee/wallet" className="pearl-btn pearl-btn-yellow">
                 Coupon Wallet
               </Link>
-              <Link to="/schedule" className="pearl-btn pearl-btn-primary">
-                Browse Schedule
+              <Link to="/attendee/my-schedule" className="pearl-btn pearl-btn-primary">
+                My Schedule
               </Link>
-              <Link to="/map" className="pearl-btn pearl-btn-secondary">
-                Open Map
+              <Link to="/attendee/passes" className="pearl-btn pearl-btn-secondary">
+                My Passes
               </Link>
             </>
           }

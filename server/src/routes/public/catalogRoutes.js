@@ -1,8 +1,35 @@
 import { Router } from 'express';
+import jwt from 'jsonwebtoken';
+import { z } from 'zod';
+import { env } from '../../config/env.js';
 import { query } from '../../db/pool.js';
 import { HttpError } from '../../middleware/auth.js';
+import { validate } from '../../middleware/validate.js';
+import { registerForEvent } from '../../services/registrationService.js';
 
 const router = Router();
+
+const registerSchema = z.object({
+  fullName: z.string().trim().min(2).max(120),
+  bitsId: z.string().trim().max(32).optional().or(z.literal('')),
+  email: z.string().trim().email().max(150).optional().or(z.literal('')),
+  phone: z.string().trim().min(7).max(20),
+  college: z.string().trim().min(2).max(120),
+  teamName: z.string().trim().max(120).optional().or(z.literal('')),
+  teamNumber: z.string().trim().max(40).optional().or(z.literal('')),
+  teamMembers: z.array(z.string().trim().max(100)).optional().default([]),
+});
+
+function optionalUserId(req) {
+  const token = req.cookies?.[env.cookieName];
+  if (!token) return null;
+  try {
+    const payload = jwt.verify(token, env.jwtSecret);
+    return payload.sub || null;
+  } catch {
+    return null;
+  }
+}
 
 /** GET /api/venues — all venues including D Block sub-rooms and map SVG IDs. */
 router.get('/venues', async (_req, res, next) => {
@@ -206,6 +233,48 @@ router.get('/events/:slug', async (req, res, next) => {
       [evRes.rows[0].id]
     );
     res.json({ event: evRes.rows[0], sessions: sessRes.rows });
+  } catch (err) {
+    next(err);
+  }
+});
+
+/** POST /api/events/:id/register — public/attendee registration with duplicate block & waitlist. */
+router.post('/events/:id/register', validate(registerSchema), async (req, res, next) => {
+  try {
+    const userId = optionalUserId(req);
+    const result = await registerForEvent({
+      eventId: req.params.id,
+      userId,
+      fullName: req.body.fullName,
+      bitsId: req.body.bitsId || null,
+      email: req.body.email || null,
+      phone: req.body.phone,
+      college: req.body.college,
+      teamName: req.body.teamName || null,
+      teamNumber: req.body.teamNumber || null,
+      teamMembers: req.body.teamMembers || [],
+    });
+    res.status(201).json(result);
+  } catch (err) {
+    next(err);
+  }
+});
+
+/** GET /api/events/:slug/availability — live confirmed count & capacity. */
+router.get('/events/:id/availability', async (req, res, next) => {
+  try {
+    const r = await query(
+      `SELECT e.capacity,
+              COUNT(r.id) FILTER (WHERE r.status = 'confirmed')::int AS confirmed_count,
+              COUNT(r.id) FILTER (WHERE r.status = 'waitlisted')::int AS waitlisted_count
+       FROM events e
+       LEFT JOIN registrations r ON r.event_id = e.id
+       WHERE e.id = $1
+       GROUP BY e.id`,
+      [req.params.id]
+    );
+    if (r.rowCount === 0) throw new HttpError(404, 'Event not found.', 'EVENT_NOT_FOUND');
+    res.json(r.rows[0]);
   } catch (err) {
     next(err);
   }
