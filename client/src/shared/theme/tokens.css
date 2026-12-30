@@ -34,11 +34,38 @@
 *::before,
 *::after {
   box-sizing: border-box;
+  scrollbar-width: thin;
+  scrollbar-color: #463ea3 #07061b;
+}
+
+*::-webkit-scrollbar {
+  width: 9px;
+  height: 9px;
+}
+
+*::-webkit-scrollbar-track {
+  background: #07061b;
+  border-radius: 999px;
+}
+
+*::-webkit-scrollbar-thumb {
+  background: #463ea3;
+  border: 2px solid #07061b;
+  border-radius: 999px;
+}
+
+*::-webkit-scrollbar-thumb:hover {
+  background: var(--violet);
+}
+
+*::-webkit-scrollbar-corner {
+  background: #07061b;
 }
 
 html {
   scroll-behavior: smooth;
   overflow-x: clip;
+  color-scheme: dark;
 }
 
 body {
@@ -91,9 +118,9 @@ a:focus-visible {
 
 .pearl-shell {
   width: 100%;
-  max-width: 1140px;
+  max-width: 1180px;
   margin: 0 auto;
-  padding: 1rem;
+  padding: 1.25rem 1.15rem;
 }
 
 .app-shell {
@@ -108,13 +135,13 @@ a:focus-visible {
   flex-direction: column;
 }
 
-/* Solid high-contrast panel: text ALWAYS sits on solid dark navy, never on busy art */
+/* Solid high-contrast panel: calmer 1px border, clean spacing, never stacked box-in-box */
 .pearl-panel {
   background: var(--panel-bg);
-  border: 2px solid var(--panel-border);
+  border: 1px solid rgba(255, 255, 255, 0.14);
   border-radius: var(--radius);
-  padding: 1.25rem;
-  box-shadow: var(--shadow-card);
+  padding: 1.4rem;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
 }
 
 .pearl-kicker {

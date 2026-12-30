@@ -55,10 +55,12 @@
   justify-content: space-between;
   align-items: center;
   gap: 0.6rem;
-  padding: 0.55rem 0.7rem;
-  background: var(--bg-deep);
-  border: 1.5px solid var(--panel-border);
-  border-radius: var(--radius-sm);
+  padding: 0.6rem 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.wal-item-row:last-child {
+  border-bottom: 0;
 }
 
 .wal-item-price {

@@ -1,26 +1,26 @@
 .att-countdown-card {
   text-align: center;
-  border-color: var(--yellow);
 }
 
 .att-events-grid {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 0.85rem;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 1rem;
 }
 
 .att-mini-btn {
-  min-height: 34px;
-  padding: 0.25rem 0.75rem;
-  font-size: 0.78rem;
+  min-height: 36px;
+  padding: 0.25rem 0.8rem;
+  font-size: 0.8rem;
 }
 
-.att-directions-btn {
-  margin-top: 0.85rem;
-  width: 100%;
+@media (max-width: 820px) {
+  .att-events-grid {
+    grid-template-columns: 1fr 1fr;
+  }
 }
 
-@media (max-width: 620px) {
+@media (max-width: 560px) {
   .att-events-grid {
     grid-template-columns: 1fr;
   }

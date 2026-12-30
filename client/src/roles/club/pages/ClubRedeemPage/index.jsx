@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
 import { apiFetch } from '../../../../shared/api/client.js';
 import { EmptyState, GreetingBanner } from '../../../../shared/components/DashboardKit.jsx';
 import { DiscoBackdrop } from '../../../../shared/components/DiscoBackdrop.jsx';
 import { QrScanner } from '../../../../shared/components/QrScanner.jsx';
+import { CLUB_TABS, RoleTabs } from '../../../../shared/components/RoleTabs.jsx';
 import { formatDateIST, formatRupees, formatTimeIST } from '../../../../shared/utils/time.js';
 import './ClubRedeemPage.css';
 
@@ -76,16 +76,12 @@ export function ClubRedeemPage() {
       <DiscoBackdrop />
       <main className="pearl-shell dash-page">
         <GreetingBanner
-          kicker="Club Entry Desk"
+          kicker="Payments"
           title="Accept Event Payments"
-          subtitle="Scan guest payment codes for your club's paid events and casino play chips."
+          subtitle="Redeem guest codes for your club's paid events."
           tone="pink"
-          actions={
-            <Link to="/club" className="pearl-btn pearl-btn-ghost">
-              ← Club Dashboard
-            </Link>
-          }
         />
+        <RoleTabs tabs={CLUB_TABS} label="Club sections" />
 
         {error && <p className="pearl-error" role="alert">{error}</p>}
 

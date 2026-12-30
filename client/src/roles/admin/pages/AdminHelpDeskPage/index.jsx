@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { apiFetch } from '../../../../shared/api/client.js';
 import { EmptyState, GreetingBanner } from '../../../../shared/components/DashboardKit.jsx';
 import { DiscoBackdrop } from '../../../../shared/components/DiscoBackdrop.jsx';
+import { ADMIN_TABS, RoleTabs } from '../../../../shared/components/RoleTabs.jsx';
 import './AdminHelpDeskPage.css';
 
 const EMPTY_NEW = {
@@ -188,21 +189,17 @@ export function AdminHelpDeskPage() {
       <DiscoBackdrop />
       <main className="pearl-shell dash-page">
         <GreetingBanner
-          kicker="G Block Assignments"
+          kicker="G Block"
           title="Department Help Desk"
-          subtitle="Assign whole-fest G Block rooms and manage StuCCAN, committee, and council contacts."
+          subtitle="Assign G Block rooms and update department contacts."
           tone="yellow"
           actions={
-            <>
-              <Link to="/club/help-desk" className="pearl-btn pearl-btn-secondary">
-                Preview Club View
-              </Link>
-              <Link to="/admin" className="pearl-btn pearl-btn-ghost">
-                ← Admin Home
-              </Link>
-            </>
+            <Link to="/club/help-desk" className="pearl-btn pearl-btn-ghost">
+              Preview Club View
+            </Link>
           }
         />
+        <RoleTabs tabs={ADMIN_TABS} label="Admin sections" />
 
         {error && <p className="pearl-error" role="alert">{error}</p>}
         {success && <p className="pearl-success">{success}</p>}

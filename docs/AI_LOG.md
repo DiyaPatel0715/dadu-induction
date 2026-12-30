@@ -835,3 +835,74 @@ ALL STAGE 3 REGISTRATION, CHECK-IN, CLASH & RBAC TESTS PASSED.
 ### What Failed / Issues Found & How Fixed
 - First live run of `testStage3Registrations.js` hit a single transient `ECONNRESET` during HTTP login; re-ran immediately and all 7 checks passed cleanly.
 - `vite build` clean (`5.73s`, 164 modules).
+
+## Entry 16 — 2026-12-30 16:40 IST
+
+### User Prompt (verbatim)
+> Fix the layout on every page. There are large empty gaps and too many boxes.
+>
+> 1. ADMIN: split the long dashboard into tabs: Overview, Bookings, Events,
+>    Accounts, Help Desk. Overview shows only the stat tiles, pending approvals,
+>    today's bookings and announcements. Include only tabs for features that exist.
+> 2. Apply the same idea to other roles wherever a page is long.
+> 3. NO GAPS: don't pair a short panel with a tall one. Use full-width sections or
+>    columns of similar height, with fixed-height scrolling lists for long content.
+>    Short pages should still look balanced.
+> 4. LESS CLUTTER: never put a box inside a box. Use spacing, headings and thin
+>    dividers for list items. Fewer borders, one accent colour per section, shorter
+>    text and more room between sections.
+> 5. Keep the theme, footer, contrast, 360px layout and all existing features.
+>    Keep any selected tab after a page refresh.
+>
+> Check every role page at 1920, 1366 and 360px widths, and send me screenshots if
+> you can take them. Commit, push, log it and tell me what to check.
+
+### Plan
+1. Add shared URL-synced `RoleTabs` (`ADMIN_TABS`, `CLUB_TABS`, `VENDOR_TABS`, `ATTENDEE_TABS`) so selected tabs persist across refreshes.
+2. Refactor `AdminHomePage`, `ClubHomePage`, and `AttendeeHomePage` into calm full-width and equal-height sections with fixed-height scroll boxes.
+3. Calm `.pearl-panel` borders and flatten inner box-inside-a-box rows to thin dividers across role pages (`AccountsSection`, `BookingListPanel`, `ManageRoomsSection`, `ClubBookingsPage`, `ClubRedeemPage`, `HelpDeskPage`, `AdminEventsPage`, `WalletPage`, `VendorRedeemPage`, `MyPassesPage`, `ClubHomePage`, `GuestHomePage`, `HomePage`, `MapPage`, `EventDetailPage`).
+4. Remove unused `Link` imports left after switching pages to `RoleTabs`, build with Vite, and run browser viewport checks.
+
+### What Changed
+- Added `client/src/shared/components/RoleTabs.{jsx,css}` and wired it into all Admin, Club, Vendor, and Attendee role pages.
+- Updated `tokens.css` (calmer 1px `.pearl-panel`, `max-width: 1180px`, generous padding) and `DashboardKit.css` (single left accent stripe, borderless empty states, divider-separated list rows, stretched equal-height columns, `.dash-scroll`).
+- Flattened nested inner borders to thin dividers across the CSS files listed above and removed 10 unused `Link` imports.
+- Ran `npm.cmd --prefix client run build` (`vite build` passed cleanly, `166 modules`, zero errors).
+
+### What Failed / Issues Found & How Fixed
+- Found remaining inner card borders in `AccountsSection.css` (mobile `.acc-row-item`), `ClubBookingsPage.css` (`.cbook-item`), and `ClubRedeemPage.css` (`.crd-quote`); flattened all three to thin dividers / left accent tint.
+- Started the browser verification subagent to inspect `1920`, `1366`, and `360px` widths, but it was canceled by the user when the follow-up booking/room-list request arrived, so no automated browser screenshots were captured in this round.
+
+## Entry 17 — 2026-12-30 16:48 IST
+
+### User Prompt (verbatim)
+> Make the difference between booking and room setup obvious for admin:
+> 1. Inside Bookings, add sub-tabs: "Book a room", "Requests and bookings" and
+>    "Room list".
+> 2. Rename "Manage rooms" to "Room list", with the line "Add or edit the rooms
+>    people can book." Shorten the booking form text to "Your booking is confirmed
+>    straight away if the room is free."
+> 3. In the room list, show name and capacity as plain text with an Edit button.
+>    Show input boxes only while editing.
+> 4. Ask for confirmation before deactivating a room.
+> 5. Style all scroll bars to match the dark theme (the white one stands out).
+>
+> Keep the booking logic and permissions. Commit, push, log it and tell me what to
+> check.
+
+### Plan
+1. Add URL-synced sub-tabs inside `AdminBookingsPage`: `Book a room` (default), `Requests and bookings` (`?tab=requests`, with live pending count), and `Room list` (`?tab=rooms`).
+2. Keep `BookingCalendar` on the booking and requests sub-tabs, and show only room setup inside `Room list`.
+3. Shorten booking form helper text to `"Your booking is confirmed straight away if the room is free."`
+4. Update `ManageRoomsSection` heading to `"Room list"` with `"Add or edit the rooms people can book."`, render name and capacity as plain text with an `Edit` button (inputs only while editing, with `Save` and `Cancel`), and add an inline dark-themed confirmation prompt before deactivating a room.
+5. Add global dark-theme scrollbar styling (`color-scheme: dark`, `scrollbar-width`/`scrollbar-color`, and `::-webkit-scrollbar`) in `client/src/shared/theme/tokens.css`.
+6. Keep all server booking logic and RBAC untouched, rebuild client, commit, and push.
+
+### What Changed
+- Updated `client/src/roles/admin/pages/AdminBookingsPage/index.jsx` and `AdminBookingsPage.css` (sub-tabs persisted in `?tab=...`, pending count badge, shortened booking helper text, calendar hidden on `Room list` tab).
+- Rewrote `client/src/roles/admin/pages/AdminBookingsPage/ManageRoomsSection.jsx` and updated `ManageRoomsSection.css` (`Room list` title/copy, plain-text display rows, edit-mode inputs with `Save`/`Cancel`, inline deactivate confirmation bar).
+- Updated `client/src/shared/theme/tokens.css` (`color-scheme: dark`, `scrollbar-width: thin`, `scrollbar-color: #463ea3 #07061b`, dark `::-webkit-scrollbar` track/thumb/hover/corner).
+
+### What Failed / Issues Found & How Fixed
+- Initial `edit_file` target `.abook-main-grid {` matched twice in `AdminBookingsPage.css` (including inside `@media (max-width: 960px)`); cleaned up the duplicate block immediately.
+- Re-ran `npm.cmd --prefix client run build`: passed cleanly (`166 modules`, `dist/assets/index-C_Q6uA6N.css 55.48 kB`, `dist/assets/index-BBISgGhN.js 484.45 kB`, `10.34s`).

@@ -26,21 +26,21 @@
   margin: 0;
   padding: 0;
   display: grid;
-  gap: 0.6rem;
 }
 
 .mrs-item {
-  background: var(--bg-deep);
-  border: 1.5px solid var(--panel-border);
-  border-radius: var(--radius-sm);
-  padding: 0.75rem;
+  padding: 0.9rem 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
   display: grid;
   gap: 0.55rem;
 }
 
+.mrs-item:last-child {
+  border-bottom: 0;
+}
+
 .mrs-item.is-inactive {
   opacity: 0.75;
-  border-color: var(--pink);
 }
 
 .mrs-badges {
@@ -54,11 +54,55 @@
   margin-left: auto;
 }
 
+.mrs-view-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.mrs-room-info {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.75rem;
+}
+
+.mrs-room-name {
+  font-size: 1.02rem;
+  color: #ffffff;
+}
+
+.mrs-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  align-items: center;
+}
+
 .mrs-edit-row {
   display: grid;
-  grid-template-columns: 1.4fr 0.6fr auto auto auto;
+  grid-template-columns: 1.4fr 0.6fr auto auto;
   gap: 0.5rem;
   align-items: center;
+}
+
+.mrs-confirm-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.65rem;
+  padding: 0.6rem 0.85rem;
+  border-left: 4px solid var(--pink);
+  background: rgba(255, 79, 184, 0.08);
+  border-radius: 0 8px 8px 0;
+}
+
+.mrs-confirm-text {
+  font-size: 0.86rem;
+  color: #ffd6ee;
 }
 
 .mrs-btn {

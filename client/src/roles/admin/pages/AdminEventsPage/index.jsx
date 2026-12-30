@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
 import { apiFetch } from '../../../../shared/api/client.js';
 import { EmptyState, GreetingBanner } from '../../../../shared/components/DashboardKit.jsx';
 import { DiscoBackdrop } from '../../../../shared/components/DiscoBackdrop.jsx';
+import { ADMIN_TABS, RoleTabs } from '../../../../shared/components/RoleTabs.jsx';
 import { formatSessionRange } from '../../../../shared/utils/time.js';
 import './AdminEventsPage.css';
 
@@ -78,16 +78,12 @@ export function AdminEventsPage() {
       <DiscoBackdrop />
       <main className="pearl-shell dash-page">
         <GreetingBanner
-          kicker="All Campus Events"
+          kicker="Events"
           title="Events & Registrations"
-          subtitle="Live registration, waitlist, and check-in totals straight from the database. Click any event to view attendees."
+          subtitle="Live registration, waitlist, and check-in counts across campus."
           tone="cyan"
-          actions={
-            <Link to="/admin" className="pearl-btn pearl-btn-ghost">
-              ← Admin Home
-            </Link>
-          }
         />
+        <RoleTabs tabs={ADMIN_TABS} label="Admin sections" />
 
         {error && <p className="pearl-error" role="alert">{error}</p>}
 

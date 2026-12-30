@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
 import { apiFetch } from '../../../../shared/api/client.js';
 import { BookingCalendar } from '../../../../shared/components/BookingCalendar.jsx';
 import { BookingListPanel } from '../../../../shared/components/BookingListPanel.jsx';
+import { GreetingBanner } from '../../../../shared/components/DashboardKit.jsx';
 import { DiscoBackdrop } from '../../../../shared/components/DiscoBackdrop.jsx';
+import { CLUB_TABS, RoleTabs } from '../../../../shared/components/RoleTabs.jsx';
 import { useAuth } from '../../../../shared/hooks/useAuth.jsx';
 import { formatTimeIST } from '../../../../shared/utils/time.js';
 import './ClubBookingsPage.css';
@@ -109,17 +110,14 @@ export function ClubBookingsPage() {
   return (
     <>
       <DiscoBackdrop />
-      <main className="pearl-shell cbook-page">
-        <header className="pearl-panel cbook-header">
-          <div>
-            <p className="pearl-kicker">Club Bookings · {user.clubName || 'Club'}</p>
-            <h1 className="cbook-title">Room &amp; Auditorium Requests</h1>
-            <p className="pearl-muted cbook-sub">
-              Pick an open room and time slot. Admins approve requests and double-bookings are prevented automatically.
-            </p>
-          </div>
-          <Link to="/club" className="pearl-btn pearl-btn-ghost">← Club Home</Link>
-        </header>
+      <main className="pearl-shell dash-page">
+        <GreetingBanner
+          kicker={user.clubName || 'Club'}
+          title="Room Bookings"
+          subtitle="Check availability and request a room for your event."
+          tone="pink"
+        />
+        <RoleTabs tabs={CLUB_TABS} label="Club sections" />
 
         <BookingCalendar
           venues={venues}

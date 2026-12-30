@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
 import { apiFetch } from '../../../../shared/api/client.js';
 import {
   DashIcons,
@@ -8,6 +7,7 @@ import {
   StatTile,
 } from '../../../../shared/components/DashboardKit.jsx';
 import { DiscoBackdrop } from '../../../../shared/components/DiscoBackdrop.jsx';
+import { ADMIN_TABS, RoleTabs } from '../../../../shared/components/RoleTabs.jsx';
 import { formatDateIST, formatRupees, formatTimeIST } from '../../../../shared/utils/time.js';
 import './AdminSalesPage.css';
 
@@ -41,16 +41,12 @@ export function AdminSalesPage() {
       <DiscoBackdrop />
       <main className="pearl-shell dash-page">
         <GreetingBanner
-          kicker="Wallet & Stall Ledger"
+          kicker="Sales"
           title="Transactions & Sales"
-          subtitle="Live totals across mock top-ups, food stalls, paid events, and casino play chips."
+          subtitle="Totals across mock top-ups, food stalls, paid events, and casino chips."
           tone="cyan"
-          actions={
-            <Link to="/admin" className="pearl-btn pearl-btn-ghost">
-              ← Admin Home
-            </Link>
-          }
         />
+        <RoleTabs tabs={ADMIN_TABS} label="Admin sections" />
 
         {error && <p className="pearl-error" role="alert">{error}</p>}
 

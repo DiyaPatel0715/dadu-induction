@@ -2,48 +2,49 @@
   position: relative;
   z-index: 1;
   display: grid;
-  gap: 1.25rem;
+  gap: 1.65rem;
   padding-top: 1.25rem;
-  padding-bottom: 3rem;
-  animation: dash-enter 0.35s ease both;
+  padding-bottom: 3.5rem;
+  animation: dash-enter 0.32s ease both;
 }
 
 @keyframes dash-enter {
-  from { opacity: 0; transform: translateY(10px); }
+  from { opacity: 0; transform: translateY(8px); }
   to { opacity: 1; transform: translateY(0); }
 }
 
-/* Greeting Banner */
+/* Greeting Banner — single accent stripe instead of heavy full border */
 .dash-banner {
   position: relative;
   overflow: hidden;
   background: var(--panel-bg);
-  border: 3px solid var(--cyan);
-  border-radius: 20px;
-  padding: 1.6rem 1.4rem;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-left: 5px solid var(--cyan);
+  border-radius: 18px;
+  padding: 1.5rem 1.45rem;
   display: grid;
   grid-template-columns: 1fr auto;
   align-items: center;
   gap: 1rem;
-  box-shadow: var(--shadow-card);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.35);
 }
 
-.dash-banner-pink { border-color: var(--pink); }
-.dash-banner-yellow { border-color: var(--yellow); }
-.dash-banner-violet { border-color: var(--violet); }
-.dash-banner-cyan { border-color: var(--cyan); }
+.dash-banner-pink { border-left-color: var(--pink); }
+.dash-banner-yellow { border-left-color: var(--yellow); }
+.dash-banner-violet { border-left-color: var(--violet); }
+.dash-banner-cyan { border-left-color: var(--cyan); }
 
 .dash-banner-content {
   position: relative;
   z-index: 2;
   display: grid;
-  gap: 0.45rem;
+  gap: 0.35rem;
 }
 
 .dash-banner-title {
   margin: 0;
-  font-size: clamp(1.7rem, 5.5vw, 2.55rem);
-  line-height: 1.08;
+  font-size: clamp(1.6rem, 5vw, 2.3rem);
+  line-height: 1.1;
   color: #ffffff;
 }
 
@@ -51,26 +52,26 @@
   margin: 0;
   max-width: 56ch;
   color: var(--text-muted);
-  font-size: 0.94rem;
+  font-size: 0.92rem;
 }
 
 .dash-banner-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.6rem;
-  margin-top: 0.45rem;
+  gap: 0.55rem;
+  margin-top: 0.4rem;
 }
 
 .dash-banner-art {
   position: relative;
-  width: 150px;
-  height: 118px;
+  width: 146px;
+  height: 112px;
   pointer-events: none;
 }
 
 .dash-art-cd {
   position: absolute;
-  bottom: -6px;
+  bottom: -8px;
   left: 0;
   opacity: 0.85;
 }
@@ -78,34 +79,29 @@
 .dash-art-ball {
   position: absolute;
   top: -22px;
-  right: -6px;
+  right: -4px;
 }
 
-/* Stat Tiles */
+/* Stat Tiles — subtle single border, calm accent icon */
 .dash-stats-grid {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
-  gap: 0.9rem;
+  gap: 1rem;
 }
 
 .dash-stat {
   background: var(--panel-bg);
-  border: 2px solid var(--panel-border);
+  border: 1px solid rgba(255, 255, 255, 0.14);
   border-radius: var(--radius);
-  padding: 1rem;
+  padding: 1.1rem 1.15rem;
   display: flex;
   align-items: center;
-  gap: 0.85rem;
-  transition: transform 0.14s ease, border-color 0.14s ease;
-}
-
-.dash-stat:hover {
-  transform: translateY(-2px);
+  gap: 0.9rem;
 }
 
 .dash-stat-icon {
-  width: 46px;
-  height: 46px;
+  width: 44px;
+  height: 44px;
   border-radius: 12px;
   display: grid;
   place-items: center;
@@ -113,20 +109,13 @@
   color: #0b0a26;
 }
 
-.dash-stat-cyan { border-color: var(--cyan); }
 .dash-stat-cyan .dash-stat-icon { background: var(--cyan); }
-
-.dash-stat-pink { border-color: var(--pink); }
 .dash-stat-pink .dash-stat-icon { background: var(--pink); }
-
-.dash-stat-yellow { border-color: var(--yellow); }
 .dash-stat-yellow .dash-stat-icon { background: var(--yellow); }
-
-.dash-stat-violet { border-color: var(--violet); }
 .dash-stat-violet .dash-stat-icon { background: var(--violet); color: #ffffff; }
 
 .dash-stat-value {
-  font-size: 1.75rem;
+  font-size: 1.7rem;
   line-height: 1.05;
   color: #ffffff;
   font-variant-numeric: tabular-nums;
@@ -141,38 +130,34 @@
 .dash-actions-grid {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  gap: 0.9rem;
+  gap: 1rem;
 }
 
 .dash-action {
   background: var(--panel-bg);
-  border: 2px solid var(--panel-border);
+  border: 1px solid rgba(255, 255, 255, 0.14);
   border-radius: var(--radius);
-  padding: 1.15rem;
+  padding: 1.2rem;
   display: grid;
-  gap: 0.4rem;
+  gap: 0.35rem;
   color: #ffffff;
   text-decoration: none;
-  transition: transform 0.15s ease, border-color 0.15s ease;
+  transition: transform 0.14s ease, border-color 0.14s ease;
 }
 
 .dash-action:hover,
 .dash-action:focus-visible {
-  transform: translateY(-3px);
+  transform: translateY(-2px);
+  border-color: var(--cyan);
   text-decoration: none;
   outline: 3px solid var(--yellow);
   outline-offset: 2px;
 }
 
-.dash-action-pink { border-color: var(--pink); }
-.dash-action-cyan { border-color: var(--cyan); }
-.dash-action-yellow { border-color: var(--yellow); }
-.dash-action-violet { border-color: var(--violet); }
-
 .dash-action-icon {
-  width: 42px;
-  height: 42px;
-  border-radius: 11px;
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
   display: grid;
   place-items: center;
   margin-bottom: 0.15rem;
@@ -184,7 +169,7 @@
 .dash-action-violet .dash-action-icon { background: var(--violet); color: #ffffff; }
 
 .dash-action-title {
-  font-size: 1.05rem;
+  font-size: 1.02rem;
   color: #ffffff;
 }
 
@@ -199,19 +184,13 @@
   margin-top: 0.15rem;
 }
 
-/* Main two-column dashboard layout */
-.dash-cols {
-  display: grid;
-  grid-template-columns: 1.35fr 1fr;
-  gap: 1rem;
-  align-items: start;
-}
-
+/* Equal-height stretched rows so there are NO ugly empty gaps beneath short columns */
+.dash-cols,
 .dash-cols-equal {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 1rem;
-  align-items: start;
+  gap: 1.25rem;
+  align-items: stretch;
 }
 
 .dash-section-head {
@@ -220,28 +199,25 @@
   justify-content: space-between;
   align-items: center;
   gap: 0.5rem;
-  margin-bottom: 0.85rem;
+  margin-bottom: 0.9rem;
 }
 
 .dash-section-title {
   margin: 0;
-  font-size: 1.2rem;
+  font-size: 1.18rem;
   color: var(--cyan);
 }
 
-/* Empty State */
+/* Clean, borderless empty state (no nested box!) */
 .dash-empty {
-  background: var(--bg-deep);
-  border: 2px dashed var(--panel-border);
-  border-radius: var(--radius-sm);
-  padding: 1.5rem 1rem;
+  padding: 1.75rem 0.75rem;
   text-align: center;
   display: grid;
-  gap: 0.3rem;
+  gap: 0.25rem;
 }
 
 .dash-empty-icon {
-  font-size: 1.5rem;
+  font-size: 1.45rem;
   color: var(--yellow);
 }
 
@@ -257,22 +233,28 @@
   font-size: 0.84rem;
 }
 
-/* Mini list rows */
+/* Clean divider-separated list rows (NO box inside a box!) */
 .dash-list {
   list-style: none;
   margin: 0;
   padding: 0;
   display: grid;
-  gap: 0.6rem;
 }
 
 .dash-list-row {
-  background: var(--bg-deep);
-  border: 1.5px solid var(--panel-border);
-  border-radius: var(--radius-sm);
-  padding: 0.75rem;
+  padding: 0.9rem 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
   display: grid;
   gap: 0.3rem;
+}
+
+.dash-list-row:first-child {
+  padding-top: 0.2rem;
+}
+
+.dash-list-row:last-child {
+  border-bottom: 0;
+  padding-bottom: 0.1rem;
 }
 
 .dash-list-top {
@@ -280,19 +262,25 @@
   flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
-  gap: 0.4rem;
+  gap: 0.45rem;
 }
 
 .dash-meta {
   margin: 0;
-  font-size: 0.82rem;
+  font-size: 0.83rem;
   color: var(--text-muted);
 }
 
+/* Reusable fixed-height scroll area (never traps mobile page scrolling) */
+.dash-scroll {
+  max-height: 380px;
+  overflow-y: auto;
+  overscroll-behavior: auto;
+  padding-right: 0.3rem;
+}
+
 @media (max-width: 960px) {
-  .dash-stats-grid {
-    grid-template-columns: 1fr 1fr;
-  }
+  .dash-stats-grid,
   .dash-actions-grid {
     grid-template-columns: 1fr 1fr;
   }
@@ -303,9 +291,12 @@
 }
 
 @media (max-width: 560px) {
+  .dash-page {
+    gap: 1.15rem;
+  }
   .dash-banner {
     grid-template-columns: 1fr;
-    padding: 1.25rem 1rem;
+    padding: 1.2rem 1.05rem;
   }
   .dash-banner-art {
     display: none;
@@ -314,13 +305,15 @@
   .dash-actions-grid {
     grid-template-columns: 1fr;
   }
+  .dash-scroll {
+    max-height: 320px;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .dash-page {
     animation: none !important;
   }
-  .dash-stat:hover,
   .dash-action:hover {
     transform: none;
   }

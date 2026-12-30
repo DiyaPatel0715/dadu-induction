@@ -22,10 +22,11 @@
 }
 
 .crd-quote {
-  background: var(--bg-deep);
-  border: 2px solid var(--yellow);
-  border-radius: var(--radius-sm);
-  padding: 0.75rem;
+  background: rgba(255, 216, 77, 0.08);
+  border: 0;
+  border-left: 4px solid var(--yellow);
+  border-radius: 0 8px 8px 0;
+  padding: 0.7rem 0.9rem;
 }
 
 .crd-total {

@@ -1,9 +1,9 @@
 import QRCode from 'qrcode';
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
 import { apiFetch } from '../../../../shared/api/client.js';
 import { EmptyState, GreetingBanner } from '../../../../shared/components/DashboardKit.jsx';
 import { DiscoBackdrop } from '../../../../shared/components/DiscoBackdrop.jsx';
+import { ATTENDEE_TABS, RoleTabs } from '../../../../shared/components/RoleTabs.jsx';
 import { formatDateIST, formatSessionRange } from '../../../../shared/utils/time.js';
 import './MyPassesPage.css';
 
@@ -64,16 +64,12 @@ export function MyPassesPage() {
       <DiscoBackdrop />
       <main className="pearl-shell dash-page">
         <GreetingBanner
-          kicker="Entry Passes"
+          kicker="Passes"
           title="My Event Passes"
-          subtitle="Saved automatically on this device so your entry QR opens even on a weak campus signal."
+          subtitle="Saved on this device so your QR opens even on a weak signal."
           tone="yellow"
-          actions={
-            <Link to="/attendee" className="pearl-btn pearl-btn-ghost">
-              ← My Dashboard
-            </Link>
-          }
         />
+        <RoleTabs tabs={ATTENDEE_TABS} label="Attendee sections" />
 
         {offlineMode && (
           <p className="pearl-success" role="status">

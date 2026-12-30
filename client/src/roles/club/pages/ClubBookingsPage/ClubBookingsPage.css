@@ -28,8 +28,8 @@
 .cbook-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 1rem;
-  align-items: start;
+  gap: 1.25rem;
+  align-items: stretch;
 }
 
 .cbook-form {
@@ -52,12 +52,17 @@
 }
 
 .cbook-item {
-  background: var(--bg-deep);
-  border: 1.5px solid var(--panel-border);
-  border-radius: var(--radius-sm);
-  padding: 0.75rem;
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 0;
+  padding: 0.7rem 0.1rem;
   display: grid;
   gap: 0.35rem;
+}
+
+.cbook-item:last-child {
+  border-bottom: 0;
 }
 
 .cbook-item-top,

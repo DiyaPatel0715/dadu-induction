@@ -1,0 +1,53 @@
+import { NavLink, useLocation } from 'react-router-dom';
+import './RoleTabs.css';
+
+export const ADMIN_TABS = [
+  { label: 'Overview', to: '/admin', match: (p, s) => p === '/admin' && s !== '?tab=accounts' },
+  { label: 'Bookings', to: '/admin/bookings', match: (p) => p === '/admin/bookings' },
+  { label: 'Events', to: '/admin/events', match: (p) => p === '/admin/events' },
+  { label: 'Sales', to: '/admin/sales', match: (p) => p === '/admin/sales' },
+  { label: 'Accounts', to: '/admin?tab=accounts', match: (p, s) => p === '/admin' && s === '?tab=accounts' },
+  { label: 'Help Desk', to: '/admin/help-desk', match: (p) => p === '/admin/help-desk' },
+];
+
+export const CLUB_TABS = [
+  { label: 'Overview', to: '/club', match: (p) => p === '/club' },
+  { label: 'Bookings', to: '/club/bookings', match: (p) => p === '/club/bookings' },
+  { label: 'Events', to: '/club/events', match: (p) => p === '/club/events' },
+  { label: 'Payments', to: '/club/redeem', match: (p) => p === '/club/redeem' },
+  { label: 'Help Desk', to: '/club/help-desk', match: (p) => p === '/club/help-desk' },
+];
+
+export const VENDOR_TABS = [
+  { label: 'Stall & Menu', to: '/vendor', match: (p) => p === '/vendor' },
+  { label: 'Accept Payment', to: '/vendor/redeem', match: (p) => p === '/vendor/redeem' },
+];
+
+export const ATTENDEE_TABS = [
+  { label: 'Overview', to: '/attendee', match: (p) => p === '/attendee' },
+  { label: 'My Schedule', to: '/attendee/my-schedule', match: (p) => p === '/attendee/my-schedule' },
+  { label: 'My Passes', to: '/attendee/passes', match: (p) => p === '/attendee/passes' },
+  { label: 'Wallet', to: '/attendee/wallet', match: (p) => p === '/attendee/wallet' },
+];
+
+/** Shared horizontal tab navigation synced with the URL so selections persist on refresh. */
+export function RoleTabs({ tabs, label = 'Section navigation' }) {
+  const { pathname, search } = useLocation();
+  return (
+    <nav className="role-tabs" aria-label={label}>
+      {tabs.map((tab) => {
+        const active = tab.match(pathname, search);
+        return (
+          <NavLink
+            key={tab.to}
+            to={tab.to}
+            className={`role-tab ${active ? 'is-active' : ''}`}
+            aria-current={active ? 'page' : undefined}
+          >
+            {tab.label}
+          </NavLink>
+        );
+      })}
+    </nav>
+  );
+}

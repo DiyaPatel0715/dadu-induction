@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
 import { apiFetch } from '../../../../shared/api/client.js';
 import { EmptyState, GreetingBanner } from '../../../../shared/components/DashboardKit.jsx';
 import { DiscoBackdrop } from '../../../../shared/components/DiscoBackdrop.jsx';
+import { CLUB_TABS, RoleTabs } from '../../../../shared/components/RoleTabs.jsx';
 import './HelpDeskPage.css';
 
 function telHref(phone) {
@@ -50,16 +50,12 @@ export function HelpDeskPage() {
       <DiscoBackdrop />
       <main className="pearl-shell dash-page">
         <GreetingBanner
-          kicker="G Block Directory"
+          kicker="G Block"
           title="Department Help Desk"
-          subtitle="Whole-fest room assignments and contacts for every department, committee, and council."
+          subtitle="Rooms and contacts for departments, committees, and councils."
           tone="cyan"
-          actions={
-            <Link to="/club" className="pearl-btn pearl-btn-ghost">
-              ← Club Dashboard
-            </Link>
-          }
         />
+        <RoleTabs tabs={CLUB_TABS} label="Club sections" />
 
         {error && <p className="pearl-error" role="alert">{error}</p>}
 

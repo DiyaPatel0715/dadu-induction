@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { apiFetch } from '../../../../shared/api/client.js';
 import { EmptyState, GreetingBanner } from '../../../../shared/components/DashboardKit.jsx';
 import { DiscoBackdrop } from '../../../../shared/components/DiscoBackdrop.jsx';
+import { ATTENDEE_TABS, RoleTabs } from '../../../../shared/components/RoleTabs.jsx';
 import { formatDateIST, formatSessionRange } from '../../../../shared/utils/time.js';
 import './MySchedulePage.css';
 
@@ -46,23 +47,19 @@ export function MySchedulePage() {
         <GreetingBanner
           kicker="Personal Lineup"
           title="My Schedule"
-          subtitle="Keep track of every show you want to catch, spot clashes across midnight, and export to your calendar."
+          subtitle="Spot clashes across midnight and export to your calendar."
           tone="cyan"
           actions={
-            <>
-              <a
-                href="/api/attendee/my-schedule/export.ics"
-                className="pearl-btn pearl-btn-yellow"
-                download="pearl-2027-schedule.ics"
-              >
-                Export Calendar (.ics)
-              </a>
-              <Link to="/schedule" className="pearl-btn pearl-btn-ghost">
-                Browse Events
-              </Link>
-            </>
+            <a
+              href="/api/attendee/my-schedule/export.ics"
+              className="pearl-btn pearl-btn-yellow"
+              download="pearl-2027-schedule.ics"
+            >
+              Export (.ics)
+            </a>
           }
         />
+        <RoleTabs tabs={ATTENDEE_TABS} label="Attendee sections" />
 
         {error && <p className="pearl-error" role="alert">{error}</p>}
 

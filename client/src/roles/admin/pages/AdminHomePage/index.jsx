@@ -1,14 +1,14 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { apiFetch } from '../../../../shared/api/client.js';
 import {
-  ActionCard,
   DashIcons,
   EmptyState,
   GreetingBanner,
   StatTile,
 } from '../../../../shared/components/DashboardKit.jsx';
 import { DiscoBackdrop } from '../../../../shared/components/DiscoBackdrop.jsx';
+import { ADMIN_TABS, RoleTabs } from '../../../../shared/components/RoleTabs.jsx';
 import { useAuth } from '../../../../shared/hooks/useAuth.jsx';
 import { formatCalendarDate, formatDateIST, formatTimeIST } from '../../../../shared/utils/time.js';
 import { AccountsSection } from './AccountsSection.jsx';
@@ -16,6 +16,9 @@ import './AdminHomePage.css';
 
 export function AdminHomePage() {
   const { user } = useAuth();
+  const [searchParams] = useSearchParams();
+  const isAccountsTab = searchParams.get('tab') === 'accounts';
+
   const [overview, setOverview] = useState(null);
   const [users, setUsers] = useState([]);
   const [clubs, setClubs] = useState([]);
@@ -59,7 +62,7 @@ export function AdminHomePage() {
         method: 'PATCH',
         body: { decision, reviewNote: (reasons[id] || '').trim() },
       });
-      setSuccess(decision === 'approved' ? 'Booking approved.' : 'Booking declined.');
+      setSuccess(decision === 'approved' ? 'Booking approved.' : 'Booking rejected.');
       setReasons((prev) => ({ ...prev, [id]: '' }));
       await loadData();
     } catch (err) {
@@ -99,218 +102,191 @@ export function AdminHomePage() {
       <DiscoBackdrop />
       <main className="pearl-shell dash-page">
         <GreetingBanner
-          kicker="Organising Control Desk"
+          kicker="Admin"
           title={`Welcome back, ${user.name.split(' ')[0]}`}
-          subtitle="Keep rooms moving, review pending requests, and manage fest accounts in one place."
-          tone="cyan"
-          actions={
-            <>
-              <Link to="/admin/events" className="pearl-btn pearl-btn-primary">
-                Events &amp; Registrations
-              </Link>
-              <Link to="/admin/bookings" className="pearl-btn pearl-btn-secondary">
-                Booking Calendar
-              </Link>
-              <Link to="/admin/sales" className="pearl-btn pearl-btn-yellow">
-                Transactions &amp; Sales
-              </Link>
-            </>
+          subtitle={
+            isAccountsTab
+              ? 'Manage fest accounts and add organisers, vendors, or admins.'
+              : 'At-a-glance status across rooms, events, and campus announcements.'
           }
+          tone="cyan"
         />
+
+        <RoleTabs tabs={ADMIN_TABS} label="Admin sections" />
 
         {error && <p className="pearl-error" role="alert">{error}</p>}
         {success && <p className="pearl-success">{success}</p>}
 
-        {/* Live counts straight from the database */}
-        <section className="dash-stats-grid" aria-label="Fest totals">
-          <StatTile
-            icon={DashIcons.clock}
-            value={counts ? counts.pending_bookings_count : '—'}
-            label="Pending Approvals"
-            tone="pink"
+        {isAccountsTab ? (
+          <AccountsSection
+            users={users}
+            clubs={clubs}
+            form={form}
+            setForm={setForm}
+            onCreateUser={handleCreateUser}
           />
-          <StatTile
-            icon={DashIcons.spark}
-            value={counts ? counts.events_count : '—'}
-            label="Events"
-            tone="yellow"
-          />
-          <StatTile
-            icon={DashIcons.music}
-            value={counts ? counts.clubs_count : '—'}
-            label="Clubs & Depts"
-            tone="violet"
-          />
-          <StatTile
-            icon={DashIcons.users}
-            value={counts ? counts.users_count : '—'}
-            label="Accounts"
-            tone="cyan"
-          />
-        </section>
-
-        {/* Shortcuts */}
-        <section className="dash-actions-grid" aria-label="Quick actions">
-          <ActionCard
-            to="/admin/bookings"
-            icon={DashIcons.room}
-            title="Room Approvals"
-            description="Calendar view, clash checks, and booking decisions."
-            tone="pink"
-          />
-          <ActionCard
-            to="/admin/help-desk"
-            icon={DashIcons.users}
-            title="Help Desk (G Block)"
-            description="Assign rooms and edit StuCCAN contacts."
-            tone="cyan"
-          />
-          <ActionCard
-            to="/schedule"
-            icon={DashIcons.calendar}
-            title="3-Day Schedule"
-            description="Browse Day 1–3 timeline and headline concerts."
-            tone="yellow"
-          />
-        </section>
-
-        <div className="dash-cols">
-          {/* Quick approve / reject queue */}
-          <section className="pearl-panel">
-            <div className="dash-section-head">
-              <h2 className="dash-section-title">Pending Room Approvals</h2>
-              <Link to="/admin/bookings" className="pearl-btn pearl-btn-ghost admin-small-btn">
-                View all
-              </Link>
-            </div>
-            {!overview ? (
-              <p className="pearl-muted">Loading requests…</p>
-            ) : overview.pendingBookings.length === 0 ? (
-              <EmptyState
-                icon="✓"
-                title="All caught up"
-                body="There are no room requests waiting right now."
+        ) : (
+          <>
+            <section className="dash-stats-grid" aria-label="Fest totals">
+              <StatTile
+                icon={DashIcons.clock}
+                value={counts ? counts.pending_bookings_count : '—'}
+                label="Pending Approvals"
+                tone="pink"
               />
-            ) : (
-              <ul className="dash-list">
-                {overview.pendingBookings.map((b) => (
-                  <li key={b.id} className={`dash-list-row ${b.has_approved_clash ? 'adm-clash-row' : ''}`}>
-                    <div className="dash-list-top">
-                      <strong>{b.purpose}</strong>
-                      <div className="adm-badges">
-                        {b.has_approved_clash && (
-                          <span className="pearl-chip pearl-chip-pink">Clash</span>
-                        )}
-                        <span className="pearl-chip pearl-chip-yellow">Pending</span>
-                      </div>
-                    </div>
-                    <p className="dash-meta">
-                      {b.venue_name} · {formatDateIST(b.starts_at)} {formatTimeIST(b.starts_at)}–{formatTimeIST(b.ends_at)} · {b.headcount}/{b.venue_capacity} guests
-                      {b.club_name ? ` · ${b.club_name}` : ''}
-                    </p>
-                    <div className="adm-quick-actions">
-                      <input
-                        className="pearl-input adm-note-input"
-                        placeholder="Note (required to decline)"
-                        aria-label={`Reason for ${b.purpose}`}
-                        value={reasons[b.id] || ''}
-                        onChange={(e) => setReasons((prev) => ({ ...prev, [b.id]: e.target.value }))}
-                      />
-                      <button
-                        type="button"
-                        className="pearl-btn pearl-btn-secondary admin-small-btn"
-                        disabled={busyId === b.id}
-                        onClick={() => decide(b.id, 'approved')}
-                      >
-                        Approve
-                      </button>
-                      <button
-                        type="button"
-                        className="pearl-btn pearl-btn-primary admin-small-btn"
-                        disabled={busyId === b.id}
-                        onClick={() => decide(b.id, 'rejected')}
-                      >
-                        Reject
-                      </button>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </section>
+              <StatTile
+                icon={DashIcons.spark}
+                value={counts ? counts.events_count : '—'}
+                label="Events"
+                tone="yellow"
+              />
+              <StatTile
+                icon={DashIcons.music}
+                value={counts ? counts.clubs_count : '—'}
+                label="Clubs & Depts"
+                tone="violet"
+              />
+              <StatTile
+                icon={DashIcons.users}
+                value={counts ? counts.users_count : '—'}
+                label="Accounts"
+                tone="cyan"
+              />
+            </section>
 
-          {/* Today's bookings + Announcements */}
-          <div className="adm-side-stack">
+            {/* Full-width pending approvals (no awkward short/tall side pairing) */}
             <section className="pearl-panel">
               <div className="dash-section-head">
-                <h2 className="dash-section-title">
-                  Today&apos;s Bookings
-                </h2>
-                {overview?.todayDate && (
-                  <span className="pearl-chip pearl-chip-cyan">
-                    {formatCalendarDate(overview.todayDate)}
-                  </span>
-                )}
+                <h2 className="dash-section-title">Pending Approvals</h2>
+                <Link to="/admin/bookings" className="pearl-btn pearl-btn-ghost admin-small-btn">
+                  Open calendar
+                </Link>
               </div>
               {!overview ? (
-                <p className="pearl-muted">Loading today&apos;s calendar…</p>
-              ) : overview.todayBookings.length === 0 ? (
+                <p className="pearl-muted">Loading requests…</p>
+              ) : overview.pendingBookings.length === 0 ? (
                 <EmptyState
-                  icon="☾"
-                  title="Quiet day today"
-                  body="No rooms are booked for today. Check Day 1–3 on the calendar."
+                  icon="✓"
+                  title="All caught up"
+                  body="No room requests are waiting."
                 />
               ) : (
-                <ul className="dash-list">
-                  {overview.todayBookings.map((b) => (
-                    <li key={b.id} className="dash-list-row">
-                      <div className="dash-list-top">
-                        <strong>{b.purpose}</strong>
-                        <span className={`pearl-chip ${b.status === 'approved' ? 'pearl-chip-cyan' : 'pearl-chip-yellow'}`}>
-                          {b.status}
-                        </span>
-                      </div>
-                      <p className="dash-meta">
-                        {b.venue_name} · {formatTimeIST(b.starts_at)}–{formatTimeIST(b.ends_at)}
-                      </p>
-                    </li>
-                  ))}
-                </ul>
+                <div className="dash-scroll">
+                  <ul className="dash-list">
+                    {overview.pendingBookings.map((b) => (
+                      <li key={b.id} className="dash-list-row">
+                        <div className="dash-list-top">
+                          <strong>{b.purpose}</strong>
+                          <div className="adm-badges">
+                            {b.has_approved_clash && (
+                              <span className="pearl-chip pearl-chip-pink">Clash</span>
+                            )}
+                            <span className="pearl-chip pearl-chip-yellow">Pending</span>
+                          </div>
+                        </div>
+                        <p className="dash-meta">
+                          {b.venue_name} · {formatDateIST(b.starts_at)} {formatTimeIST(b.starts_at)}–{formatTimeIST(b.ends_at)} · {b.headcount}/{b.venue_capacity}
+                          {b.club_name ? ` · ${b.club_name}` : ''}
+                        </p>
+                        <div className="adm-quick-actions">
+                          <input
+                            className="pearl-input adm-note-input"
+                            placeholder="Reason (required to reject)"
+                            aria-label={`Reason for ${b.purpose}`}
+                            value={reasons[b.id] || ''}
+                            onChange={(e) => setReasons((prev) => ({ ...prev, [b.id]: e.target.value }))}
+                          />
+                          <button
+                            type="button"
+                            className="pearl-btn pearl-btn-secondary admin-small-btn"
+                            disabled={busyId === b.id}
+                            onClick={() => decide(b.id, 'approved')}
+                          >
+                            Approve
+                          </button>
+                          <button
+                            type="button"
+                            className="pearl-btn pearl-btn-primary admin-small-btn"
+                            disabled={busyId === b.id}
+                            onClick={() => decide(b.id, 'rejected')}
+                          >
+                            Reject
+                          </button>
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
               )}
             </section>
 
-            <section className="pearl-panel">
-              <div className="dash-section-head">
-                <h2 className="dash-section-title">Announcements</h2>
-              </div>
-              {!overview || overview.announcements.length === 0 ? (
-                <EmptyState title="No announcements yet" body="Fest updates will appear here." />
-              ) : (
-                <ul className="dash-list">
-                  {overview.announcements.map((a) => (
-                    <li key={a.id} className="dash-list-row">
-                      <div className="dash-list-top">
-                        <strong>{a.title}</strong>
-                        <span className={`pearl-chip ${a.severity === 'alert' ? 'pearl-chip-yellow' : a.severity === 'highlight' ? 'pearl-chip-pink' : 'pearl-chip-violet'}`}>
-                          {a.severity}
-                        </span>
-                      </div>
-                      <p className="dash-meta">{a.body}</p>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </section>
-          </div>
-        </div>
+            {/* Balanced equal-height bottom pair */}
+            <div className="dash-cols-equal">
+              <section className="pearl-panel">
+                <div className="dash-section-head">
+                  <h2 className="dash-section-title">Today&apos;s Bookings</h2>
+                  {overview?.todayDate && (
+                    <span className="pearl-chip pearl-chip-cyan">
+                      {formatCalendarDate(overview.todayDate)}
+                    </span>
+                  )}
+                </div>
+                {!overview ? (
+                  <p className="pearl-muted">Loading…</p>
+                ) : overview.todayBookings.length === 0 ? (
+                  <EmptyState
+                    icon="☾"
+                    title="Quiet day today"
+                    body="No rooms booked for today."
+                  />
+                ) : (
+                  <div className="dash-scroll">
+                    <ul className="dash-list">
+                      {overview.todayBookings.map((b) => (
+                        <li key={b.id} className="dash-list-row">
+                          <div className="dash-list-top">
+                            <strong>{b.purpose}</strong>
+                            <span className={`pearl-chip ${b.status === 'approved' ? 'pearl-chip-cyan' : 'pearl-chip-yellow'}`}>
+                              {b.status}
+                            </span>
+                          </div>
+                          <p className="dash-meta">
+                            {b.venue_name} · {formatTimeIST(b.starts_at)}–{formatTimeIST(b.ends_at)}
+                          </p>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+              </section>
 
-        <AccountsSection
-          users={users}
-          clubs={clubs}
-          form={form}
-          setForm={setForm}
-          onCreateUser={handleCreateUser}
-        />
+              <section className="pearl-panel">
+                <div className="dash-section-head">
+                  <h2 className="dash-section-title">Announcements</h2>
+                </div>
+                {!overview || overview.announcements.length === 0 ? (
+                  <EmptyState title="No announcements" body="Updates will appear here." />
+                ) : (
+                  <div className="dash-scroll">
+                    <ul className="dash-list">
+                      {overview.announcements.map((a) => (
+                        <li key={a.id} className="dash-list-row">
+                          <div className="dash-list-top">
+                            <strong>{a.title}</strong>
+                            <span className={`pearl-chip ${a.severity === 'alert' ? 'pearl-chip-yellow' : a.severity === 'highlight' ? 'pearl-chip-pink' : 'pearl-chip-violet'}`}>
+                              {a.severity}
+                            </span>
+                          </div>
+                          <p className="dash-meta">{a.body}</p>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+              </section>
+            </div>
+          </>
+        )}
       </main>
     </>
   );

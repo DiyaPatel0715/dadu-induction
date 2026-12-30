@@ -4,18 +4,20 @@ import './ManageRoomsSection.css';
 
 export function ManageRoomsSection({ rooms, onChanged, onError, onSuccess }) {
   const [newRoom, setNewRoom] = useState({ name: '', capacity: 60 });
-  const [drafts, setDrafts] = useState({});
+  const [editingId, setEditingId] = useState(null);
+  const [draft, setDraft] = useState({ name: '', capacity: '' });
+  const [confirmDeactivateId, setConfirmDeactivateId] = useState(null);
   const [busyId, setBusyId] = useState(null);
 
-  function getDraft(room) {
-    return drafts[room.id] || { name: room.name, capacity: room.capacity };
+  function startEdit(room) {
+    setConfirmDeactivateId(null);
+    setEditingId(room.id);
+    setDraft({ name: room.name, capacity: room.capacity });
   }
 
-  function setField(room, field, value) {
-    setDrafts((prev) => ({
-      ...prev,
-      [room.id]: { ...getDraft(room), [field]: value },
-    }));
+  function cancelEdit() {
+    setEditingId(null);
+    setDraft({ name: '', capacity: '' });
   }
 
   async function handleAdd(e) {
@@ -44,16 +46,16 @@ export function ManageRoomsSection({ rooms, onChanged, onError, onSuccess }) {
   }
 
   async function handleSave(room) {
-    const d = getDraft(room);
     onError('');
     onSuccess('');
     setBusyId(room.id);
     try {
       await apiFetch(`/admin/rooms/${room.id}`, {
         method: 'PATCH',
-        body: { name: d.name, capacity: Number(d.capacity) },
+        body: { name: draft.name, capacity: Number(draft.capacity) },
       });
-      onSuccess(`Updated "${d.name}".`);
+      setEditingId(null);
+      onSuccess(`Updated "${draft.name}".`);
       await onChanged();
     } catch (err) {
       onError(err.message);
@@ -62,16 +64,17 @@ export function ManageRoomsSection({ rooms, onChanged, onError, onSuccess }) {
     }
   }
 
-  async function handleToggleActive(room) {
+  async function handleSetActive(room, nextActive) {
     onError('');
     onSuccess('');
     setBusyId(room.id);
     try {
       await apiFetch(`/admin/rooms/${room.id}`, {
         method: 'PATCH',
-        body: { isActive: !room.is_active },
+        body: { isActive: nextActive },
       });
-      onSuccess(`"${room.name}" is now ${!room.is_active ? 'active' : 'inactive'}.`);
+      setConfirmDeactivateId(null);
+      onSuccess(`"${room.name}" is now ${nextActive ? 'active' : 'inactive'}.`);
       await onChanged();
     } catch (err) {
       onError(err.message);
@@ -99,11 +102,11 @@ export function ManageRoomsSection({ rooms, onChanged, onError, onSuccess }) {
   return (
     <section className="pearl-panel mrs-panel">
       <div className="dash-section-head">
-        <h2 className="dash-section-title">Manage rooms</h2>
+        <h2 className="dash-section-title">Room list</h2>
+        <span className="pearl-chip pearl-chip-violet">{rooms.length} rooms</span>
       </div>
       <p className="dash-meta mrs-hint">
-        Add rooms (even without a spot on the map), update name and capacity, or deactivate unused rooms.
-        Rooms with bookings or scheduled events cannot be deleted.
+        Add or edit the rooms people can book.
       </p>
 
       <form onSubmit={handleAdd} className="mrs-add-form">
@@ -138,7 +141,8 @@ export function ManageRoomsSection({ rooms, onChanged, onError, onSuccess }) {
       <div className="mrs-scroll-box">
         <ul className="mrs-list">
           {rooms.map((room) => {
-            const d = getDraft(room);
+            const isEditing = editingId === room.id;
+            const confirmingOff = confirmDeactivateId === room.id;
             const inUse = room.bookings_count > 0 || room.sessions_count > 0;
             return (
               <li key={room.id} className={`mrs-item ${room.is_active ? '' : 'is-inactive'}`}>
@@ -159,48 +163,112 @@ export function ManageRoomsSection({ rooms, onChanged, onError, onSuccess }) {
                   )}
                 </div>
 
-                <div className="mrs-edit-row">
-                  <input
-                    className="pearl-input"
-                    aria-label={`Room name for ${room.name}`}
-                    value={d.name}
-                    onChange={(e) => setField(room, 'name', e.target.value)}
-                  />
-                  <input
-                    type="number"
-                    min={1}
-                    className="pearl-input mrs-cap-input"
-                    aria-label={`Capacity for ${room.name}`}
-                    value={d.capacity}
-                    onChange={(e) => setField(room, 'capacity', e.target.value)}
-                  />
-                  <button
-                    type="button"
-                    className="pearl-btn pearl-btn-secondary mrs-btn"
-                    disabled={busyId === room.id}
-                    onClick={() => handleSave(room)}
-                  >
-                    Save
-                  </button>
-                  <button
-                    type="button"
-                    className="pearl-btn pearl-btn-ghost mrs-btn"
-                    disabled={busyId === room.id}
-                    onClick={() => handleToggleActive(room)}
-                  >
-                    {room.is_active ? 'Deactivate' : 'Activate'}
-                  </button>
-                  {!inUse && (
+                {isEditing ? (
+                  <div className="mrs-edit-row">
+                    <input
+                      className="pearl-input"
+                      aria-label={`Room name for ${room.name}`}
+                      value={draft.name}
+                      onChange={(e) => setDraft({ ...draft, name: e.target.value })}
+                    />
+                    <input
+                      type="number"
+                      min={1}
+                      className="pearl-input mrs-cap-input"
+                      aria-label={`Capacity for ${room.name}`}
+                      value={draft.capacity}
+                      onChange={(e) => setDraft({ ...draft, capacity: e.target.value })}
+                    />
                     <button
                       type="button"
-                      className="pearl-btn pearl-btn-primary mrs-btn"
+                      className="pearl-btn pearl-btn-secondary mrs-btn"
                       disabled={busyId === room.id}
-                      onClick={() => handleDelete(room)}
+                      onClick={() => handleSave(room)}
                     >
-                      Delete
+                      Save
                     </button>
-                  )}
-                </div>
+                    <button
+                      type="button"
+                      className="pearl-btn pearl-btn-ghost mrs-btn"
+                      disabled={busyId === room.id}
+                      onClick={cancelEdit}
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                ) : (
+                  <div className="mrs-view-row">
+                    <div className="mrs-room-info">
+                      <span className="mrs-room-name">{room.name}</span>
+                      <span className="dash-meta">Capacity: {room.capacity}</span>
+                    </div>
+                    <div className="mrs-actions">
+                      <button
+                        type="button"
+                        className="pearl-btn pearl-btn-secondary mrs-btn"
+                        disabled={busyId === room.id}
+                        onClick={() => startEdit(room)}
+                      >
+                        Edit
+                      </button>
+                      {room.is_active ? (
+                        <button
+                          type="button"
+                          className="pearl-btn pearl-btn-ghost mrs-btn"
+                          disabled={busyId === room.id}
+                          onClick={() => setConfirmDeactivateId(room.id)}
+                        >
+                          Deactivate
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          className="pearl-btn pearl-btn-ghost mrs-btn"
+                          disabled={busyId === room.id}
+                          onClick={() => handleSetActive(room, true)}
+                        >
+                          Activate
+                        </button>
+                      )}
+                      {!inUse && (
+                        <button
+                          type="button"
+                          className="pearl-btn pearl-btn-primary mrs-btn"
+                          disabled={busyId === room.id}
+                          onClick={() => handleDelete(room)}
+                        >
+                          Delete
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                )}
+
+                {confirmingOff && (
+                  <div className="mrs-confirm-row" role="alert">
+                    <span className="mrs-confirm-text">
+                      Deactivate “{room.name}”? It won’t accept new bookings until turned back on.
+                    </span>
+                    <div className="mrs-actions">
+                      <button
+                        type="button"
+                        className="pearl-btn pearl-btn-primary mrs-btn"
+                        disabled={busyId === room.id}
+                        onClick={() => handleSetActive(room, false)}
+                      >
+                        Yes, deactivate
+                      </button>
+                      <button
+                        type="button"
+                        className="pearl-btn pearl-btn-ghost mrs-btn"
+                        disabled={busyId === room.id}
+                        onClick={() => setConfirmDeactivateId(null)}
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  </div>
+                )}
               </li>
             );
           })}

@@ -13,8 +13,8 @@
 .aev-layout {
   display: grid;
   grid-template-columns: 1.25fr 1fr;
-  gap: 1rem;
-  align-items: start;
+  gap: 1.25rem;
+  align-items: stretch;
 }
 
 .aev-list-panel,
@@ -35,25 +35,27 @@
   margin: 0;
   padding: 0;
   display: grid;
-  gap: 0.55rem;
 }
 
 .aev-row-btn {
   width: 100%;
   text-align: left;
-  background: var(--bg-deep);
-  border: 1.5px solid var(--panel-border);
-  border-radius: var(--radius-sm);
-  padding: 0.8rem;
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+  border-left: 4px solid transparent;
+  padding: 0.85rem 0.65rem;
   display: grid;
   gap: 0.35rem;
   cursor: pointer;
   color: inherit;
+  transition: background-color 0.12s ease, border-color 0.12s ease;
 }
 
 .aev-row-btn.is-active,
 .aev-row-btn:hover {
-  border-color: var(--cyan);
+  background: rgba(53, 230, 255, 0.08);
+  border-left-color: var(--cyan);
 }
 
 .aev-row-top {

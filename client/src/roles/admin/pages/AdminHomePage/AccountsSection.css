@@ -1,8 +1,8 @@
 .acc-grid {
   display: grid;
   grid-template-columns: 0.9fr 1.35fr;
-  gap: 1rem;
-  align-items: start;
+  gap: 1.25rem;
+  align-items: stretch;
 }
 
 .acc-form-hint {
@@ -162,13 +162,17 @@
     width: 100%;
   }
   .acc-table tr.acc-row-item {
-    background: var(--bg-deep);
-    border: 1.5px solid var(--panel-border);
-    border-radius: var(--radius-sm);
-    padding: 0.7rem 0.8rem;
-    margin-bottom: 0.55rem;
+    background: transparent;
+    border: 0;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 0;
+    padding: 0.7rem 0.1rem;
+    margin-bottom: 0;
     display: grid;
     gap: 0.3rem;
+  }
+  .acc-table tr.acc-row-item:last-child {
+    border-bottom: 0;
   }
   .acc-table td {
     border: 0;

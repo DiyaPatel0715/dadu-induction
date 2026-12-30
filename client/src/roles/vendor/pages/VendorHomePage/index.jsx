@@ -8,6 +8,7 @@ import {
   StatTile,
 } from '../../../../shared/components/DashboardKit.jsx';
 import { DiscoBackdrop } from '../../../../shared/components/DiscoBackdrop.jsx';
+import { RoleTabs, VENDOR_TABS } from '../../../../shared/components/RoleTabs.jsx';
 import { useAuth } from '../../../../shared/hooks/useAuth.jsx';
 import { formatRupees } from '../../../../shared/utils/time.js';
 import './VendorHomePage.css';
@@ -83,24 +84,20 @@ export function VendorHomePage() {
       <DiscoBackdrop />
       <main className="pearl-shell dash-page">
         <GreetingBanner
-          kicker="Food Stall Hub"
+          kicker="Vendor"
           title={`Welcome, ${user.name}`}
-          subtitle="Keep your menu fresh and let fest-goers know when your stall is open."
+          subtitle="Manage your menu and stall hours."
           tone="yellow"
           actions={
-            <>
-              <Link to="/vendor/redeem" className="pearl-btn pearl-btn-primary">
-                Accept Payment
-              </Link>
-              <Link
-                to={stalls[0] ? `/map?stall=${stalls[0].svg_group_id}` : '/map'}
-                className="pearl-btn pearl-btn-secondary"
-              >
-                View Stall on Map
-              </Link>
-            </>
+            <Link
+              to={stalls[0] ? `/map?stall=${stalls[0].svg_group_id}` : '/map'}
+              className="pearl-btn pearl-btn-ghost"
+            >
+              View on Map
+            </Link>
           }
         />
+        <RoleTabs tabs={VENDOR_TABS} label="Vendor sections" />
 
         {error && <p className="pearl-error" role="alert">{error}</p>}
         {success && <p className="pearl-success">{success}</p>}

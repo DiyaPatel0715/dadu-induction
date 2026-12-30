@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
 import { apiFetch } from '../../../../shared/api/client.js';
 import { EmptyState, GreetingBanner } from '../../../../shared/components/DashboardKit.jsx';
 import { DiscoBackdrop } from '../../../../shared/components/DiscoBackdrop.jsx';
 import { QrScanner } from '../../../../shared/components/QrScanner.jsx';
+import { RoleTabs, VENDOR_TABS } from '../../../../shared/components/RoleTabs.jsx';
 import { formatDateIST, formatRupees, formatTimeIST } from '../../../../shared/utils/time.js';
 import './VendorRedeemPage.css';
 
@@ -126,16 +126,12 @@ export function VendorRedeemPage() {
       <DiscoBackdrop />
       <main className="pearl-shell dash-page">
         <GreetingBanner
-          kicker="Counter Checkout"
-          title="Accept Coupon Payment"
-          subtitle="Pick items from your menu, scan the guest's payment QR, and confirm the total."
+          kicker="Checkout"
+          title="Accept Payment"
+          subtitle="Build an order and scan the guest's payment code."
           tone="yellow"
-          actions={
-            <Link to="/vendor" className="pearl-btn pearl-btn-ghost">
-              ← Stall Hub
-            </Link>
-          }
         />
+        <RoleTabs tabs={VENDOR_TABS} label="Vendor sections" />
 
         {error && <p className="pearl-error" role="alert">{error}</p>}
 

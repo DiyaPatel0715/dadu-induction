@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
 import { apiFetch } from '../../../../shared/api/client.js';
 import { EmptyState, GreetingBanner } from '../../../../shared/components/DashboardKit.jsx';
 import { DiscoBackdrop } from '../../../../shared/components/DiscoBackdrop.jsx';
 import { QrScanner } from '../../../../shared/components/QrScanner.jsx';
+import { CLUB_TABS, RoleTabs } from '../../../../shared/components/RoleTabs.jsx';
 import { formatDateIST, formatSessionRange } from '../../../../shared/utils/time.js';
 import './ClubEventsPage.css';
 
@@ -91,16 +91,12 @@ export function ClubEventsPage() {
       <DiscoBackdrop />
       <main className="pearl-shell dash-page">
         <GreetingBanner
-          kicker="Live Registrations"
-          title="My Club Events"
-          subtitle="Track sign-ups live, export CSV lists, and check guests in for each session."
+          kicker="Events"
+          title="Registrations & Check-in"
+          subtitle="Live sign-ups, CSV exports, and session check-in."
           tone="pink"
-          actions={
-            <Link to="/club" className="pearl-btn pearl-btn-ghost">
-              ← Club Dashboard
-            </Link>
-          }
         />
+        <RoleTabs tabs={CLUB_TABS} label="Club sections" />
 
         {error && <p className="pearl-error" role="alert">{error}</p>}
         {success && <p className="pearl-success">{success}</p>}

@@ -238,18 +238,16 @@
 }
 
 .ann-item {
-  background: var(--bg-deep);
-  border: 2px solid var(--panel-border);
-  border-radius: var(--radius-sm);
-  padding: 0.85rem;
+  padding: 0.35rem 0 0.35rem 0.9rem;
+  border-left: 3px solid var(--violet);
 }
 
 .ann-alert {
-  border-color: var(--yellow);
+  border-left-color: var(--yellow);
 }
 
 .ann-highlight {
-  border-color: var(--pink);
+  border-left-color: var(--pink);
 }
 
 .ann-title {

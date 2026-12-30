@@ -1,12 +1,20 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useSearchParams } from 'react-router-dom';
 import { apiFetch } from '../../../../shared/api/client.js';
 import { BookingCalendar } from '../../../../shared/components/BookingCalendar.jsx';
 import { BookingListPanel } from '../../../../shared/components/BookingListPanel.jsx';
+import { GreetingBanner } from '../../../../shared/components/DashboardKit.jsx';
 import { DiscoBackdrop } from '../../../../shared/components/DiscoBackdrop.jsx';
+import { ADMIN_TABS, RoleTabs } from '../../../../shared/components/RoleTabs.jsx';
 import { formatTimeIST } from '../../../../shared/utils/time.js';
 import { ManageRoomsSection } from './ManageRoomsSection.jsx';
 import './AdminBookingsPage.css';
+
+const SUB_TABS = [
+  { key: 'book', label: 'Book a room' },
+  { key: 'requests', label: 'Requests and bookings' },
+  { key: 'rooms', label: 'Room list' },
+];
 
 function toIstIso(localDateTime) {
   if (!localDateTime) return '';
@@ -14,6 +22,10 @@ function toIstIso(localDateTime) {
 }
 
 export function AdminBookingsPage() {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const rawTab = searchParams.get('tab');
+  const activeTab = SUB_TABS.some((t) => t.key === rawTab) ? rawTab : 'book';
+
   const [fest, setFest] = useState(null);
   const [venues, setVenues] = useState([]);
   const [rooms, setRooms] = useState([]);
@@ -35,6 +47,12 @@ export function AdminBookingsPage() {
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
   const [busyId, setBusyId] = useState(null);
+
+  function selectSubTab(key) {
+    setError('');
+    setSuccess('');
+    setSearchParams(key === 'book' ? {} : { tab: key }, { replace: true });
+  }
 
   const loadAll = useCallback(async (activeDate) => {
     try {
@@ -136,60 +154,97 @@ export function AdminBookingsPage() {
   return (
     <>
       <DiscoBackdrop />
-      <main className="pearl-shell abook-page">
-        <header className="pearl-panel abook-header">
-          <div>
-            <p className="pearl-kicker">Admin Bookings · {pendingCount} pending</p>
-            <h1 className="abook-title">Rooms &amp; Approvals</h1>
-            <p className="pearl-muted abook-sub">
-              Book a room immediately, approve or reject club requests, and manage campus rooms. Overlapping times are blocked automatically.
-            </p>
-          </div>
-          <Link to="/admin" className="pearl-btn pearl-btn-ghost">← Admin Home</Link>
-        </header>
+      <main className="pearl-shell dash-page">
+        <GreetingBanner
+          kicker={`Bookings · ${pendingCount} pending`}
+          title="Rooms & Approvals"
+          subtitle="Book immediately, review club requests, and manage campus rooms."
+          tone="cyan"
+        />
+        <RoleTabs tabs={ADMIN_TABS} label="Admin sections" />
+
+        <div className="abook-subtabs" role="tablist" aria-label="Bookings sections">
+          {SUB_TABS.map((t) => {
+            const isActive = activeTab === t.key;
+            return (
+              <button
+                key={t.key}
+                type="button"
+                role="tab"
+                aria-selected={isActive}
+                className={`pearl-btn abook-subtab ${isActive ? 'pearl-btn-secondary' : 'pearl-btn-ghost'}`}
+                onClick={() => selectSubTab(t.key)}
+              >
+                <span>{t.label}</span>
+                {t.key === 'requests' && (
+                  <span className="abook-subtab-count">{pendingCount}</span>
+                )}
+              </button>
+            );
+          })}
+        </div>
 
         {error && <p className="pearl-error" role="alert">{error}</p>}
         {success && <p className="pearl-success">{success}</p>}
 
-        <BookingCalendar
-          venues={venues}
-          bookings={calBookings}
-          date={date}
-          onDateChange={setDate}
-          fest={fest}
-          onSelectBooking={setSelectedBooking}
-        />
+        {activeTab !== 'rooms' && (
+          <>
+            <BookingCalendar
+              venues={venues}
+              bookings={calBookings}
+              date={date}
+              onDateChange={setDate}
+              fest={fest}
+              onSelectBooking={setSelectedBooking}
+            />
 
-        {selectedBooking && (
-          <section className="pearl-panel">
-            <strong>{selectedBooking.purpose}</strong> — {selectedBooking.venue_name} ({formatTimeIST(selectedBooking.starts_at)}–{formatTimeIST(selectedBooking.ends_at)} IST, {selectedBooking.status})
-            {selectedBooking.requirements ? ` · Req: ${selectedBooking.requirements}` : ''}
-          </section>
+            {selectedBooking && (
+              <section className="pearl-panel">
+                <strong>{selectedBooking.purpose}</strong> — {selectedBooking.venue_name} ({formatTimeIST(selectedBooking.starts_at)}–{formatTimeIST(selectedBooking.ends_at)} IST, {selectedBooking.status})
+                {selectedBooking.requirements ? ` · Req: ${selectedBooking.requirements}` : ''}
+              </section>
+            )}
+          </>
         )}
 
-        <div className="abook-main-grid">
-          {/* Admin direct "Book a room" (approved immediately!) */}
-          <section className="pearl-panel">
+        {activeTab === 'book' && (
+          <section className="pearl-panel abook-single-panel">
             <h2 className="dash-section-title">Book a room</h2>
             <p className="dash-meta abook-hint">
-              Admin bookings are approved immediately. Clashes and over-capacity entries are still blocked.
+              Your booking is confirmed straight away if the room is free.
             </p>
             <form onSubmit={handleBookDirect} className="abook-form">
-              <div>
-                <label className="pearl-label" htmlFor="abk-venue">Room</label>
-                <select
-                  id="abk-venue"
-                  className="pearl-input"
-                  required
-                  value={bookForm.venueId}
-                  onChange={(e) => setBookForm({ ...bookForm, venueId: e.target.value })}
-                >
-                  {venues.map((v) => (
-                    <option key={v.id} value={v.id}>
-                      {v.name} (max {v.capacity})
-                    </option>
-                  ))}
-                </select>
+              <div className="abook-row">
+                <div>
+                  <label className="pearl-label" htmlFor="abk-venue">Room</label>
+                  <select
+                    id="abk-venue"
+                    className="pearl-input"
+                    required
+                    value={bookForm.venueId}
+                    onChange={(e) => setBookForm({ ...bookForm, venueId: e.target.value })}
+                  >
+                    {venues.map((v) => (
+                      <option key={v.id} value={v.id}>
+                        {v.name} (max {v.capacity})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="pearl-label" htmlFor="abk-head">
+                    Headcount {activeVenue ? `(max ${activeVenue.capacity})` : ''}
+                  </label>
+                  <input
+                    id="abk-head"
+                    type="number"
+                    min={1}
+                    className="pearl-input"
+                    required
+                    value={bookForm.headcount}
+                    onChange={(e) => setBookForm({ ...bookForm, headcount: e.target.value })}
+                  />
+                </div>
               </div>
               <div>
                 <label className="pearl-label" htmlFor="abk-purpose">Purpose</label>
@@ -228,20 +283,6 @@ export function AdminBookingsPage() {
                 </div>
               </div>
               <div>
-                <label className="pearl-label" htmlFor="abk-head">
-                  Headcount {activeVenue ? `(max ${activeVenue.capacity})` : ''}
-                </label>
-                <input
-                  id="abk-head"
-                  type="number"
-                  min={1}
-                  className="pearl-input"
-                  required
-                  value={bookForm.headcount}
-                  onChange={(e) => setBookForm({ ...bookForm, headcount: e.target.value })}
-                />
-              </div>
-              <div>
                 <label className="pearl-label" htmlFor="abk-req">Requirements</label>
                 <textarea
                   id="abk-req"
@@ -252,15 +293,18 @@ export function AdminBookingsPage() {
                   onChange={(e) => setBookForm({ ...bookForm, requirements: e.target.value })}
                 />
               </div>
-              <button type="submit" className="pearl-btn pearl-btn-primary" disabled={busyId === 'book'}>
-                {busyId === 'book' ? 'Booking…' : 'Book a room'}
-              </button>
+              <div className="abook-submit-row">
+                <button type="submit" className="pearl-btn pearl-btn-primary" disabled={busyId === 'book'}>
+                  {busyId === 'book' ? 'Booking…' : 'Book a room'}
+                </button>
+              </div>
             </form>
           </section>
+        )}
 
-          {/* All bookings list with live-count tabs, newest first, fixed-height scroll box */}
+        {activeTab === 'requests' && (
           <BookingListPanel
-            title="All bookings"
+            title="Requests and bookings"
             bookings={allBookings}
             defaultTab="pending"
             emptyText="No bookings match this status."
@@ -308,14 +352,16 @@ export function AdminBookingsPage() {
               </>
             )}
           />
-        </div>
+        )}
 
-        <ManageRoomsSection
-          rooms={rooms}
-          onChanged={() => loadAll(date)}
-          onError={setError}
-          onSuccess={setSuccess}
-        />
+        {activeTab === 'rooms' && (
+          <ManageRoomsSection
+            rooms={rooms}
+            onChanged={() => loadAll(date)}
+            onError={setError}
+            onSuccess={setSuccess}
+          />
+        )}
       </main>
     </>
   );

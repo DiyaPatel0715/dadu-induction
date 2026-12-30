@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
 import { apiFetch } from '../../../../shared/api/client.js';
 import {
   DashIcons,
@@ -9,6 +8,7 @@ import {
 } from '../../../../shared/components/DashboardKit.jsx';
 import { DiscoBackdrop } from '../../../../shared/components/DiscoBackdrop.jsx';
 import { QrDisplay } from '../../../../shared/components/QrDisplay.jsx';
+import { ATTENDEE_TABS, RoleTabs } from '../../../../shared/components/RoleTabs.jsx';
 import { formatDateIST, formatRupees, formatTimeIST } from '../../../../shared/utils/time.js';
 import './WalletPage.css';
 
@@ -150,16 +150,12 @@ export function WalletPage() {
       <DiscoBackdrop />
       <main className="pearl-shell dash-page">
         <GreetingBanner
-          kicker="Coupon Wallet · Mock Payments Only"
-          title="Your Fest Wallet"
-          subtitle="Top up mock coupons, approve a spending limit, and show a single-use QR code at stalls or paid events."
+          kicker="Mock Payments Only"
+          title="Coupon Wallet"
+          subtitle="Top up mock coupons and create single-use payment codes."
           tone="cyan"
-          actions={
-            <Link to="/attendee" className="pearl-btn pearl-btn-ghost">
-              ← My Dashboard
-            </Link>
-          }
         />
+        <RoleTabs tabs={ATTENDEE_TABS} label="Attendee sections" />
 
         {error && <p className="pearl-error" role="alert">{error}</p>}
         {success && <p className="pearl-success">{success}</p>}
