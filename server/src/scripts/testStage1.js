@@ -3,7 +3,7 @@ import crypto from 'node:crypto';
 import pg from 'pg';
 import { env } from '../config/env.js';
 // Importing pool registers the global PostgreSQL DATE type parser (OID 1082 -> string).
-import '../db/pool.js';
+import { pool, query } from '../db/pool.js';
 import { parseAndVerifyQrToken } from '../services/qrService.js';
 
 function sign(payload) {
@@ -143,27 +143,35 @@ async function runLiveApiTests() {
   }
   console.log('[PASS] Admin full access verified');
 
-  // Public signup ignores attempted role escalation
+  // Public signup ignores attempted role escalation (and cleans up the test account)
   const testEmail = `smoke-${Date.now()}@example.invalid`;
-  const signup = await req('/auth/register', {
-    method: 'POST',
-    body: {
-      name: 'Smoke Test Attendee',
-      email: testEmail,
-      password: 'password123',
-      role: 'admin', // intentionally malicious
-    },
-  });
-  assert.equal(signup.status, 201);
-  assert.equal(signup.json.user.role, 'attendee');
-  console.log('[PASS] Public signup forces role=attendee even if role=admin is sent');
+  try {
+    const signup = await req('/auth/register', {
+      method: 'POST',
+      body: {
+        name: 'Smoke Test Attendee',
+        email: testEmail,
+        password: 'password123',
+        role: 'admin', // intentionally malicious
+      },
+    });
+    assert.equal(signup.status, 201);
+    assert.equal(signup.json.user.role, 'attendee');
+    console.log('[PASS] Public signup forces role=attendee even if role=admin is sent');
+  } finally {
+    await query('DELETE FROM users WHERE email = $1', [testEmail]);
+  }
 }
 
 async function main() {
   runQrUnitTests();
   runDateParserRegressionTest();
   if (process.argv.includes('--live')) {
-    await runLiveApiTests();
+    try {
+      await runLiveApiTests();
+    } finally {
+      await pool.end();
+    }
   }
 }
 

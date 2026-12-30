@@ -508,3 +508,41 @@ ALL STAGE 4 BOOKING TESTS PASSED.
 
 ### What Failed / Issues Found & How Fixed
 - None blocking; minor `edit_file` target mismatch on `server/src/routes/club/index.js` was avoided by writing cleanly from verified file contents.
+
+---
+
+## Entry 9 — 2026-12-30 15:59 IST
+
+### User Prompt (verbatim)
+> Improve the admin accounts section:
+> 1. Rename "Provision Account" to "Create an account", and "Initial Password" to
+>    "Temporary password".
+> 2. Add filter tabs with live counts: All, Attendees, Clubs, Vendors, Admins,
+>    plus any other role in the database.
+> 3. Add search by name or email, and sorting by clicking the Name, Role or Email
+>    column headers, with an arrow showing the direction.
+> 4. Show an empty message when nothing matches, and keep the table readable on a
+>    360px phone.
+> 5. Remove the "Smoke Test Attendee" account, and make the test scripts delete
+>    any test data they create.
+>
+> Keep permissions and the current design. Commit, push, log it in AI_LOG.md and
+> tell me what to check.
+
+### Plan
+1. Extract the admin form + directory into `client/src/roles/admin/pages/AdminHomePage/AccountsSection.{jsx,css}` keeping `AdminHomePage` small and clean.
+2. Rename labels to `"Create an account"` and `"Temporary password"`.
+3. Add role filter tabs with live counts (`All`, `Attendees`, `Clubs`, `Vendors`, `Admins`, plus any additional roles discovered from the loaded accounts).
+4. Add search input (name or email), sortable `Name` / `Role` / `Email` headers with direction arrows (`▲` / `▼` / `↕`) and `aria-sort`, mobile sort pills, friendly `EmptyState`, and stacked responsive cards at `≤ 560px` for crisp readability on a `360px` phone.
+5. Delete existing `"Smoke Test Attendee"` rows from PostgreSQL and update `server/src/scripts/testStage1.js` to delete its smoke test user in `finally` (confirmed `testStage4Bookings.js` already deletes `[TEST-S4]%` rows in `finally`).
+6. Verify build, live Stage 1 tests, zero leftover test accounts, commit, and push.
+
+### What Changed
+- Created `client/src/roles/admin/pages/AdminHomePage/AccountsSection.{jsx,css}`.
+- Updated `client/src/roles/admin/pages/AdminHomePage/{index.jsx,AdminHomePage.css}` to render `AccountsSection` and remove unused inline styles.
+- Updated `server/src/scripts/testStage1.js` to delete its `smoke-*@example.invalid` account in `finally` and close `pool.end()` cleanly.
+- Deleted 2 leftover smoke-test accounts from local PostgreSQL (`smoke-1798553498982@example.invalid`, `smoke-1798626878591@example.invalid`).
+- Verified: `vite build` clean in 3.17s; `testStage1.js --live` ALL 9 checks PASS; `LEFTOVER_SMOKE_USERS: 0`, `TOTAL_USERS: 11` (1 attendee, 3 club, 6 vendor, 1 admin).
+
+### What Failed / Issues Found & How Fixed
+- Found 2 leftover smoke-test accounts in Postgres from previous Stage 1 live runs; both were deleted and future runs now clean up automatically in `finally`.

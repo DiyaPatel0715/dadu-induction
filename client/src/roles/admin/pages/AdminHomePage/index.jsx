@@ -11,6 +11,7 @@ import {
 import { DiscoBackdrop } from '../../../../shared/components/DiscoBackdrop.jsx';
 import { useAuth } from '../../../../shared/hooks/useAuth.jsx';
 import { formatCalendarDate, formatDateIST, formatTimeIST } from '../../../../shared/utils/time.js';
+import { AccountsSection } from './AccountsSection.jsx';
 import './AdminHomePage.css';
 
 export function AdminHomePage() {
@@ -300,108 +301,13 @@ export function AdminHomePage() {
           </div>
         </div>
 
-        {/* Account provisioning */}
-        <div className="dash-cols-equal">
-          <section className="pearl-panel">
-            <h2 className="dash-section-title">Create Account</h2>
-            <p className="dash-meta adm-form-hint">
-              Add organisers, stall vendors, or admins. Attendees can sign up directly.
-            </p>
-            <form onSubmit={handleCreateUser} className="admin-form">
-              <div>
-                <label className="pearl-label" htmlFor="adm-name">Name</label>
-                <input
-                  id="adm-name"
-                  className="pearl-input"
-                  required
-                  value={form.name}
-                  onChange={(e) => setForm({ ...form, name: e.target.value })}
-                />
-              </div>
-              <div>
-                <label className="pearl-label" htmlFor="adm-email">Email</label>
-                <input
-                  id="adm-email"
-                  type="email"
-                  className="pearl-input"
-                  required
-                  value={form.email}
-                  onChange={(e) => setForm({ ...form, email: e.target.value })}
-                />
-              </div>
-              <div className="adm-row">
-                <div>
-                  <label className="pearl-label" htmlFor="adm-pass">Initial Password</label>
-                  <input
-                    id="adm-pass"
-                    type="password"
-                    minLength={6}
-                    className="pearl-input"
-                    required
-                    value={form.password}
-                    onChange={(e) => setForm({ ...form, password: e.target.value })}
-                  />
-                </div>
-                <div>
-                  <label className="pearl-label" htmlFor="adm-role">Role</label>
-                  <select
-                    id="adm-role"
-                    className="pearl-input"
-                    value={form.role}
-                    onChange={(e) => setForm({ ...form, role: e.target.value })}
-                  >
-                    <option value="vendor">Vendor</option>
-                    <option value="club">Club</option>
-                    <option value="admin">Admin</option>
-                    <option value="attendee">Attendee</option>
-                  </select>
-                </div>
-              </div>
-              {form.role === 'club' && (
-                <div>
-                  <label className="pearl-label" htmlFor="adm-club">Assign Club</label>
-                  <select
-                    id="adm-club"
-                    className="pearl-input"
-                    required
-                    value={form.clubId}
-                    onChange={(e) => setForm({ ...form, clubId: e.target.value })}
-                  >
-                    <option value="">Select club…</option>
-                    {clubs.map((c) => (
-                      <option key={c.id} value={c.id}>{c.name}</option>
-                    ))}
-                  </select>
-                </div>
-              )}
-              <button type="submit" className="pearl-btn pearl-btn-primary">Create account</button>
-            </form>
-          </section>
-
-          <section className="pearl-panel">
-            <h2 className="dash-section-title">Accounts ({users.length})</h2>
-            <div className="admin-table-wrap">
-              <table className="admin-table">
-                <thead>
-                  <tr>
-                    <th>Name</th>
-                    <th>Role</th>
-                    <th>Email</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {users.map((u) => (
-                    <tr key={u.id}>
-                      <td>{u.name}</td>
-                      <td><span className="pearl-chip pearl-chip-violet">{u.role}</span></td>
-                      <td>{u.email}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </section>
-        </div>
+        <AccountsSection
+          users={users}
+          clubs={clubs}
+          form={form}
+          setForm={setForm}
+          onCreateUser={handleCreateUser}
+        />
       </main>
     </>
   );
