@@ -96,6 +96,18 @@ a:focus-visible {
   padding: 1rem;
 }
 
+.app-shell {
+  min-height: 100svh;
+  display: flex;
+  flex-direction: column;
+}
+
+.app-main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
 /* Solid high-contrast panel: text ALWAYS sits on solid dark navy, never on busy art */
 .pearl-panel {
   background: var(--panel-bg);

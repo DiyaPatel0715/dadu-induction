@@ -1,4 +1,6 @@
 .map-page {
+  position: relative;
+  z-index: 1;
   display: grid;
   gap: 1.25rem;
   padding-top: 1.25rem;

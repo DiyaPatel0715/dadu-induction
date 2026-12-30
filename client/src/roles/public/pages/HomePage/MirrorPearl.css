@@ -1,0 +1,85 @@
+.mirror-pearl {
+  margin: 0.25rem 0 0;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: clamp(0.35rem, 2.2vw, 0.9rem);
+  user-select: none;
+}
+
+.mirror-letter {
+  position: relative;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  cursor: pointer;
+  width: clamp(48px, 14vw, 108px);
+  border-radius: 10px;
+  overflow: hidden;
+  transform-origin: center bottom;
+  transition: transform 0.16s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.mirror-letter:focus-visible {
+  outline: 3px solid var(--yellow);
+  outline-offset: 4px;
+}
+
+.mirror-letter:hover {
+  transform: scale(1.05);
+}
+
+.mirror-letter.is-bouncing {
+  animation: letter-bounce 0.42s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.mirror-letter-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  filter: drop-shadow(0 0 10px rgba(123, 77, 255, 0.4));
+}
+
+.mirror-tile-base {
+  fill: var(--letter-color, #35e6ff);
+  stroke: rgba(255, 255, 255, 0.38);
+  stroke-width: 1;
+  transition: fill 0.22s ease;
+}
+
+.mirror-tile-facet {
+  fill: #ffffff;
+  fill-opacity: 0.28;
+}
+
+/* Specular light band tracking mouse/finger position via parent --lx / --ly vars */
+.mirror-letter-sheen {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(
+    circle 72px at var(--lx, 50%) var(--ly, 38%),
+    rgba(255, 255, 255, 0.62),
+    rgba(255, 255, 255, 0.14) 42%,
+    transparent 74%
+  );
+  mix-blend-mode: screen;
+  opacity: 0.9;
+}
+
+@keyframes letter-bounce {
+  0% { transform: translateY(0) scale(1); }
+  35% { transform: translateY(-14px) scale(1.12); }
+  68% { transform: translateY(2px) scale(0.96); }
+  100% { transform: translateY(0) scale(1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mirror-letter.is-bouncing {
+    animation: none !important;
+  }
+  .mirror-letter:hover {
+    transform: none;
+  }
+}

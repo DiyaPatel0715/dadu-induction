@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { apiFetch } from '../../../../shared/api/client.js';
 import { ConcertLineup } from '../../../../shared/components/ConcertLineup.jsx';
+import { DiscoBackdrop } from '../../../../shared/components/DiscoBackdrop.jsx';
 import { EventCard } from '../../../../shared/components/EventCard.jsx';
 import {
   formatCalendarDate,
@@ -23,6 +24,7 @@ function formatAxisHour(h) {
 
 export function SchedulePage() {
   const [searchParams, setSearchParams] = useSearchParams();
+  const { hash } = useLocation();
   const initialDay = Number(searchParams.get('day')) || 1;
   const initialClub = searchParams.get('club') || '';
 
@@ -61,6 +63,13 @@ export function SchedulePage() {
       .catch((err) => setError(err.message))
       .finally(() => setLoading(false));
   }, [day, clubFilter]);
+
+  // Smoothly scroll to #concerts when linked from the hero Concerts button
+  useEffect(() => {
+    if (hash === '#concerts' && concerts.length > 0) {
+      document.getElementById('concerts')?.scrollIntoView({ behavior: 'smooth' });
+    }
+  }, [hash, concerts.length]);
 
   function selectDay(nextDay) {
     setDay(nextDay);
@@ -105,7 +114,9 @@ export function SchedulePage() {
   }, [sessions]);
 
   return (
-    <main className="pearl-shell sched-page">
+    <>
+      <DiscoBackdrop />
+      <main className="pearl-shell sched-page">
       <header className="pearl-panel sched-hero">
         <p className="pearl-kicker">3-Day Schedule · IST (Asia/Kolkata)</p>
         <h1 className="sched-title">What, When &amp; Where</h1>
@@ -326,6 +337,7 @@ export function SchedulePage() {
           </div>
         </div>
       )}
-    </main>
+      </main>
+    </>
   );
 }

@@ -18,7 +18,7 @@ export function ConcertLineup({ concerts, fest }) {
   const others = concerts.filter((c) => c.event_id !== headliner?.event_id);
 
   return (
-    <section className="lineup-section" aria-labelledby="lineup-heading">
+    <section id="concerts" className="lineup-section" aria-labelledby="lineup-heading">
       <div className="lineup-header">
         <p className="pearl-kicker">Main Stage · Lib Lawns · Show 21:00–24:00</p>
         <h2 id="lineup-heading" className="lineup-title">Concert Lineup</h2>

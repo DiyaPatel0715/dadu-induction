@@ -343,3 +343,57 @@ This log documents every prompt verbatim, the date/time, plan, changes made, fai
 
 ### What Failed / Issues Found & How Fixed
 - Sandbox blocked writing `.git/config` during `git remote add origin`; re-ran outside the sandbox and succeeded.
+
+---
+
+## Entry 6 — 2026-12-30 15:38 IST
+
+### User Prompt (verbatim)
+> Before the next stage, a small design round. Keep the logic, APIs and folder
+> structure as they are.
+>
+> 1. FOOTER on every page, including login, dashboards and error pages: "Contact:
+>    pearl@bits-hyderabad.com" as a mailto link. Make it one shared component.
+>
+> 2. INTERACTIVE OPENING SCREEN
+>    - "PEARL" letters are mirror tiles that catch light following the mouse, or
+>      a finger drag on phones.
+>    - Tapping the mirrorball spins it and throws coloured light across the screen.
+>    - Tapping a letter makes it bounce and change colour.
+>    - A countdown to the fest dates from the database, and clear buttons to
+>      Schedule, Map and Concerts. The buttons must be usable immediately.
+>
+> 3. SCHEDULE AND MAP BACKGROUNDS feel bland. Add one shared, subtle backdrop:
+>    a faint dance-floor grid, slow drifting light spots, a few dim mirrorballs
+>    and neon spirals at the edges. It must stay behind solid panels, never reduce
+>    contrast or block taps, and not cover the map itself.
+>
+> No autoplay sound or fast flashing. Use CSS/SVG/canvas, keep it smooth on a 360px
+> phone, pause animation when the tab is hidden and respect reduced motion. Commit,
+> log it in AI_LOG.md and tell me what to check.
+
+### Plan
+1. Add shared `useTabVisible` hook so CSS animations and the countdown timer pause when the browser tab is hidden.
+2. Add one shared `Footer` component (`Contact: pearl@bits-hyderabad.com` mailto link) and a `NotFoundPage` (404) so every route — including login, role dashboards, and error pages — shows the footer.
+3. Add one shared `DiscoBackdrop` component (`z-index: 0`, `pointer-events: none`) with faint dance-floor grid, slow drifting light spots, and dim edge mirrorballs/neon spirals; mount behind `SchedulePage`, `MapPage`, and `NotFoundPage`.
+4. Upgrade `HomePage` with:
+   - `MirrorPearl`: 5 clickable SVG mirror-tile letters catching light from pointer/touch drag via `rAF`-throttled CSS vars (`--lx`, `--ly`), bouncing & cycling colour on tap/click/Enter.
+   - Tappable mirrorball button spinning smoothly and throwing gentle slow-sweeping coloured light spots across the hero.
+   - `FestCountdown`: live countdown to DB `fest.day1_date` (`10:00:00+05:30` IST), pausing when tab hidden.
+   - Immediately usable buttons to `Schedule`, `Map`, and `Concerts` (`/schedule#concerts`).
+5. Ensure zero backend/API changes, verify build & tests, commit locally, and push to `origin/master`.
+
+### What Changed
+- Added `client/src/shared/hooks/useTabVisible.js`.
+- Added `client/src/shared/components/Footer.{jsx,css}` (shared on every page inside `App.jsx` flex-column shell).
+- Added `client/src/shared/components/DiscoBackdrop.{jsx,css}` (subtle grid, slow drifting spots, dim edge mirrorballs/spirals, pauses when hidden, respects reduced motion).
+- Updated `client/src/shared/components/DiscoMotifs.jsx` to use `useId()` for unique SVG `clipPath`/`linearGradient` IDs across multiple instances.
+- Added `client/src/roles/public/pages/HomePage/MirrorPearl.{jsx,css}` and `FestCountdown.{jsx,css}`.
+- Updated `client/src/roles/public/pages/HomePage/{index.jsx,HomePage.css}` for interactive pointer/drag sheen, tappable spinning mirrorball with slow coloured lights, countdown, and Schedule/Map/Concerts buttons.
+- Added `id="concerts"` on `ConcertLineup.jsx` and `#concerts` smooth scroll handling + `DiscoBackdrop` on `SchedulePage`.
+- Added `DiscoBackdrop` on `MapPage` (strictly behind solid panels & map SVG).
+- Added `client/src/roles/public/pages/NotFoundPage/{index.jsx,NotFoundPage.css}` and wildcard route in `App.jsx`.
+- Verified: `vite build` clean in 3.39s, Stage 1 QR & DATE regression tests PASS. No backend/API files modified.
+
+### What Failed / Issues Found & How Fixed
+- Multiple `MirrorballIcon` instances on the same page (`DiscoBackdrop` + `HomePage`) would have shared the same static `<clipPath id>` — switched to `useId()` so every instance has a unique ID.

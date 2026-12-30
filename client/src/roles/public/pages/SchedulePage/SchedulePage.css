@@ -1,4 +1,6 @@
 .sched-page {
+  position: relative;
+  z-index: 1;
   display: grid;
   gap: 1.5rem;
   padding-top: 1.25rem;

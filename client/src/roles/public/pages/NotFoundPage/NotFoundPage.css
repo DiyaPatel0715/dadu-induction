@@ -1,0 +1,29 @@
+.notfound-wrap {
+  position: relative;
+  z-index: 1;
+  padding-top: 3rem;
+  padding-bottom: 3rem;
+  display: flex;
+  justify-content: center;
+}
+
+.notfound-card {
+  max-width: 520px;
+  text-align: center;
+  border-color: var(--pink);
+  display: grid;
+  gap: 0.75rem;
+}
+
+.notfound-title {
+  margin: 0;
+  font-size: clamp(1.75rem, 6vw, 2.4rem);
+  color: var(--cyan);
+}
+
+.notfound-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.6rem;
+}

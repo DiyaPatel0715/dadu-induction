@@ -6,8 +6,10 @@ import { GuestHomePage } from './roles/guest/pages/GuestHomePage/index.jsx';
 import { HomePage } from './roles/public/pages/HomePage/index.jsx';
 import { LoginPage } from './roles/public/pages/LoginPage/index.jsx';
 import { MapPage } from './roles/public/pages/MapPage/index.jsx';
+import { NotFoundPage } from './roles/public/pages/NotFoundPage/index.jsx';
 import { SchedulePage } from './roles/public/pages/SchedulePage/index.jsx';
 import { VendorHomePage } from './roles/vendor/pages/VendorHomePage/index.jsx';
+import { Footer } from './shared/components/Footer.jsx';
 import { NavBar } from './shared/components/NavBar.jsx';
 import { ProtectedRoute } from './shared/components/ProtectedRoute.jsx';
 import { AuthProvider } from './shared/hooks/useAuth.jsx';
@@ -16,47 +18,53 @@ export function App() {
   return (
     <AuthProvider>
       <BrowserRouter>
-        <NavBar />
-        <Routes>
-          <Route path="/" element={<HomePage />} />
-          <Route path="/schedule" element={<SchedulePage />} />
-          <Route path="/map" element={<MapPage />} />
-          <Route path="/login" element={<LoginPage />} />
-          <Route path="/guest" element={<GuestHomePage />} />
+        <div className="app-shell">
+          <NavBar />
+          <div className="app-main">
+            <Routes>
+              <Route path="/" element={<HomePage />} />
+              <Route path="/schedule" element={<SchedulePage />} />
+              <Route path="/map" element={<MapPage />} />
+              <Route path="/login" element={<LoginPage />} />
+              <Route path="/guest" element={<GuestHomePage />} />
 
-          <Route
-            path="/attendee"
-            element={
-              <ProtectedRoute allowedRoles={['attendee', 'club', 'admin']}>
-                <AttendeeHomePage />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/club"
-            element={
-              <ProtectedRoute allowedRoles={['club', 'admin']}>
-                <ClubHomePage />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/vendor"
-            element={
-              <ProtectedRoute allowedRoles={['vendor', 'admin']}>
-                <VendorHomePage />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/admin"
-            element={
-              <ProtectedRoute allowedRoles={['admin']}>
-                <AdminHomePage />
-              </ProtectedRoute>
-            }
-          />
-        </Routes>
+              <Route
+                path="/attendee"
+                element={
+                  <ProtectedRoute allowedRoles={['attendee', 'club', 'admin']}>
+                    <AttendeeHomePage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/club"
+                element={
+                  <ProtectedRoute allowedRoles={['club', 'admin']}>
+                    <ClubHomePage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/vendor"
+                element={
+                  <ProtectedRoute allowedRoles={['vendor', 'admin']}>
+                    <VendorHomePage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/admin"
+                element={
+                  <ProtectedRoute allowedRoles={['admin']}>
+                    <AdminHomePage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route path="*" element={<NotFoundPage />} />
+            </Routes>
+          </div>
+          <Footer />
+        </div>
       </BrowserRouter>
     </AuthProvider>
   );

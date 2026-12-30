@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { apiFetch } from '../../../../shared/api/client.js';
+import { DiscoBackdrop } from '../../../../shared/components/DiscoBackdrop.jsx';
 import {
   formatCalendarDate,
   formatRupees,
@@ -270,7 +271,9 @@ export function MapPage() {
   }, [venueDetail]);
 
   return (
-    <main className="pearl-shell map-page">
+    <>
+      <DiscoBackdrop />
+      <main className="pearl-shell map-page">
       <header className="pearl-panel map-header">
         <div>
           <p className="pearl-kicker">Interactive Campus Map · Not to scale</p>
@@ -501,6 +504,7 @@ export function MapPage() {
           </div>
         </div>
       </section>
-    </main>
+      </main>
+    </>
   );
 }

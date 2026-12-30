@@ -1,0 +1,36 @@
+.pearl-footer {
+  position: relative;
+  z-index: 10;
+  margin-top: auto;
+  background: var(--panel-bg);
+  border-top: 2px solid var(--panel-border);
+}
+
+.pearl-footer-inner {
+  max-width: 1140px;
+  margin: 0 auto;
+  padding: 1rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  font-size: 0.86rem;
+}
+
+.pearl-footer-brand {
+  color: var(--text-muted);
+}
+
+.pearl-footer-contact {
+  color: var(--text-primary);
+}
+
+.pearl-footer-link {
+  color: var(--cyan);
+}
+
+.pearl-footer-link:hover,
+.pearl-footer-link:focus-visible {
+  color: var(--yellow);
+}

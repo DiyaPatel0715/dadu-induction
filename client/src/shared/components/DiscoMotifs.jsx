@@ -1,6 +1,10 @@
+import { useId } from 'react';
+
 /** Original inline disco motifs (mirrorball, reflective CD, neon spiral). */
 
 export function MirrorballIcon({ size = 160, className = '' }) {
+  const uid = useId().replace(/:/g, '');
+  const clipId = `mirrorball-clip-${uid}`;
   const tiles = [];
   const rows = 7;
   const r = 68;
@@ -47,13 +51,13 @@ export function MirrorballIcon({ size = 160, className = '' }) {
       aria-hidden="true"
     >
       <defs>
-        <clipPath id="hero-mirrorball-clip">
+        <clipPath id={clipId}>
           <circle cx="80" cy="100" r="68" />
         </clipPath>
       </defs>
       <line x1="80" y1="0" x2="80" y2="34" stroke="#FFD84D" strokeWidth="4" />
       <circle cx="80" cy="100" r="73" fill="#7B4DFF" fillOpacity="0.28" />
-      <g clipPath="url(#hero-mirrorball-clip)">
+      <g clipPath={`url(#${clipId})`}>
         <circle cx="80" cy="100" r="68" fill="#17134A" />
         {tiles}
         <circle cx="60" cy="78" r="28" fill="#FFFFFF" fillOpacity="0.22" />
@@ -64,17 +68,19 @@ export function MirrorballIcon({ size = 160, className = '' }) {
 }
 
 export function ReflectiveCd({ size = 110, className = '' }) {
+  const uid = useId().replace(/:/g, '');
+  const gradId = `cd-sheen-${uid}`;
   return (
     <svg width={size} height={size} viewBox="0 0 120 120" className={className} aria-hidden="true">
       <defs>
-        <linearGradient id="cd-sheen" x1="0%" y1="0%" x2="100%" y2="100%">
+        <linearGradient id={gradId} x1="0%" y1="0%" x2="100%" y2="100%">
           <stop offset="0%" stopColor="#35E6FF" />
           <stop offset="32%" stopColor="#FFFFFF" />
           <stop offset="65%" stopColor="#FF4FB8" />
           <stop offset="100%" stopColor="#FFD84D" />
         </linearGradient>
       </defs>
-      <circle cx="60" cy="60" r="54" fill="url(#cd-sheen)" fillOpacity="0.9" />
+      <circle cx="60" cy="60" r="54" fill={`url(#${gradId})`} fillOpacity="0.9" />
       <polygon points="60,60 12,38 38,10" fill="#0B0A26" fillOpacity="0.22" />
       <polygon points="60,60 108,82 82,110" fill="#FFFFFF" fillOpacity="0.34" />
       <circle cx="60" cy="60" r="18" fill="#19154E" stroke="#FFFFFF" strokeOpacity="0.7" strokeWidth="2" />

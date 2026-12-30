@@ -1,0 +1,126 @@
+.disco-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+  background-color: var(--bg-navy);
+}
+
+.disco-backdrop-grid {
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(rgba(123, 77, 255, 0.085) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(53, 230, 255, 0.075) 1px, transparent 1px);
+  background-size: 46px 46px;
+}
+
+/* Slow, gentle drifting light spots (no fast flashing) */
+.disco-spot {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(52px);
+  opacity: 0.22;
+  will-change: transform;
+}
+
+.disco-spot-1 {
+  width: 340px;
+  height: 340px;
+  top: -80px;
+  left: -60px;
+  background: var(--violet);
+  animation: spot-drift-a 22s ease-in-out infinite alternate;
+}
+
+.disco-spot-2 {
+  width: 320px;
+  height: 320px;
+  top: 38%;
+  right: -90px;
+  background: var(--pink);
+  animation: spot-drift-b 26s ease-in-out infinite alternate;
+}
+
+.disco-spot-3 {
+  width: 300px;
+  height: 300px;
+  bottom: -70px;
+  left: 18%;
+  background: var(--cyan);
+  animation: spot-drift-c 24s ease-in-out infinite alternate;
+}
+
+.disco-edge-ball,
+.disco-edge-spiral {
+  position: absolute;
+  opacity: 0.16;
+  pointer-events: none;
+}
+
+.disco-edge-ball-left {
+  top: 72px;
+  left: -26px;
+}
+
+.disco-edge-ball-right {
+  bottom: 90px;
+  right: -22px;
+}
+
+.disco-edge-spiral-top {
+  top: 120px;
+  right: -46px;
+  animation: slow-spin 42s linear infinite;
+}
+
+.disco-edge-spiral-bottom {
+  bottom: 40px;
+  left: -40px;
+  animation: slow-spin 50s linear infinite reverse;
+}
+
+/* Pause animations when browser tab is hidden */
+.disco-backdrop.is-paused * {
+  animation-play-state: paused !important;
+}
+
+@keyframes spot-drift-a {
+  from { transform: translate3d(0, 0, 0); }
+  to { transform: translate3d(70px, 60px, 0); }
+}
+
+@keyframes spot-drift-b {
+  from { transform: translate3d(0, 0, 0); }
+  to { transform: translate3d(-65px, -50px, 0); }
+}
+
+@keyframes spot-drift-c {
+  from { transform: translate3d(0, 0, 0); }
+  to { transform: translate3d(55px, -45px, 0); }
+}
+
+@keyframes slow-spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+@media (max-width: 560px) {
+  .disco-edge-ball,
+  .disco-edge-spiral {
+    opacity: 0.12;
+  }
+  .disco-spot {
+    opacity: 0.17;
+    width: 240px;
+    height: 240px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .disco-spot,
+  .disco-edge-spiral {
+    animation: none !important;
+  }
+}
