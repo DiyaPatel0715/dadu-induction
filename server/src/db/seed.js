@@ -676,30 +676,74 @@ async function seed() {
       );
     }
 
-    // 10. G Block Department Help Desk (clearly fake Demo StuCCAN contacts; DoRA & LSD link to existing clubs)
+    // 10. G Block Department Help Desk (fake contacts only; DoRA & LSD link to existing clubs)
+    //     SUC (office bearers), CRC (5 members), and EC (3 members) do NOT have StuCCANs.
     const helpDeskSeed = [
-      ['AnD', 'Arts & Deco', null, 'G-101', 'Demo StuCCAN (AnD)', '+91 00000 00101'],
-      ['DoSH', 'Dept of Sponsorship & Hospitality', null, 'G-102', 'Demo StuCCAN (DoSH)', '+91 00000 00102'],
-      ['DoTA', 'Dept of Technical Arts', null, 'G-103', 'Demo StuCCAN (DoTA)', '+91 00000 00103'],
-      ['DoRA', 'Dept of Recreational Arts', clubIds.dora, 'G-104', 'Demo StuCCAN (DoRA)', '+91 00000 00104'],
-      ['LSD', 'Light & Sound Dept', clubIds.lsd, 'G-105', 'Demo StuCCAN (LSD)', '+91 00000 00105'],
-      ['DePP', 'Dept of Publicity & PR', null, 'G-106', 'Demo StuCCAN (DePP)', '+91 00000 00106'],
-      ['Controlz', 'Controlz', null, 'G-107', 'Demo StuCCAN (Controlz)', '+91 00000 00107'],
-      ['DoPY', 'Dept of Photography', null, 'G-108', 'Demo StuCCAN (DoPY)', '+91 00000 00108'],
-      ['DoVE', 'Dept of Visual Effects', null, 'G-109', 'Demo StuCCAN (DoVE)', '+91 00000 00109'],
-      ['DoPE', 'Dept of Professional Events', null, 'G-110', 'Demo StuCCAN (DoPE)', '+91 00000 00110'],
-      ['CRC', 'Corroboration and Review Committee', null, 'G-111', 'Demo StuCCAN (CRC)', '+91 00000 00111'],
-      ['EC', 'Election Commission', null, 'G-112', 'Demo StuCCAN (EC)', '+91 00000 00112'],
-      ['SUC', 'Students Union Council', null, 'G-113', 'Demo StuCCAN (SUC)', '+91 00000 00113'],
+      ['AnD', 'Arts & Deco', null, 'G-101', 'Demo StuCCAN (AnD)', '+91 00000 00101', 'StuCCAN Contact', []],
+      ['DoSH', 'Dept of Sponsorship & Hospitality', null, 'G-102', 'Demo StuCCAN (DoSH)', '+91 00000 00102', 'StuCCAN Contact', []],
+      ['DoTA', 'Dept of Technical Arts', null, 'G-103', 'Demo StuCCAN (DoTA)', '+91 00000 00103', 'StuCCAN Contact', []],
+      ['DoRA', 'Dept of Recreational Arts', clubIds.dora, 'G-104', 'Demo StuCCAN (DoRA)', '+91 00000 00104', 'StuCCAN Contact', []],
+      ['LSD', 'Light & Sound Dept', clubIds.lsd, 'G-105', 'Demo StuCCAN (LSD)', '+91 00000 00105', 'StuCCAN Contact', []],
+      ['DePP', 'Dept of Publicity & PR', null, 'G-106', 'Demo StuCCAN (DePP)', '+91 00000 00106', 'StuCCAN Contact', []],
+      ['Controlz', 'Controlz', null, 'G-107', 'Demo StuCCAN (Controlz)', '+91 00000 00107', 'StuCCAN Contact', []],
+      ['DoPY', 'Dept of Photography', null, 'G-108', 'Demo StuCCAN (DoPY)', '+91 00000 00108', 'StuCCAN Contact', []],
+      ['DoVE', 'Dept of Visual Effects', null, 'G-109', 'Demo StuCCAN (DoVE)', '+91 00000 00109', 'StuCCAN Contact', []],
+      ['DoPE', 'Dept of Professional Events', null, 'G-110', 'Demo StuCCAN (DoPE)', '+91 00000 00110', 'StuCCAN Contact', []],
+      [
+        'CRC',
+        'Corroboration and Review Committee',
+        null,
+        'G-111',
+        '',
+        '',
+        'Committee Members (5)',
+        [
+          { role: 'Member 1', name: 'Demo Member 1 (CRC)', phone: '+91 00000 00121' },
+          { role: 'Member 2', name: 'Demo Member 2 (CRC)', phone: '+91 00000 00122' },
+          { role: 'Member 3', name: 'Demo Member 3 (CRC)', phone: '+91 00000 00123' },
+          { role: 'Member 4', name: 'Demo Member 4 (CRC)', phone: '+91 00000 00124' },
+          { role: 'Member 5', name: 'Demo Member 5 (CRC)', phone: '+91 00000 00125' },
+        ],
+      ],
+      [
+        'EC',
+        'Election Commission',
+        null,
+        'G-112',
+        '',
+        '',
+        'Commission Members (3)',
+        [
+          { role: 'Member 1', name: 'Demo Member 1 (EC)', phone: '+91 00000 00131' },
+          { role: 'Member 2', name: 'Demo Member 2 (EC)', phone: '+91 00000 00132' },
+          { role: 'Member 3', name: 'Demo Member 3 (EC)', phone: '+91 00000 00133' },
+        ],
+      ],
+      [
+        'SUC',
+        'Students Union Council',
+        null,
+        'G-113',
+        '',
+        '',
+        'Office Bearers',
+        [
+          { role: 'President', name: 'Demo President (SUC)', phone: '+91 00000 00113' },
+          { role: 'General Secretary (Gen Sec)', name: 'Demo Gen Sec (SUC)', phone: '+91 00000 00114' },
+          { role: 'Cultural Secretary (Male)', name: 'Demo Cultural Sec M (SUC)', phone: '+91 00000 00115' },
+          { role: 'Cultural Secretary (Female)', name: 'Demo Cultural Sec F (SUC)', phone: '+91 00000 00116' },
+        ],
+      ],
     ];
 
-    for (const [code, fullName, clubId, room, stuccanName, stuccanPhone] of helpDeskSeed) {
+    for (const [code, fullName, clubId, room, stuccanName, stuccanPhone, contactLabel, contacts] of helpDeskSeed) {
       await client.query(
         `INSERT INTO department_help_desks
-           (code, full_name, club_id, g_block_room, stuccan_name, stuccan_phone, is_shared_room, updated_by)
-         VALUES ($1, $2, $3, $4, $5, $6, FALSE, $7)
+           (code, full_name, club_id, g_block_room, stuccan_name, stuccan_phone,
+            contact_label, contacts, is_shared_room, updated_by)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb, FALSE, $9)
          ON CONFLICT (code) DO NOTHING`,
-        [code, fullName, clubId, room, stuccanName, stuccanPhone, adminId]
+        [code, fullName, clubId, room, stuccanName, stuccanPhone, contactLabel, JSON.stringify(contacts), adminId]
       );
     }
   });

@@ -10,6 +10,12 @@ import {
 
 const router = Router();
 
+const contactItemSchema = z.object({
+  role: z.string().trim().max(80).optional().default(''),
+  name: z.string().trim().max(120).optional().default(''),
+  phone: z.string().trim().max(32).optional().default(''),
+});
+
 const createSchema = z.object({
   code: z.string().trim().min(2).max(32),
   fullName: z.string().trim().max(120).optional().default(''),
@@ -17,6 +23,8 @@ const createSchema = z.object({
   gBlockRoom: z.string().trim().max(32).optional().nullable().default(''),
   stuccanName: z.string().trim().max(120).optional().default(''),
   stuccanPhone: z.string().trim().max(32).optional().default(''),
+  contactLabel: z.string().trim().max(80).optional().default('StuCCAN Contact'),
+  contacts: z.array(contactItemSchema).max(20).optional().default([]),
   notes: z.string().trim().max(300).optional().default(''),
   confirmShared: z.boolean().optional().default(false),
 });
@@ -28,6 +36,8 @@ const updateSchema = z.object({
   gBlockRoom: z.string().trim().max(32).optional().nullable(),
   stuccanName: z.string().trim().max(120).optional(),
   stuccanPhone: z.string().trim().max(32).optional(),
+  contactLabel: z.string().trim().max(80).optional(),
+  contacts: z.array(contactItemSchema).max(20).optional(),
   notes: z.string().trim().max(300).optional(),
   confirmShared: z.boolean().optional().default(false),
 });

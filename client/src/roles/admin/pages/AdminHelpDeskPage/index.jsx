@@ -21,7 +21,7 @@ export function AdminHelpDeskPage() {
   const [drafts, setDrafts] = useState({});
   const [newDept, setNewDept] = useState(EMPTY_NEW);
   const [search, setSearch] = useState('');
-  const [confirmPrompt, setConfirmPrompt] = useState(null); // { mode: 'create' | 'update', id?, payload, message }
+  const [confirmPrompt, setConfirmPrompt] = useState(null);
   const [busyId, setBusyId] = useState(null);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
@@ -44,6 +44,8 @@ export function AdminHelpDeskPage() {
           gBlockRoom: d.g_block_room || '',
           stuccanName: d.stuccan_name || '',
           stuccanPhone: d.stuccan_phone || '',
+          contactLabel: d.contact_label || 'StuCCAN Contact',
+          contacts: Array.isArray(d.contacts) ? d.contacts.map((c) => ({ ...c })) : [],
           notes: d.notes || '',
         };
       }
@@ -62,6 +64,36 @@ export function AdminHelpDeskPage() {
       ...prev,
       [id]: { ...prev[id], [field]: value },
     }));
+  }
+
+  function updateContact(id, idx, field, value) {
+    setDrafts((prev) => {
+      const list = [...(prev[id]?.contacts || [])];
+      list[idx] = { ...list[idx], [field]: value };
+      return { ...prev, [id]: { ...prev[id], contacts: list } };
+    });
+  }
+
+  function addContact(id) {
+    setDrafts((prev) => {
+      const list = [...(prev[id]?.contacts || [])];
+      list.push({ role: '', name: '', phone: '' });
+      return {
+        ...prev,
+        [id]: {
+          ...prev[id],
+          contactLabel: prev[id].contactLabel === 'StuCCAN Contact' ? 'Members' : prev[id].contactLabel,
+          contacts: list,
+        },
+      };
+    });
+  }
+
+  function removeContact(id, idx) {
+    setDrafts((prev) => {
+      const list = (prev[id]?.contacts || []).filter((_, i) => i !== idx);
+      return { ...prev, [id]: { ...prev[id], contacts: list } };
+    });
   }
 
   async function saveDepartment(id, overridePayload, confirmShared = false) {
@@ -142,11 +174,13 @@ export function AdminHelpDeskPage() {
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     if (!q) return departments;
-    return departments.filter((d) =>
-      [d.code, d.full_name, d.g_block_room, d.stuccan_name, d.stuccan_phone]
+    return departments.filter((d) => {
+      const base = [d.code, d.full_name, d.g_block_room, d.stuccan_name, d.stuccan_phone];
+      const memberFields = (d.contacts || []).flatMap((c) => [c.role, c.name, c.phone]);
+      return [...base, ...memberFields]
         .filter(Boolean)
-        .some((v) => String(v).toLowerCase().includes(q))
-    );
+        .some((v) => String(v).toLowerCase().includes(q));
+    });
   }, [departments, search]);
 
   return (
@@ -156,7 +190,7 @@ export function AdminHelpDeskPage() {
         <GreetingBanner
           kicker="G Block Assignments"
           title="Department Help Desk"
-          subtitle="Assign whole-fest G Block rooms and keep StuCCAN contact details up to date for all clubs."
+          subtitle="Assign whole-fest G Block rooms and manage StuCCAN, committee, and council contacts."
           tone="yellow"
           actions={
             <>
@@ -173,96 +207,48 @@ export function AdminHelpDeskPage() {
         {error && <p className="pearl-error" role="alert">{error}</p>}
         {success && <p className="pearl-success">{success}</p>}
 
-        {/* Shared-room confirmation banner */}
         {confirmPrompt && (
           <section className="pearl-panel ahd-confirm" role="alertdialog" aria-label="Confirm shared room">
             <p className="ahd-confirm-msg">{confirmPrompt.message}</p>
             <div className="ahd-confirm-actions">
-              <button
-                type="button"
-                className="pearl-btn pearl-btn-yellow"
-                onClick={handleConfirmShare}
-              >
+              <button type="button" className="pearl-btn pearl-btn-yellow" onClick={handleConfirmShare}>
                 Confirm sharing
               </button>
-              <button
-                type="button"
-                className="pearl-btn pearl-btn-ghost"
-                onClick={() => setConfirmPrompt(null)}
-              >
+              <button type="button" className="pearl-btn pearl-btn-ghost" onClick={() => setConfirmPrompt(null)}>
                 Cancel
               </button>
             </div>
           </section>
         )}
 
-        {/* Add new department */}
         <section className="pearl-panel">
           <h2 className="dash-section-title">Add department</h2>
           <form onSubmit={(e) => handleCreate(e, false)} className="ahd-new-form">
             <div>
               <label className="pearl-label" htmlFor="new-code">Code</label>
-              <input
-                id="new-code"
-                className="pearl-input"
-                required
-                placeholder="e.g. DoSM"
-                value={newDept.code}
-                onChange={(e) => setNewDept({ ...newDept, code: e.target.value })}
-              />
+              <input id="new-code" className="pearl-input" required placeholder="e.g. DoSM" value={newDept.code} onChange={(e) => setNewDept({ ...newDept, code: e.target.value })} />
             </div>
             <div>
               <label className="pearl-label" htmlFor="new-full">Full name</label>
-              <input
-                id="new-full"
-                className="pearl-input"
-                placeholder="Optional description"
-                value={newDept.fullName}
-                onChange={(e) => setNewDept({ ...newDept, fullName: e.target.value })}
-              />
+              <input id="new-full" className="pearl-input" placeholder="Optional description" value={newDept.fullName} onChange={(e) => setNewDept({ ...newDept, fullName: e.target.value })} />
             </div>
             <div>
               <label className="pearl-label" htmlFor="new-room">G Block room</label>
-              <input
-                id="new-room"
-                className="pearl-input"
-                placeholder="e.g. G-114"
-                value={newDept.gBlockRoom}
-                onChange={(e) => setNewDept({ ...newDept, gBlockRoom: e.target.value })}
-              />
+              <input id="new-room" className="pearl-input" placeholder="e.g. G-114" value={newDept.gBlockRoom} onChange={(e) => setNewDept({ ...newDept, gBlockRoom: e.target.value })} />
             </div>
             <div>
               <label className="pearl-label" htmlFor="new-stuccan">StuCCAN name</label>
-              <input
-                id="new-stuccan"
-                className="pearl-input"
-                placeholder="Contact name"
-                value={newDept.stuccanName}
-                onChange={(e) => setNewDept({ ...newDept, stuccanName: e.target.value })}
-              />
+              <input id="new-stuccan" className="pearl-input" placeholder="Contact name" value={newDept.stuccanName} onChange={(e) => setNewDept({ ...newDept, stuccanName: e.target.value })} />
             </div>
             <div>
               <label className="pearl-label" htmlFor="new-phone">Phone</label>
-              <input
-                id="new-phone"
-                className="pearl-input"
-                placeholder="+91 00000 00000"
-                value={newDept.stuccanPhone}
-                onChange={(e) => setNewDept({ ...newDept, stuccanPhone: e.target.value })}
-              />
+              <input id="new-phone" className="pearl-input" placeholder="+91 00000 00000" value={newDept.stuccanPhone} onChange={(e) => setNewDept({ ...newDept, stuccanPhone: e.target.value })} />
             </div>
             <div>
               <label className="pearl-label" htmlFor="new-club">Link existing club (optional)</label>
-              <select
-                id="new-club"
-                className="pearl-input"
-                value={newDept.clubId}
-                onChange={(e) => setNewDept({ ...newDept, clubId: e.target.value })}
-              >
+              <select id="new-club" className="pearl-input" value={newDept.clubId} onChange={(e) => setNewDept({ ...newDept, clubId: e.target.value })}>
                 <option value="">None</option>
-                {clubs.map((c) => (
-                  <option key={c.id} value={c.id}>{c.name}</option>
-                ))}
+                {clubs.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
               </select>
             </div>
             <div className="ahd-new-submit">
@@ -273,12 +259,11 @@ export function AdminHelpDeskPage() {
           </form>
         </section>
 
-        {/* Search */}
         <section className="pearl-panel ahd-toolbar">
           <input
             type="search"
             className="pearl-input"
-            placeholder="Search departments, rooms, or StuCCAN contacts…"
+            placeholder="Search departments, rooms, roles, or contacts…"
             aria-label="Search departments"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
@@ -288,16 +273,13 @@ export function AdminHelpDeskPage() {
 
         {filtered.length === 0 ? (
           <section className="pearl-panel">
-            <EmptyState
-              icon="?"
-              title="No departments match"
-              body="Clear the search box to view all G Block entries."
-            />
+            <EmptyState icon="?" title="No departments match" body="Clear the search box to view all G Block entries." />
           </section>
         ) : (
           <div className="ahd-list">
             {filtered.map((d) => {
               const draft = drafts[d.id] || {};
+              const hasMulti = (draft.contacts || []).length > 0;
               return (
                 <article key={d.id} className="pearl-panel ahd-card">
                   <div className="ahd-card-head">
@@ -311,7 +293,7 @@ export function AdminHelpDeskPage() {
                     </div>
                   </div>
 
-                  <div className="ahd-fields">
+                  <div className="ahd-room-row">
                     <div>
                       <label className="pearl-label" htmlFor={`room-${d.id}`}>G Block room</label>
                       <input
@@ -322,49 +304,89 @@ export function AdminHelpDeskPage() {
                         onChange={(e) => updateDraft(d.id, 'gBlockRoom', e.target.value)}
                       />
                     </div>
-                    <div>
-                      <label className="pearl-label" htmlFor={`name-${d.id}`}>StuCCAN name</label>
-                      <input
-                        id={`name-${d.id}`}
-                        className="pearl-input"
-                        value={draft.stuccanName || ''}
-                        onChange={(e) => updateDraft(d.id, 'stuccanName', e.target.value)}
-                      />
-                    </div>
-                    <div>
-                      <label className="pearl-label" htmlFor={`phone-${d.id}`}>Phone</label>
-                      <input
-                        id={`phone-${d.id}`}
-                        className="pearl-input"
-                        value={draft.stuccanPhone || ''}
-                        onChange={(e) => updateDraft(d.id, 'stuccanPhone', e.target.value)}
-                      />
-                    </div>
+                    {hasMulti ? (
+                      <div>
+                        <label className="pearl-label" htmlFor={`lbl-${d.id}`}>Group label</label>
+                        <input
+                          id={`lbl-${d.id}`}
+                          className="pearl-input"
+                          value={draft.contactLabel || ''}
+                          onChange={(e) => updateDraft(d.id, 'contactLabel', e.target.value)}
+                        />
+                      </div>
+                    ) : (
+                      <>
+                        <div>
+                          <label className="pearl-label" htmlFor={`name-${d.id}`}>StuCCAN name</label>
+                          <input
+                            id={`name-${d.id}`}
+                            className="pearl-input"
+                            value={draft.stuccanName || ''}
+                            onChange={(e) => updateDraft(d.id, 'stuccanName', e.target.value)}
+                          />
+                        </div>
+                        <div>
+                          <label className="pearl-label" htmlFor={`phone-${d.id}`}>Phone</label>
+                          <input
+                            id={`phone-${d.id}`}
+                            className="pearl-input"
+                            value={draft.stuccanPhone || ''}
+                            onChange={(e) => updateDraft(d.id, 'stuccanPhone', e.target.value)}
+                          />
+                        </div>
+                      </>
+                    )}
                   </div>
 
+                  {hasMulti && (
+                    <div className="ahd-contacts-edit">
+                      {(draft.contacts || []).map((c, idx) => (
+                        <div key={idx} className="ahd-contact-row">
+                          <input
+                            className="pearl-input"
+                            placeholder="Role"
+                            aria-label={`${d.code} contact ${idx + 1} role`}
+                            value={c.role || ''}
+                            onChange={(e) => updateContact(d.id, idx, 'role', e.target.value)}
+                          />
+                          <input
+                            className="pearl-input"
+                            placeholder="Name"
+                            aria-label={`${d.code} contact ${idx + 1} name`}
+                            value={c.name || ''}
+                            onChange={(e) => updateContact(d.id, idx, 'name', e.target.value)}
+                          />
+                          <input
+                            className="pearl-input"
+                            placeholder="Phone"
+                            aria-label={`${d.code} contact ${idx + 1} phone`}
+                            value={c.phone || ''}
+                            onChange={(e) => updateContact(d.id, idx, 'phone', e.target.value)}
+                          />
+                          <button
+                            type="button"
+                            className="pearl-btn pearl-btn-ghost ahd-del-c"
+                            onClick={() => removeContact(d.id, idx)}
+                            aria-label={`Remove contact ${idx + 1}`}
+                          >
+                            ×
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
                   <div className="ahd-actions">
-                    <button
-                      type="button"
-                      className="pearl-btn pearl-btn-secondary ahd-btn"
-                      disabled={busyId === d.id}
-                      onClick={() => saveDepartment(d.id)}
-                    >
+                    <button type="button" className="pearl-btn pearl-btn-secondary ahd-btn" disabled={busyId === d.id} onClick={() => saveDepartment(d.id)}>
                       Save
                     </button>
-                    <button
-                      type="button"
-                      className="pearl-btn pearl-btn-ghost ahd-btn"
-                      disabled={busyId === d.id || !d.g_block_room}
-                      onClick={() => saveDepartment(d.id, { ...draft, gBlockRoom: '' })}
-                    >
+                    <button type="button" className="pearl-btn pearl-btn-ghost ahd-btn" onClick={() => addContact(d.id)}>
+                      + Contact
+                    </button>
+                    <button type="button" className="pearl-btn pearl-btn-ghost ahd-btn" disabled={busyId === d.id || !d.g_block_room} onClick={() => saveDepartment(d.id, { ...draft, gBlockRoom: '' })}>
                       Clear room
                     </button>
-                    <button
-                      type="button"
-                      className="pearl-btn pearl-btn-primary ahd-btn"
-                      disabled={busyId === d.id}
-                      onClick={() => handleDelete(d)}
-                    >
+                    <button type="button" className="pearl-btn pearl-btn-primary ahd-btn" disabled={busyId === d.id} onClick={() => handleDelete(d)}>
                       Remove
                     </button>
                   </div>

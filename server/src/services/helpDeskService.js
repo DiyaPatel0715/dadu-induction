@@ -25,13 +25,25 @@ async function syncRoomSharedFlag(client, normalizedRoom) {
 export async function listHelpDeskDepartments() {
   const res = await query(
     `SELECT d.id, d.code, d.full_name, d.club_id, d.g_block_room,
-            d.stuccan_name, d.stuccan_phone, d.is_shared_room, d.notes,
-            d.updated_at, c.name AS club_name, c.slug AS club_slug
+            d.stuccan_name, d.stuccan_phone, d.contact_label, d.contacts,
+            d.is_shared_room, d.notes, d.updated_at,
+            c.name AS club_name, c.slug AS club_slug
      FROM department_help_desks d
      LEFT JOIN clubs c ON c.id = d.club_id
      ORDER BY d.code ASC`
   );
   return res.rows;
+}
+
+function sanitizeContacts(contacts) {
+  if (!Array.isArray(contacts)) return [];
+  return contacts
+    .map((c) => ({
+      role: String(c.role || '').trim(),
+      name: String(c.name || '').trim(),
+      phone: String(c.phone || '').trim(),
+    }))
+    .filter((c) => c.role || c.name || c.phone);
 }
 
 /** Admin creates a new department help-desk entry with room-sharing guard. */
@@ -42,11 +54,14 @@ export async function createHelpDeskDepartment({
   gBlockRoom = '',
   stuccanName = '',
   stuccanPhone = '',
+  contactLabel = 'StuCCAN Contact',
+  contacts = [],
   notes = '',
   confirmShared = false,
   adminUserId,
 }) {
   const normRoom = normalizeRoom(gBlockRoom);
+  const cleanContacts = sanitizeContacts(contacts);
 
   return withTransaction(async (client) => {
     if (normRoom) {
@@ -68,16 +83,19 @@ export async function createHelpDeskDepartment({
 
     const res = await client.query(
       `INSERT INTO department_help_desks
-         (code, full_name, club_id, g_block_room, stuccan_name, stuccan_phone, is_shared_room, notes, updated_by)
-       VALUES ($1, $2, $3, $4, $5, $6, FALSE, $7, $8)
+         (code, full_name, club_id, g_block_room, stuccan_name, stuccan_phone,
+          contact_label, contacts, is_shared_room, notes, updated_by)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb, FALSE, $9, $10)
        RETURNING *`,
       [
         code.trim(),
         fullName.trim(),
         clubId || null,
         normRoom,
-        stuccanName.trim(),
-        stuccanPhone.trim(),
+        cleanContacts.length > 0 ? '' : stuccanName.trim(),
+        cleanContacts.length > 0 ? '' : stuccanPhone.trim(),
+        (contactLabel || 'StuCCAN Contact').trim(),
+        JSON.stringify(cleanContacts),
         notes.trim(),
         adminUserId,
       ]
@@ -93,7 +111,7 @@ export async function createHelpDeskDepartment({
   });
 }
 
-/** Admin updates a department's room, StuCCAN details, notes, or linked club. */
+/** Admin updates a department's room, StuCCAN / member contacts, notes, or linked club. */
 export async function updateHelpDeskDepartment({
   id,
   code,
@@ -102,6 +120,8 @@ export async function updateHelpDeskDepartment({
   gBlockRoom,
   stuccanName,
   stuccanPhone,
+  contactLabel,
+  contacts,
   notes,
   confirmShared = false,
   adminUserId,
@@ -134,6 +154,11 @@ export async function updateHelpDeskDepartment({
       }
     }
 
+    const nextContacts =
+      contacts !== undefined ? sanitizeContacts(contacts) : existing.contacts || [];
+    const nextLabel =
+      contactLabel !== undefined ? contactLabel.trim() || 'StuCCAN Contact' : existing.contact_label;
+
     await client.query(
       `UPDATE department_help_desks
        SET code = $1,
@@ -142,17 +167,29 @@ export async function updateHelpDeskDepartment({
            g_block_room = $4,
            stuccan_name = $5,
            stuccan_phone = $6,
-           notes = $7,
-           updated_by = $8,
+           contact_label = $7,
+           contacts = $8::jsonb,
+           notes = $9,
+           updated_by = $10,
            updated_at = NOW()
-       WHERE id = $9`,
+       WHERE id = $11`,
       [
         code !== undefined ? code.trim() : existing.code,
         fullName !== undefined ? fullName.trim() : existing.full_name,
         clubId !== undefined ? clubId || null : existing.club_id,
         nextRoom,
-        stuccanName !== undefined ? stuccanName.trim() : existing.stuccan_name,
-        stuccanPhone !== undefined ? stuccanPhone.trim() : existing.stuccan_phone,
+        nextContacts.length > 0
+          ? ''
+          : stuccanName !== undefined
+            ? stuccanName.trim()
+            : existing.stuccan_name,
+        nextContacts.length > 0
+          ? ''
+          : stuccanPhone !== undefined
+            ? stuccanPhone.trim()
+            : existing.stuccan_phone,
+        nextLabel,
+        JSON.stringify(nextContacts),
         notes !== undefined ? notes.trim() : existing.notes,
         adminUserId,
         id,

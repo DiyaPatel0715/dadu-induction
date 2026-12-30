@@ -12,7 +12,7 @@ function telHref(phone) {
 export function HelpDeskPage() {
   const [departments, setDepartments] = useState([]);
   const [search, setSearch] = useState('');
-  const [copiedId, setCopiedId] = useState(null);
+  const [copiedKey, setCopiedKey] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
@@ -26,18 +26,20 @@ export function HelpDeskPage() {
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     if (!q) return departments;
-    return departments.filter((d) =>
-      [d.code, d.full_name, d.g_block_room, d.stuccan_name, d.stuccan_phone]
+    return departments.filter((d) => {
+      const base = [d.code, d.full_name, d.g_block_room, d.stuccan_name, d.stuccan_phone];
+      const memberFields = (d.contacts || []).flatMap((c) => [c.role, c.name, c.phone]);
+      return [...base, ...memberFields]
         .filter(Boolean)
-        .some((v) => String(v).toLowerCase().includes(q))
-    );
+        .some((v) => String(v).toLowerCase().includes(q));
+    });
   }, [departments, search]);
 
-  async function handleCopy(dept) {
+  async function handleCopy(key, phone) {
     try {
-      await navigator.clipboard.writeText(dept.stuccan_phone);
-      setCopiedId(dept.id);
-      window.setTimeout(() => setCopiedId((prev) => (prev === dept.id ? null : prev)), 2000);
+      await navigator.clipboard.writeText(phone);
+      setCopiedKey(key);
+      window.setTimeout(() => setCopiedKey((prev) => (prev === key ? null : prev)), 2000);
     } catch {
       setError('Could not copy phone number on this device.');
     }
@@ -50,7 +52,7 @@ export function HelpDeskPage() {
         <GreetingBanner
           kicker="G Block Directory"
           title="Department Help Desk"
-          subtitle="Whole-fest room assignments and StuCCAN contacts for every department and body."
+          subtitle="Whole-fest room assignments and contacts for every department, committee, and council."
           tone="cyan"
           actions={
             <Link to="/club" className="pearl-btn pearl-btn-ghost">
@@ -68,7 +70,7 @@ export function HelpDeskPage() {
               id="hd-search"
               type="search"
               className="pearl-input"
-              placeholder="Search by department, room, StuCCAN name, or phone…"
+              placeholder="Search by department, room, role, name, or phone…"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
             />
@@ -88,14 +90,15 @@ export function HelpDeskPage() {
             <EmptyState
               icon="?"
               title="No matching departments"
-              body="Try searching by code (like DoRA or LSD), room number, or name."
+              body="Try searching by code (like DoRA, SUC, CRC, or EC), room number, or name."
             />
           </section>
         ) : (
           <div className="hd-grid">
-            {filtered.map((d) => (
-              <article key={d.id} className="pearl-panel hd-card">
-                <div className="hd-card-top">
+            {filtered.map((d) => {
+              const hasMulti = Array.isArray(d.contacts) && d.contacts.length > 0;
+              return (
+                <article key={d.id} className={`pearl-panel hd-card ${hasMulti ? 'hd-card-wide' : ''}`}>
                   <div className="hd-badges">
                     <span className="pearl-chip pearl-chip-yellow">
                       {d.g_block_room ? `G Block · ${d.g_block_room}` : 'Room unassigned'}
@@ -107,35 +110,71 @@ export function HelpDeskPage() {
                       <span className="pearl-chip pearl-chip-cyan">Club</span>
                     )}
                   </div>
-                </div>
 
-                <h2 className="hd-code">{d.code}</h2>
-                {d.full_name && <p className="hd-fullname">{d.full_name}</p>}
+                  <h2 className="hd-code">{d.code}</h2>
+                  {d.full_name && <p className="hd-fullname">{d.full_name}</p>}
 
-                <div className="hd-contact-box">
-                  <span className="pearl-label">StuCCAN Contact</span>
-                  <strong className="hd-name">{d.stuccan_name || 'Not assigned yet'}</strong>
-                  <span className="hd-phone">{d.stuccan_phone || 'No phone listed'}</span>
-                </div>
+                  {hasMulti ? (
+                    <div className="hd-multi-wrap">
+                      <span className="pearl-label">{d.contact_label || 'Contacts'}</span>
+                      <ul className="hd-member-list">
+                        {d.contacts.map((c, idx) => {
+                          const key = `${d.id}-${idx}`;
+                          return (
+                            <li key={key} className="hd-member-row">
+                              <div className="hd-member-info">
+                                {c.role && <span className="hd-member-role">{c.role}</span>}
+                                <strong className="hd-name">{c.name || 'TBA'}</strong>
+                                <span className="hd-phone">{c.phone || 'No phone listed'}</span>
+                              </div>
+                              {c.phone && (
+                                <div className="hd-member-actions">
+                                  <a href={telHref(c.phone)} className="pearl-btn pearl-btn-secondary hd-mini-btn">
+                                    Call
+                                  </a>
+                                  <button
+                                    type="button"
+                                    className="pearl-btn pearl-btn-ghost hd-mini-btn"
+                                    onClick={() => handleCopy(key, c.phone)}
+                                  >
+                                    {copiedKey === key ? 'Copied!' : 'Copy'}
+                                  </button>
+                                </div>
+                              )}
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    </div>
+                  ) : (
+                    <>
+                      <div className="hd-contact-box">
+                        <span className="pearl-label">{d.contact_label || 'StuCCAN Contact'}</span>
+                        <strong className="hd-name">{d.stuccan_name || 'Not assigned yet'}</strong>
+                        <span className="hd-phone">{d.stuccan_phone || 'No phone listed'}</span>
+                      </div>
 
-                {d.notes && <p className="dash-meta">{d.notes}</p>}
+                      {d.stuccan_phone && (
+                        <div className="hd-actions">
+                          <a href={telHref(d.stuccan_phone)} className="pearl-btn pearl-btn-secondary hd-btn">
+                            Call
+                          </a>
+                          <button
+                            type="button"
+                            className="pearl-btn pearl-btn-ghost hd-btn"
+                            onClick={() => handleCopy(d.id, d.stuccan_phone)}
+                          >
+                            {copiedKey === d.id ? 'Copied!' : 'Copy'}
+                          </button>
+                        </div>
+                      )}
+                    </>
+                  )}
 
-                {d.stuccan_phone && (
-                  <div className="hd-actions">
-                    <a href={telHref(d.stuccan_phone)} className="pearl-btn pearl-btn-secondary hd-btn">
-                      Call
-                    </a>
-                    <button
-                      type="button"
-                      className="pearl-btn pearl-btn-ghost hd-btn"
-                      onClick={() => handleCopy(d)}
-                    >
-                      {copiedId === d.id ? 'Copied!' : 'Copy'}
-                    </button>
-                  </div>
-                )}
-              </article>
-            ))}
+                  {d.notes && <p className="dash-meta">{d.notes}</p>}
+                </article>
+              );
+            })}
           </div>
         )}
       </main>

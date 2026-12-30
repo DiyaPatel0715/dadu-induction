@@ -71,10 +71,28 @@
   gap: 0.35rem;
 }
 
-.ahd-fields {
+.ahd-room-row {
   display: grid;
   grid-template-columns: 0.8fr 1.2fr 1fr;
   gap: 0.65rem;
+}
+
+.ahd-contacts-edit {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.ahd-contact-row {
+  display: grid;
+  grid-template-columns: 1fr 1.2fr 1fr auto;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.ahd-del-c {
+  min-height: 44px;
+  width: 44px;
+  padding: 0;
 }
 
 .ahd-actions {
@@ -91,7 +109,8 @@
 
 @media (max-width: 820px) {
   .ahd-new-form,
-  .ahd-fields {
+  .ahd-room-row,
+  .ahd-contact-row {
     grid-template-columns: 1fr;
   }
 }

@@ -682,3 +682,30 @@ ALL STAGE 5 WALLET & QR SECURITY TESTS PASSED (on isolated pearl_fest_test DB).
 - Initial `CREATE DATABASE pearl_fest_test` failed with `42501: permission denied to create database` under the `pearl` DB user. Updated `testStage5Wallet.js` to support `TEST_DATABASE_URL` when provided and otherwise create/drop an isolated PostgreSQL schema (`pearl_test_s5`) inside the same DB with `search_path=pearl_test_s5,public`, explicitly verifying `public.wallet_ledger` row count is identical before (`1`) and after (`1`).
 - Also note: final log line in `runStage5Checks.js` still mentions `pearl_fest_test` wording (minor text only, test itself ran cleanly in `pearl_test_s5`).
 - `vite build` clean (`8.86s`, 150 modules); developer-text sweep returned 0 matches.
+
+---
+
+## Entry 13 — 2026-12-30 16:19 IST
+
+### User Prompt (verbatim)
+> also ec, crc, suc dont have stuccans
+> for suc there is general secretary(gen sec), cultural sec(make and female) and president
+> crc has 5 members
+> ec has 3 members
+
+### Plan
+1. Add `server/src/db/migrations/003_help_desk_contacts.sql` adding `contact_label` and `contacts JSONB` to `department_help_desks`.
+2. Update `server/src/db/seed.js` and existing live PostgreSQL rows so:
+   - `SUC` (`Office Bearers`): President, General Secretary (Gen Sec), Cultural Secretary (Male), Cultural Secretary (Female) — clearly fake demo names/phones.
+   - `CRC` (`Committee Members (5)`): 5 fake demo members.
+   - `EC` (`Commission Members (3)`): 3 fake demo members.
+   - Regular departments keep their single `StuCCAN Contact`.
+3. Update `helpDeskService.js`, `admin/helpDeskRoutes.js`, `HelpDeskPage` (club read-only cards with per-member Call/Copy + search across members), and `AdminHelpDeskPage` (editable multi-contact rows + add/remove contact).
+4. Run migration, update live DB, run `testHelpDesk.js` and `vite build`, commit and push.
+
+### What Changed
+- Added `server/src/db/migrations/003_help_desk_contacts.sql` (applied cleanly).
+- Updated `server/src/services/helpDeskService.js`, `server/src/routes/admin/helpDeskRoutes.js`, and `server/src/db/seed.js`.
+- Updated `client/src/roles/club/pages/HelpDeskPage/{index.jsx,HelpDeskPage.css}` and `client/src/roles/admin/pages/AdminHelpDeskPage/{index.jsx,AdminHelpDeskPage.css}`.
+- Updated live PostgreSQL rows: `SUC` (4 office bearers), `CRC` (5 members), `EC` (3 members); cleared `stuccan_name`/`stuccan_phone` on those 3 bodies.
+- Verified: `vite build` clean (`6.42s`); `testHelpDesk.js` ALL 8 checks PASS.
