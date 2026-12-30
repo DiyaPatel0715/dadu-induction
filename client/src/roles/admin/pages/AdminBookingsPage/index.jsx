@@ -2,19 +2,35 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { apiFetch } from '../../../../shared/api/client.js';
 import { BookingCalendar } from '../../../../shared/components/BookingCalendar.jsx';
+import { BookingListPanel } from '../../../../shared/components/BookingListPanel.jsx';
 import { DiscoBackdrop } from '../../../../shared/components/DiscoBackdrop.jsx';
-import { formatDateIST, formatTimeIST } from '../../../../shared/utils/time.js';
+import { formatTimeIST } from '../../../../shared/utils/time.js';
+import { ManageRoomsSection } from './ManageRoomsSection.jsx';
 import './AdminBookingsPage.css';
+
+function toIstIso(localDateTime) {
+  if (!localDateTime) return '';
+  return localDateTime.length === 16 ? `${localDateTime}:00+05:30` : `${localDateTime}+05:30`;
+}
 
 export function AdminBookingsPage() {
   const [fest, setFest] = useState(null);
   const [venues, setVenues] = useState([]);
+  const [rooms, setRooms] = useState([]);
   const [calBookings, setCalBookings] = useState([]);
   const [allBookings, setAllBookings] = useState([]);
   const [date, setDate] = useState('2027-01-22');
-  const [statusFilter, setStatusFilter] = useState('pending');
   const [reasons, setReasons] = useState({});
   const [selectedBooking, setSelectedBooking] = useState(null);
+
+  const [bookForm, setBookForm] = useState({
+    venueId: '',
+    purpose: '',
+    startLocal: '2027-01-22T14:00',
+    endLocal: '2027-01-22T16:00',
+    headcount: 40,
+    requirements: '',
+  });
 
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
@@ -24,16 +40,23 @@ export function AdminBookingsPage() {
     try {
       const from = `${activeDate}T00:00:00+05:30`;
       const to = `${activeDate}T23:59:59+05:30`;
-      const [fRes, vRes, calRes, allRes] = await Promise.all([
+      const [fRes, vRes, rRes, calRes, allRes] = await Promise.all([
         apiFetch('/fest'),
         apiFetch('/admin/venues'),
+        apiFetch('/admin/rooms'),
         apiFetch(`/admin/bookings?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`),
         apiFetch('/admin/bookings'),
       ]);
       setFest(fRes.fest);
       setVenues(vRes.venues || []);
+      setRooms(rRes.rooms || []);
       setCalBookings(calRes.bookings || []);
       setAllBookings(allRes.bookings || []);
+      setBookForm((prev) =>
+        prev.venueId || !(vRes.venues || []).length
+          ? prev
+          : { ...prev, venueId: vRes.venues[0].id }
+      );
     } catch (err) {
       setError(err.message);
     }
@@ -43,17 +66,43 @@ export function AdminBookingsPage() {
     loadAll(date);
   }, [date, loadAll]);
 
+  async function handleBookDirect(e) {
+    e.preventDefault();
+    setError('');
+    setSuccess('');
+    setBusyId('book');
+    try {
+      const res = await apiFetch('/admin/bookings', {
+        method: 'POST',
+        body: {
+          venueId: bookForm.venueId,
+          purpose: bookForm.purpose,
+          startsAt: toIstIso(bookForm.startLocal),
+          endsAt: toIstIso(bookForm.endLocal),
+          headcount: Number(bookForm.headcount),
+          requirements: bookForm.requirements,
+        },
+      });
+      setSuccess(`Booked and approved: "${res.booking.purpose}".`);
+      setBookForm((prev) => ({ ...prev, purpose: '', requirements: '' }));
+      await loadAll(date);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusyId(null);
+    }
+  }
+
   async function decide(id, decision) {
     setError('');
     setSuccess('');
     setBusyId(id);
     try {
-      const reviewNote = (reasons[id] || '').trim();
       await apiFetch(`/admin/bookings/${id}/decision`, {
         method: 'PATCH',
-        body: { decision, reviewNote },
+        body: { decision, reviewNote: (reasons[id] || '').trim() },
       });
-      setSuccess(`Booking ${decision}.`);
+      setSuccess(decision === 'approved' ? 'Request approved.' : 'Request rejected.');
       setReasons((prev) => ({ ...prev, [id]: '' }));
       await loadAll(date);
     } catch (err) {
@@ -81,10 +130,8 @@ export function AdminBookingsPage() {
     }
   }
 
-  const filtered = allBookings.filter((b) =>
-    statusFilter === 'all' ? true : b.status === statusFilter
-  );
   const pendingCount = allBookings.filter((b) => b.status === 'pending').length;
+  const activeVenue = venues.find((v) => v.id === bookForm.venueId);
 
   return (
     <>
@@ -92,14 +139,17 @@ export function AdminBookingsPage() {
       <main className="pearl-shell abook-page">
         <header className="pearl-panel abook-header">
           <div>
-            <p className="pearl-kicker">Admin Approvals · {pendingCount} pending</p>
-            <h1 className="abook-title">Room Booking Queue</h1>
+            <p className="pearl-kicker">Admin Bookings · {pendingCount} pending</p>
+            <h1 className="abook-title">Rooms &amp; Approvals</h1>
             <p className="pearl-muted abook-sub">
-              Approve or decline room requests. Overlapping times are blocked automatically.
+              Book a room immediately, approve or reject club requests, and manage campus rooms. Overlapping times are blocked automatically.
             </p>
           </div>
           <Link to="/admin" className="pearl-btn pearl-btn-ghost">← Admin Home</Link>
         </header>
+
+        {error && <p className="pearl-error" role="alert">{error}</p>}
+        {success && <p className="pearl-success">{success}</p>}
 
         <BookingCalendar
           venues={venues}
@@ -117,102 +167,155 @@ export function AdminBookingsPage() {
           </section>
         )}
 
-        <section className="pearl-panel abook-queue">
-          <div className="abook-tabs">
-            {['pending', 'approved', 'rejected', 'cancelled', 'all'].map((st) => (
-              <button
-                key={st}
-                type="button"
-                className={`pearl-btn abook-tab ${statusFilter === st ? 'pearl-btn-primary' : 'pearl-btn-ghost'}`}
-                onClick={() => setStatusFilter(st)}
-              >
-                {st}
+        <div className="abook-main-grid">
+          {/* Admin direct "Book a room" (approved immediately!) */}
+          <section className="pearl-panel">
+            <h2 className="dash-section-title">Book a room</h2>
+            <p className="dash-meta abook-hint">
+              Admin bookings are approved immediately. Clashes and over-capacity entries are still blocked.
+            </p>
+            <form onSubmit={handleBookDirect} className="abook-form">
+              <div>
+                <label className="pearl-label" htmlFor="abk-venue">Room</label>
+                <select
+                  id="abk-venue"
+                  className="pearl-input"
+                  required
+                  value={bookForm.venueId}
+                  onChange={(e) => setBookForm({ ...bookForm, venueId: e.target.value })}
+                >
+                  {venues.map((v) => (
+                    <option key={v.id} value={v.id}>
+                      {v.name} (max {v.capacity})
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="pearl-label" htmlFor="abk-purpose">Purpose</label>
+                <input
+                  id="abk-purpose"
+                  className="pearl-input"
+                  required
+                  minLength={3}
+                  placeholder="e.g. Judge Briefing"
+                  value={bookForm.purpose}
+                  onChange={(e) => setBookForm({ ...bookForm, purpose: e.target.value })}
+                />
+              </div>
+              <div className="abook-row">
+                <div>
+                  <label className="pearl-label" htmlFor="abk-start">Start (IST)</label>
+                  <input
+                    id="abk-start"
+                    type="datetime-local"
+                    className="pearl-input"
+                    required
+                    value={bookForm.startLocal}
+                    onChange={(e) => setBookForm({ ...bookForm, startLocal: e.target.value })}
+                  />
+                </div>
+                <div>
+                  <label className="pearl-label" htmlFor="abk-end">End (IST)</label>
+                  <input
+                    id="abk-end"
+                    type="datetime-local"
+                    className="pearl-input"
+                    required
+                    value={bookForm.endLocal}
+                    onChange={(e) => setBookForm({ ...bookForm, endLocal: e.target.value })}
+                  />
+                </div>
+              </div>
+              <div>
+                <label className="pearl-label" htmlFor="abk-head">
+                  Headcount {activeVenue ? `(max ${activeVenue.capacity})` : ''}
+                </label>
+                <input
+                  id="abk-head"
+                  type="number"
+                  min={1}
+                  className="pearl-input"
+                  required
+                  value={bookForm.headcount}
+                  onChange={(e) => setBookForm({ ...bookForm, headcount: e.target.value })}
+                />
+              </div>
+              <div>
+                <label className="pearl-label" htmlFor="abk-req">Requirements</label>
+                <textarea
+                  id="abk-req"
+                  rows={2}
+                  className="pearl-input"
+                  placeholder="Projector, mics, seating…"
+                  value={bookForm.requirements}
+                  onChange={(e) => setBookForm({ ...bookForm, requirements: e.target.value })}
+                />
+              </div>
+              <button type="submit" className="pearl-btn pearl-btn-primary" disabled={busyId === 'book'}>
+                {busyId === 'book' ? 'Booking…' : 'Book a room'}
               </button>
-            ))}
-          </div>
+            </form>
+          </section>
 
-          {error && <p className="pearl-error" role="alert">{error}</p>}
-          {success && <p className="pearl-success">{success}</p>}
-
-          <ul className="abook-list">
-            {filtered.length === 0 ? (
-              <li className="pearl-muted">No {statusFilter === 'all' ? '' : statusFilter} bookings.</li>
-            ) : (
-              filtered.map((b) => (
-                <li key={b.id} className={`abook-item ${b.has_approved_clash && b.status === 'pending' ? 'has-clash' : ''}`}>
-                  <div className="abook-item-head">
-                    <div>
-                      <strong>{b.purpose}</strong>
-                      <p className="pearl-muted abook-meta">
-                        {b.venue_name} · {formatDateIST(b.starts_at)} {formatTimeIST(b.starts_at)}–{formatTimeIST(b.ends_at)} IST · Headcount {b.headcount}/{b.venue_capacity}
-                        {b.club_name ? ` · ${b.club_name}` : ''}
-                      </p>
-                      {b.requirements && <p className="abook-meta">Requirements: {b.requirements}</p>}
-                      {b.review_note && <p className="pearl-muted abook-meta">Note: {b.review_note}</p>}
-                    </div>
-                    <div className="abook-badges">
-                      {b.has_approved_clash && b.status === 'pending' && (
-                        <span className="pearl-chip pearl-chip-pink">Clash</span>
-                      )}
-                      <span
-                        className={`pearl-chip ${
-                          b.status === 'approved'
-                            ? 'pearl-chip-cyan'
-                            : b.status === 'pending'
-                              ? 'pearl-chip-yellow'
-                              : 'pearl-chip-violet'
-                        }`}
-                      >
-                        {b.status}
-                      </span>
-                    </div>
+          {/* All bookings list with live-count tabs, newest first, fixed-height scroll box */}
+          <BookingListPanel
+            title="All bookings"
+            bookings={allBookings}
+            defaultTab="pending"
+            emptyText="No bookings match this status."
+            renderActions={(b) => (
+              <>
+                {b.status === 'pending' && (
+                  <div className="abook-actions">
+                    <input
+                      className="pearl-input abook-reason"
+                      placeholder="Reason / note (required to reject)"
+                      aria-label={`Reason for ${b.purpose}`}
+                      value={reasons[b.id] || ''}
+                      onChange={(e) => setReasons((prev) => ({ ...prev, [b.id]: e.target.value }))}
+                    />
+                    <button
+                      type="button"
+                      className="pearl-btn pearl-btn-secondary abook-sm-btn"
+                      disabled={busyId === b.id}
+                      onClick={() => decide(b.id, 'approved')}
+                    >
+                      Approve
+                    </button>
+                    <button
+                      type="button"
+                      className="pearl-btn pearl-btn-primary abook-sm-btn"
+                      disabled={busyId === b.id}
+                      onClick={() => decide(b.id, 'rejected')}
+                    >
+                      Reject
+                    </button>
                   </div>
-
-                  {b.status === 'pending' && (
-                    <div className="abook-actions">
-                      <input
-                        className="pearl-input abook-reason"
-                        placeholder="Reason / note (required to reject)"
-                        aria-label={`Reason for ${b.purpose}`}
-                        value={reasons[b.id] || ''}
-                        onChange={(e) => setReasons((prev) => ({ ...prev, [b.id]: e.target.value }))}
-                      />
-                      <button
-                        type="button"
-                        className="pearl-btn pearl-btn-secondary"
-                        disabled={busyId === b.id}
-                        onClick={() => decide(b.id, 'approved')}
-                      >
-                        Approve
-                      </button>
-                      <button
-                        type="button"
-                        className="pearl-btn pearl-btn-primary"
-                        disabled={busyId === b.id}
-                        onClick={() => decide(b.id, 'rejected')}
-                      >
-                        Reject
-                      </button>
-                    </div>
-                  )}
-
-                  {b.status === 'approved' && (
-                    <div className="abook-actions">
-                      <button
-                        type="button"
-                        className="pearl-btn pearl-btn-ghost"
-                        disabled={busyId === b.id}
-                        onClick={() => handleCancel(b.id)}
-                      >
-                        Cancel booking
-                      </button>
-                    </div>
-                  )}
-                </li>
-              ))
+                )}
+                {b.status === 'approved' && (
+                  <div className="abook-actions">
+                    <button
+                      type="button"
+                      className="pearl-btn pearl-btn-ghost abook-sm-btn"
+                      disabled={busyId === b.id}
+                      onClick={() => handleCancel(b.id)}
+                    >
+                      Cancel booking
+                    </button>
+                  </div>
+                )}
+              </>
             )}
-          </ul>
-        </section>
+          />
+        </div>
+
+        <ManageRoomsSection
+          rooms={rooms}
+          onChanged={() => loadAll(date)}
+          onError={setError}
+          onSuccess={setSuccess}
+        />
       </main>
     </>
   );

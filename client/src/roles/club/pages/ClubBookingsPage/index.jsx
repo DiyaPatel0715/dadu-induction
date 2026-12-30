@@ -2,9 +2,10 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { apiFetch } from '../../../../shared/api/client.js';
 import { BookingCalendar } from '../../../../shared/components/BookingCalendar.jsx';
+import { BookingListPanel } from '../../../../shared/components/BookingListPanel.jsx';
 import { DiscoBackdrop } from '../../../../shared/components/DiscoBackdrop.jsx';
 import { useAuth } from '../../../../shared/hooks/useAuth.jsx';
-import { formatDateIST, formatTimeIST } from '../../../../shared/utils/time.js';
+import { formatTimeIST } from '../../../../shared/utils/time.js';
 import './ClubBookingsPage.css';
 
 function toIstIso(localDateTime) {
@@ -82,7 +83,7 @@ export function ClubBookingsPage() {
           requirements: form.requirements,
         },
       });
-      setSuccess(`Booking request submitted (${res.booking.status}): "${res.booking.purpose}"`);
+      setSuccess(`Booking request submitted: "${res.booking.purpose}"`);
       if (res.warning) setWarning(res.warning);
       setForm((prev) => ({ ...prev, purpose: '', requirements: '' }));
       await loadAll(date);
@@ -111,7 +112,7 @@ export function ClubBookingsPage() {
       <main className="pearl-shell cbook-page">
         <header className="pearl-panel cbook-header">
           <div>
-            <p className="pearl-kicker">Club Bookings · {user.clubName || 'Admin'}</p>
+            <p className="pearl-kicker">Club Bookings · {user.clubName || 'Club'}</p>
             <h1 className="cbook-title">Room &amp; Auditorium Requests</h1>
             <p className="pearl-muted cbook-sub">
               Pick an open room and time slot. Admins approve requests and double-bookings are prevented automatically.
@@ -130,29 +131,15 @@ export function ClubBookingsPage() {
         />
 
         {selectedBooking && (
-          <div className="pearl-panel cbook-detail">
-            <div className="cbook-detail-top">
-              <div>
-                <strong>{selectedBooking.purpose}</strong>{' '}
-                <span className={`pearl-chip ${selectedBooking.status === 'approved' ? 'pearl-chip-violet' : 'pearl-chip-yellow'}`}>
-                  {selectedBooking.status}
-                </span>
-              </div>
-              <button type="button" className="pearl-btn pearl-btn-ghost" onClick={() => setSelectedBooking(null)}>
-                Close
-              </button>
-            </div>
-            <p className="pearl-muted cbook-meta">
-              {selectedBooking.venue_name} · {formatTimeIST(selectedBooking.starts_at)}–{formatTimeIST(selectedBooking.ends_at)} IST · Headcount {selectedBooking.headcount}
-              {selectedBooking.club_name ? ` · ${selectedBooking.club_name}` : ''}
-            </p>
-            {selectedBooking.requirements && <p className="cbook-meta">Requirements: {selectedBooking.requirements}</p>}
+          <div className="pearl-panel">
+            <strong>{selectedBooking.purpose}</strong> — {selectedBooking.venue_name} ({formatTimeIST(selectedBooking.starts_at)}–{formatTimeIST(selectedBooking.ends_at)} IST, {selectedBooking.status})
+            {selectedBooking.requirements ? ` · Req: ${selectedBooking.requirements}` : ''}
           </div>
         )}
 
         <div className="cbook-grid">
           <section className="pearl-panel">
-            <h2>Request a Room</h2>
+            <h2 className="dash-section-title">Request a room</h2>
             {error && <p className="pearl-error" role="alert">{error}</p>}
             {warning && <p className="cbook-warning" role="status">{warning}</p>}
             {success && <p className="pearl-success">{success}</p>}
@@ -175,7 +162,7 @@ export function ClubBookingsPage() {
                 </select>
               </div>
               <div>
-                <label className="pearl-label" htmlFor="bk-purpose">Purpose / Event Title</label>
+                <label className="pearl-label" htmlFor="bk-purpose">Purpose</label>
                 <input
                   id="bk-purpose"
                   className="pearl-input"
@@ -236,56 +223,30 @@ export function ClubBookingsPage() {
                 />
               </div>
               <button type="submit" className="pearl-btn pearl-btn-primary" disabled={busy}>
-                {busy ? 'Submitting…' : 'Submit Booking Request'}
+                {busy ? 'Submitting…' : 'Request a room'}
               </button>
             </form>
           </section>
 
-          <section className="pearl-panel">
-            <h2>My Club&apos;s Requests ({myBookings.length})</h2>
-            <ul className="cbook-list">
-              {myBookings.length === 0 ? (
-                <li className="pearl-muted">No booking requests yet.</li>
-              ) : (
-                myBookings.map((b) => (
-                  <li key={b.id} className="cbook-item">
-                    <div className="cbook-item-top">
-                      <strong>{b.purpose}</strong>
-                      <span
-                        className={`pearl-chip ${
-                          b.status === 'approved'
-                            ? 'pearl-chip-cyan'
-                            : b.status === 'pending'
-                              ? 'pearl-chip-yellow'
-                              : 'pearl-chip-pink'
-                        }`}
-                      >
-                        {b.status}
-                      </span>
-                    </div>
-                    <p className="pearl-muted cbook-meta">
-                      {b.venue_name} · {formatDateIST(b.starts_at)} {formatTimeIST(b.starts_at)}–{formatTimeIST(b.ends_at)} IST · Cap {b.headcount}
-                    </p>
-                    {b.has_approved_clash && b.status === 'pending' && (
-                      <p className="cbook-clash-tag">⚠ Clashes with an approved booking</p>
-                    )}
-                    {b.review_note && (
-                      <p className="cbook-meta">Admin note: {b.review_note}</p>
-                    )}
-                    {b.status === 'pending' && (
-                      <button
-                        type="button"
-                        className="pearl-btn pearl-btn-ghost cbook-cancel-btn"
-                        onClick={() => handleCancel(b.id)}
-                      >
-                        Cancel request
-                      </button>
-                    )}
-                  </li>
-                ))
-              )}
-            </ul>
-          </section>
+          <BookingListPanel
+            title="My club requests"
+            bookings={myBookings}
+            defaultTab="all"
+            showClub={false}
+            showCapacity={false}
+            emptyText="No room requests match this filter."
+            renderActions={(b) =>
+              b.status === 'pending' ? (
+                <button
+                  type="button"
+                  className="pearl-btn pearl-btn-ghost cbook-cancel-btn"
+                  onClick={() => handleCancel(b.id)}
+                >
+                  Cancel request
+                </button>
+              ) : null
+            }
+          />
         </div>
       </main>
     </>

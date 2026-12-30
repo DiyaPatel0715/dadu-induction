@@ -25,61 +25,26 @@
   font-size: 0.88rem;
 }
 
-.abook-queue {
+.abook-main-grid {
   display: grid;
-  gap: 0.85rem;
+  grid-template-columns: 0.92fr 1.35fr;
+  gap: 1rem;
+  align-items: start;
 }
 
-.abook-tabs {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.4rem;
+.abook-hint {
+  margin: 0.25rem 0 0.85rem;
 }
 
-.abook-tab {
-  min-height: 36px;
-  padding: 0.3rem 0.85rem;
-  font-size: 0.8rem;
-  text-transform: capitalize;
-}
-
-.abook-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
+.abook-form {
   display: grid;
+  gap: 0.75rem;
+}
+
+.abook-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
   gap: 0.65rem;
-}
-
-.abook-item {
-  background: var(--bg-deep);
-  border: 1.5px solid var(--panel-border);
-  border-radius: var(--radius-sm);
-  padding: 0.85rem;
-  display: grid;
-  gap: 0.6rem;
-}
-
-.abook-item.has-clash {
-  border-color: var(--pink);
-}
-
-.abook-item-head {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: flex-start;
-  gap: 0.5rem;
-}
-
-.abook-badges {
-  display: flex;
-  gap: 0.35rem;
-}
-
-.abook-meta {
-  margin: 0.15rem 0 0;
-  font-size: 0.82rem;
 }
 
 .abook-actions {
@@ -91,5 +56,26 @@
 
 .abook-reason {
   flex: 1;
-  min-width: 200px;
+  min-width: 170px;
+  min-height: 38px;
+  padding: 0.35rem 0.65rem;
+  font-size: 0.84rem;
+}
+
+.abook-sm-btn {
+  min-height: 38px;
+  padding: 0.3rem 0.8rem;
+  font-size: 0.82rem;
+}
+
+@media (max-width: 960px) {
+  .abook-main-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 560px) {
+  .abook-row {
+    grid-template-columns: 1fr;
+  }
 }

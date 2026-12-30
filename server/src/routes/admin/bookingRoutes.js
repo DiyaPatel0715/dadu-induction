@@ -2,11 +2,15 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { validate } from '../../middleware/validate.js';
 import {
+  bookRoomByAdmin,
   cancelBooking,
+  createRoom,
   decideBooking,
+  deleteRoomIfUnused,
+  listAllRoomsForAdmin,
   listBookableVenues,
   listBookings,
-  requestBooking,
+  updateRoom,
 } from '../../services/bookingService.js';
 
 const router = Router();
@@ -26,10 +30,60 @@ const createBookingSchema = z.object({
   requirements: z.string().trim().max(500).optional().default(''),
 });
 
+const createRoomSchema = z.object({
+  name: z.string().trim().min(2).max(100),
+  capacity: z.coerce.number().int().min(1).max(50000),
+  svgGroupId: z.string().trim().max(64).optional().nullable().default(null),
+  isBookable: z.boolean().optional().default(true),
+});
+
+const updateRoomSchema = z.object({
+  name: z.string().trim().min(2).max(100).optional(),
+  capacity: z.coerce.number().int().min(1).max(50000).optional(),
+  isActive: z.boolean().optional(),
+});
+
 router.get('/venues', async (_req, res, next) => {
   try {
     const venues = await listBookableVenues();
     res.json({ venues });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Admin room management (new rooms may have no spot on the map)
+router.get('/rooms', async (_req, res, next) => {
+  try {
+    const rooms = await listAllRoomsForAdmin();
+    res.json({ rooms });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post('/rooms', validate(createRoomSchema), async (req, res, next) => {
+  try {
+    const room = await createRoom(req.body);
+    res.status(201).json({ room });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.patch('/rooms/:id', validate(updateRoomSchema), async (req, res, next) => {
+  try {
+    const room = await updateRoom({ id: req.params.id, ...req.body });
+    res.json({ room });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.delete('/rooms/:id', async (req, res, next) => {
+  try {
+    const deleted = await deleteRoomIfUnused(req.params.id);
+    res.json({ deleted });
   } catch (err) {
     next(err);
   }
@@ -49,11 +103,12 @@ router.get('/bookings', async (req, res, next) => {
   }
 });
 
+// Admin direct booking — approved immediately, still refuses clashes & over-capacity
 router.post('/bookings', validate(createBookingSchema), async (req, res, next) => {
   try {
-    const result = await requestBooking({
+    const result = await bookRoomByAdmin({
       ...req.body,
-      requestedBy: req.user.id,
+      adminUserId: req.user.id,
       clubId: req.body.clubId || null,
     });
     res.status(201).json(result);

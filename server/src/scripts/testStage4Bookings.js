@@ -1,12 +1,37 @@
 import assert from 'node:assert/strict';
+import { env } from '../config/env.js';
 import { pool, query } from '../db/pool.js';
-import { decideBooking, requestBooking } from '../services/bookingService.js';
+import {
+  bookRoomByAdmin,
+  createRoom,
+  decideBooking,
+  deleteRoomIfUnused,
+  requestBooking,
+  updateRoom,
+} from '../services/bookingService.js';
 
 const PREFIX = '[TEST-S4]';
+const API_BASE = process.env.API_URL || `http://localhost:${env.port}/api`;
+
+async function apiReq(path, { method = 'GET', body, cookie } = {}) {
+  const res = await fetch(`${API_BASE}${path}`, {
+    method,
+    headers: {
+      Connection: 'close',
+      ...(body ? { 'Content-Type': 'application/json' } : {}),
+      ...(cookie ? { Cookie: cookie } : {}),
+    },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  const setCookie = res.headers.get('set-cookie')?.split(';')[0] || null;
+  const json = await res.json().catch(() => ({}));
+  return { status: res.status, json, cookie: setCookie };
+}
 
 async function cleanup() {
   await query(`DELETE FROM audit_logs WHERE entity_type = 'room_booking' AND meta->>'purpose' LIKE $1`, [`${PREFIX}%`]);
   await query(`DELETE FROM room_bookings WHERE purpose LIKE $1`, [`${PREFIX}%`]);
+  await query(`DELETE FROM venues WHERE name LIKE $1`, [`${PREFIX}%`]);
 }
 
 async function run() {
@@ -17,22 +42,16 @@ async function run() {
   const audiRes = await query(`SELECT id, capacity FROM venues WHERE slug = 'audi' LIMIT 1`);
   const dBlockParentRes = await query(`SELECT id FROM venues WHERE slug = 'd-block' LIMIT 1`);
 
-  assert.ok(adminRes.rows[0], 'admin@pearl.demo not seeded');
-  assert.ok(clubRes.rows[0], 'club@pearl.demo not seeded');
-  assert.ok(audiRes.rows[0], 'venue audi not seeded');
-  assert.ok(dBlockParentRes.rows[0], 'venue d-block not seeded');
-
   const adminId = adminRes.rows[0].id;
   const clubUser = clubRes.rows[0];
   const audi = audiRes.rows[0];
   const dBlockParent = dBlockParentRes.rows[0];
 
-  // Use clean open dates right after the seeded fest window (26–27 Jan 2027)
   const dayA = '2027-01-26';
   const dayB = '2027-01-27';
 
   try {
-    // 1. Non-bookable parent D Block must be rejected
+    // 1. Non-bookable parent D Block
     await assert.rejects(
       () =>
         requestBooking({
@@ -49,7 +68,7 @@ async function run() {
     );
     console.log('[PASS] Non-bookable parent D Block rejected (VENUE_NOT_BOOKABLE)');
 
-    // 2. Headcount above room capacity must be rejected
+    // 2. Headcount above capacity
     await assert.rejects(
       () =>
         requestBooking({
@@ -66,7 +85,7 @@ async function run() {
     );
     console.log(`[PASS] Headcount ${audi.capacity + 1} > capacity ${audi.capacity} rejected (HEADCOUNT_EXCEEDS_CAPACITY)`);
 
-    // 3. End before start must be rejected
+    // 3. End before start
     await assert.rejects(
       () =>
         requestBooking({
@@ -83,7 +102,7 @@ async function run() {
     );
     console.log('[PASS] End time before start time rejected (INVALID_TIME_RANGE)');
 
-    // 4. Past-dated request (before today & outside demo fest window) must be rejected
+    // 4. Past-dated request
     await assert.rejects(
       () =>
         requestBooking({
@@ -100,7 +119,7 @@ async function run() {
     );
     console.log('[PASS] Past-dated request rejected (PAST_DATE_BOOKING)');
 
-    // 5. Reject without reason fails; reject with reason succeeds
+    // 5. Reject requires reason
     const { booking: rejTarget } = await requestBooking({
       venueId: audi.id,
       requestedBy: clubUser.id,
@@ -125,7 +144,7 @@ async function run() {
     assert.equal(rejected.review_note, 'Early morning maintenance');
     console.log('[PASS] Reject requires reason and stores review_note');
 
-    // 6. SIMULTANEOUS overlapping approvals -> exactly 1 approved, 1 rejected with 409 BOOKING_CONFLICT
+    // 6. Simultaneous overlapping approvals
     const { booking: ovA } = await requestBooking({
       venueId: audi.id,
       requestedBy: clubUser.id,
@@ -146,51 +165,39 @@ async function run() {
       headcount: 100,
       requirements: 'Sound system',
     });
-
     const raceResults = await Promise.allSettled([
       decideBooking({ bookingId: ovA.id, decision: 'approved', reviewNote: 'Race A', adminUserId: adminId }),
       decideBooking({ bookingId: ovB.id, decision: 'approved', reviewNote: 'Race B', adminUserId: adminId }),
     ]);
-
     const fulfilled = raceResults.filter((r) => r.status === 'fulfilled');
     const failed = raceResults.filter((r) => r.status === 'rejected');
-    console.log('--- Simultaneous overlapping approval results ---');
-    raceResults.forEach((r, idx) => {
-      if (r.status === 'fulfilled') {
-        console.log(`  Approval ${idx === 0 ? 'A' : 'B'}: FULFILLED -> status=${r.value.status} (${r.value.purpose})`);
-      } else {
-        console.log(`  Approval ${idx === 0 ? 'A' : 'B'}: REJECTED  -> HTTP ${r.reason.status} ${r.reason.code}: ${r.reason.message}`);
-      }
-    });
-    assert.equal(fulfilled.length, 1, 'Expected exactly 1 concurrent approval to win');
-    assert.equal(failed.length, 1, 'Expected exactly 1 concurrent approval to fail');
+    assert.equal(fulfilled.length, 1);
+    assert.equal(failed.length, 1);
     assert.equal(failed[0].reason.code, 'BOOKING_CONFLICT');
-    console.log('[PASS] Simultaneous overlapping approvals: 1 won, 1 blocked by Postgres EXCLUDE (409)');
+    console.log(`[PASS] Simultaneous overlapping approvals: 1 won, 1 rejected (${failed[0].reason.message})`);
 
-    // 7. Back-to-back booking right at the winning booking's end time must SUCCEED
+    // 7. Back-to-back handoff
     const winner = fulfilled[0].value;
-    const b2bStart = winner.ends_at;
-    const b2bEnd = new Date(new Date(winner.ends_at).getTime() + 2 * 3600_000).toISOString();
     const { booking: b2b } = await requestBooking({
       venueId: audi.id,
       requestedBy: clubUser.id,
       clubId: clubUser.club_id,
       purpose: `${PREFIX} Back-to-back`,
-      startsAt: b2bStart,
-      endsAt: b2bEnd,
+      startsAt: winner.ends_at,
+      endsAt: new Date(new Date(winner.ends_at).getTime() + 2 * 3600_000).toISOString(),
       headcount: 80,
       requirements: 'Quick changeover',
     });
     const b2bApproved = await decideBooking({
       bookingId: b2b.id,
       decision: 'approved',
-      reviewNote: 'Back-to-back OK',
+      reviewNote: 'OK',
       adminUserId: adminId,
     });
     assert.equal(b2bApproved.status, 'approved');
-    console.log(`[PASS] Back-to-back booking approved cleanly (${winner.ends_at.toISOString()} handoff)`);
+    console.log('[PASS] Back-to-back booking approved cleanly');
 
-    // 8. Cross-midnight booking: [22:00 D+0, 02:00 D+1) blocks [01:00, 03:00), allows [02:00, 04:00)
+    // 8. Cross-midnight booking
     const { booking: cm } = await requestBooking({
       venueId: audi.id,
       requestedBy: clubUser.id,
@@ -199,15 +206,9 @@ async function run() {
       startsAt: `${dayA}T22:00:00+05:30`,
       endsAt: `${dayB}T02:00:00+05:30`,
       headcount: 150,
-      requirements: 'Overnight crew',
+      requirements: '',
     });
-    const cmApproved = await decideBooking({
-      bookingId: cm.id,
-      decision: 'approved',
-      reviewNote: 'Overnight OK',
-      adminUserId: adminId,
-    });
-    assert.equal(cmApproved.status, 'approved');
+    assert.equal((await decideBooking({ bookingId: cm.id, decision: 'approved', adminUserId: adminId })).status, 'approved');
 
     const { booking: cmOverlap } = await requestBooking({
       venueId: audi.id,
@@ -220,30 +221,141 @@ async function run() {
       requirements: '',
     });
     await assert.rejects(
-      () => decideBooking({ bookingId: cmOverlap.id, decision: 'approved', reviewNote: 'Should fail', adminUserId: adminId }),
+      () => decideBooking({ bookingId: cmOverlap.id, decision: 'approved', adminUserId: adminId }),
       (err) => err.code === 'BOOKING_CONFLICT'
     );
-
     const { booking: cmAfter } = await requestBooking({
       venueId: audi.id,
       requestedBy: clubUser.id,
       clubId: clubUser.club_id,
-      purpose: `${PREFIX} Midnight back-to-back`,
+      purpose: `${PREFIX} Midnight handoff`,
       startsAt: `${dayB}T02:00:00+05:30`,
       endsAt: `${dayB}T04:00:00+05:30`,
       headcount: 60,
       requirements: '',
     });
-    const cmAfterApproved = await decideBooking({
-      bookingId: cmAfter.id,
-      decision: 'approved',
-      reviewNote: 'After midnight handoff OK',
-      adminUserId: adminId,
-    });
-    assert.equal(cmAfterApproved.status, 'approved');
-    console.log('[PASS] Cross-midnight [22:00–02:00) blocked [01:00–03:00) overlap and allowed [02:00–04:00) handoff');
+    assert.equal((await decideBooking({ bookingId: cmAfter.id, decision: 'approved', adminUserId: adminId })).status, 'approved');
+    console.log('[PASS] Cross-midnight [22:00–02:00) blocked [01:00–03:00) and allowed [02:00–04:00)');
 
-    console.log('\nALL STAGE 4 BOOKING TESTS PASSED.');
+    // 9. Admin direct "Book a room" approves immediately, still blocks clashes & capacity
+    const { booking: direct } = await bookRoomByAdmin({
+      venueId: audi.id,
+      adminUserId: adminId,
+      purpose: `${PREFIX} Admin Direct`,
+      startsAt: `${dayB}T10:00:00+05:30`,
+      endsAt: `${dayB}T12:00:00+05:30`,
+      headcount: 100,
+    });
+    assert.equal(direct.status, 'approved');
+    await assert.rejects(
+      () => bookRoomByAdmin({
+        venueId: audi.id,
+        adminUserId: adminId,
+        purpose: `${PREFIX} Admin Direct Clash`,
+        startsAt: `${dayB}T11:00:00+05:30`,
+        endsAt: `${dayB}T13:00:00+05:30`,
+        headcount: 50,
+      }),
+      (err) => err.code === 'BOOKING_CONFLICT'
+    );
+    await assert.rejects(
+      () => bookRoomByAdmin({
+        venueId: audi.id,
+        adminUserId: adminId,
+        purpose: `${PREFIX} Admin Direct Cap`,
+        startsAt: `${dayB}T14:00:00+05:30`,
+        endsAt: `${dayB}T16:00:00+05:30`,
+        headcount: audi.capacity + 10,
+      }),
+      (err) => err.code === 'HEADCOUNT_EXCEEDS_CAPACITY'
+    );
+    console.log('[PASS] Admin direct booking approves immediately and blocks clash & over-capacity');
+
+    // 10. Manage rooms: add room with no map spot, edit name/capacity, deactivate, refuse delete in use
+    const createdRoom = await createRoom({ name: `${PREFIX} Room`, capacity: 30, svgGroupId: null });
+    assert.equal(createdRoom.svg_group_id, null);
+    const updatedRoom = await updateRoom({ id: createdRoom.id, name: `${PREFIX} Room Renamed`, capacity: 45 });
+    assert.equal(updatedRoom.name, `${PREFIX} Room Renamed`);
+    assert.equal(updatedRoom.capacity, 45);
+
+    const { booking: roomBk } = await bookRoomByAdmin({
+      venueId: createdRoom.id,
+      adminUserId: adminId,
+      purpose: `${PREFIX} On New Room`,
+      startsAt: `${dayB}T16:00:00+05:30`,
+      endsAt: `${dayB}T17:00:00+05:30`,
+      headcount: 20,
+    });
+    assert.equal(roomBk.status, 'approved');
+
+    await assert.rejects(
+      () => deleteRoomIfUnused(createdRoom.id),
+      (err) => err.code === 'ROOM_IN_USE'
+    );
+    await updateRoom({ id: createdRoom.id, isActive: false });
+    await assert.rejects(
+      () => bookRoomByAdmin({
+        venueId: createdRoom.id,
+        adminUserId: adminId,
+        purpose: `${PREFIX} On Inactive Room`,
+        startsAt: `${dayB}T18:00:00+05:30`,
+        endsAt: `${dayB}T19:00:00+05:30`,
+        headcount: 10,
+      }),
+      (err) => err.code === 'ROOM_INACTIVE'
+    );
+    console.log('[PASS] Manage rooms: no-map room, edit, refuse delete when in use, deactivate blocks bookings');
+
+    // 11. HTTP permission tests: club CANNOT book directly or manage rooms
+    const clubLogin = await apiReq('/auth/login', {
+      method: 'POST',
+      body: { email: 'club@pearl.demo', password: 'pearl2027' },
+    });
+    assert.equal(clubLogin.status, 200);
+    const cc = clubLogin.cookie;
+
+    assert.equal(
+      (await apiReq('/admin/bookings', {
+        method: 'POST',
+        cookie: cc,
+        body: {
+          venueId: audi.id,
+          purpose: `${PREFIX} Club Escalate`,
+          startsAt: `${dayB}T20:00:00+05:30`,
+          endsAt: `${dayB}T21:00:00+05:30`,
+          headcount: 10,
+        },
+      })).status,
+      403
+    );
+    const forcedReq = await apiReq('/club/bookings', {
+      method: 'POST',
+      cookie: cc,
+      body: {
+        venueId: audi.id,
+        purpose: `${PREFIX} Club Pending Only`,
+        startsAt: `${dayB}T20:00:00+05:30`,
+        endsAt: `${dayB}T21:00:00+05:30`,
+        headcount: 10,
+        status: 'approved', // ignored by server
+      },
+    });
+    assert.equal(forcedReq.status, 201);
+    assert.equal(forcedReq.json.booking.status, 'pending');
+
+    assert.equal((await apiReq('/admin/rooms', { cookie: cc })).status, 403);
+    assert.equal(
+      (await apiReq('/admin/rooms', { method: 'POST', cookie: cc, body: { name: 'Bad', capacity: 10 } })).status,
+      403
+    );
+    assert.equal(
+      (await apiReq(`/admin/rooms/${audi.id}`, { method: 'PATCH', cookie: cc, body: { capacity: 999 } })).status,
+      403
+    );
+    assert.equal((await apiReq(`/admin/rooms/${audi.id}`, { method: 'DELETE', cookie: cc })).status, 403);
+    console.log('[PASS] Club blocked (403) from direct booking & managing rooms; club requests always start pending');
+
+    console.log('\nALL STAGE 4 BOOKING & ROOM MANAGEMENT TESTS PASSED.');
   } finally {
     await cleanup();
     await pool.end();

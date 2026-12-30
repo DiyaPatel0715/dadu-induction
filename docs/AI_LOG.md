@@ -709,3 +709,69 @@ ALL STAGE 5 WALLET & QR SECURITY TESTS PASSED (on isolated pearl_fest_test DB).
 - Updated `client/src/roles/club/pages/HelpDeskPage/{index.jsx,HelpDeskPage.css}` and `client/src/roles/admin/pages/AdminHelpDeskPage/{index.jsx,AdminHelpDeskPage.css}`.
 - Updated live PostgreSQL rows: `SUC` (4 office bearers), `CRC` (5 members), `EC` (3 members); cleared `stuccan_name`/`stuccan_phone` on those 3 bodies.
 - Verified: `vite build` clean (`6.42s`); `testHelpDesk.js` ALL 8 checks PASS.
+
+---
+
+## Entry 14 — 2026-12-30 16:23 IST
+
+### User Prompt (verbatim)
+> Fix room booking for admin and clubs:
+>
+> 1. ADMIN: replace "Request a room" with "Book a room". An admin booking is
+>    approved immediately, but must still be refused if it clashes or exceeds
+>    capacity. Admin keeps approving and rejecting club requests.
+> 2. ADMIN "Manage rooms": add a room, edit its name and capacity, or deactivate
+>    it. A new room may have no spot on the map. Never delete a room that has
+>    bookings or scheduled events.
+> 3. CLUBS keep "Request a room".
+> 4. BOOKING LISTS: tabs with live counts for All, Pending, Approved, Rejected and
+>    Cancelled. Show the list in a fixed-height box with its own scroll bar, so
+>    the page doesn't keep growing. Newest first. Show the rejection reason.
+>    Apply this to the club's "My club requests" and the admin's booking list.
+> 5. It must work at 360px without trapping page scrolling.
+>
+> Enforce permissions on the server. Rerun the booking tests, add tests that a club
+> cannot book directly or manage rooms, commit, push, log it and tell me what to
+> check.
+
+### Plan
+1. Add `server/src/db/migrations/004_venue_active_flag.sql` adding `venues.is_active` and allowing `svg_group_id` to be `NULL` for new rooms with no map spot.
+2. Update `server/src/services/bookingService.js`:
+   - Order `listBookings` newest-first (`created_at DESC, starts_at DESC`).
+   - Filter `listBookableVenues` to `is_bookable = TRUE AND is_active = TRUE`.
+   - Extract `validateBookingSlot` shared between `requestBooking` (club: always `pending`) and new `bookRoomByAdmin` (admin: immediately `approved`, still refuses clashes/capacity/inactive/past).
+   - Add `listAllRoomsForAdmin`, `createRoom`, `updateRoom`, and `deleteRoomIfUnused` (refuses deletion when room has bookings, event sessions, or sub-rooms).
+3. Add `/api/admin/rooms` CRUD and switch `POST /api/admin/bookings` to `bookRoomByAdmin` in `server/src/routes/admin/bookingRoutes.js`.
+4. Build shared `BookingListPanel.{jsx,css}` (tabs with live counts, fixed-height scroll box with `overscroll-behavior: auto` so mobile page scroll is never trapped, newest first, clear rejection reasons) used on both Admin & Club pages.
+5. Add `ManageRoomsSection.{jsx,css}` and **"Book a room"** form on `AdminBookingsPage`; keep **"Request a room"** on `ClubBookingsPage`.
+6. Expand `testStage4Bookings.js` with admin direct booking, room management, and club RBAC HTTP tests (403 on `/admin/bookings` & `/admin/rooms`, club `status: 'approved'` ignored).
+7. Run migration, build, and tests; commit and push.
+
+### What Changed
+- Added `server/src/db/migrations/004_venue_active_flag.sql` (applied cleanly).
+- Updated `server/src/services/bookingService.js` and `server/src/routes/admin/bookingRoutes.js`.
+- Added `client/src/shared/components/BookingListPanel.{jsx,css}`.
+- Added `client/src/roles/admin/pages/AdminBookingsPage/ManageRoomsSection.{jsx,css}`.
+- Updated `AdminBookingsPage/{index.jsx,AdminBookingsPage.css}` and `ClubBookingsPage/index.jsx`.
+- Expanded `server/src/scripts/testStage4Bookings.js`.
+
+### Actual Stage 4 Test Output
+```text
+[PASS] Non-bookable parent D Block rejected (VENUE_NOT_BOOKABLE)
+[PASS] Headcount 601 > capacity 600 rejected (HEADCOUNT_EXCEEDS_CAPACITY)
+[PASS] End time before start time rejected (INVALID_TIME_RANGE)
+[PASS] Past-dated request rejected (PAST_DATE_BOOKING)
+[PASS] Reject requires reason and stores review_note
+[PASS] Simultaneous overlapping approvals: 1 won, 1 rejected (That room is already booked for this time.)
+[PASS] Back-to-back booking approved cleanly
+[PASS] Cross-midnight [22:00–02:00) blocked [01:00–03:00) and allowed [02:00–04:00)
+[PASS] Admin direct booking approves immediately and blocks clash & over-capacity
+[PASS] Manage rooms: no-map room, edit, refuse delete when in use, deactivate blocks bookings
+[PASS] Club blocked (403) from direct booking & managing rooms; club requests always start pending
+
+ALL STAGE 4 BOOKING & ROOM MANAGEMENT TESTS PASSED.
+```
+
+### What Failed / Issues Found & How Fixed
+- Caught a `pg` deprecation warning from running `Promise.all` on 3 queries against the same transaction `client` inside `deleteRoomIfUnused` — converted to sequential `await` calls and re-ran cleanly with zero warnings.
+- `vite build` clean (`4.38s`, 154 modules).
