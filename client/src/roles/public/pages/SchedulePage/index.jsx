@@ -6,6 +6,7 @@ import { DiscoBackdrop } from '../../../../shared/components/DiscoBackdrop.jsx';
 import { EventCard } from '../../../../shared/components/EventCard.jsx';
 import {
   formatCalendarDate,
+  formatConcertRange,
   formatRupees,
   formatSessionRange,
   getIstHourValue,
@@ -243,7 +244,9 @@ export function SchedulePage() {
                           <span className="timeline-bar-title">{s.title}</span>
                           <span className="timeline-bar-time">
                             {s.is_overnight ? 'OVERNIGHT · ' : ''}
-                            {formatSessionRange(s.starts_at, s.ends_at, s.is_overnight)}
+                            {s.is_concert
+                              ? formatConcertRange(s.stage_starts_at || s.starts_at, s.ends_at)
+                              : formatSessionRange(s.starts_at, s.ends_at, s.is_overnight)}
                           </span>
                         </button>
                       );
@@ -314,12 +317,14 @@ export function SchedulePage() {
             </p>
             <p className="pearl-muted modal-meta">
               {formatCalendarDate(dayDates[selected.display_day])} ·{' '}
-              {formatSessionRange(selected.starts_at, selected.ends_at, selected.is_overnight)} ·{' '}
-              {selected.venue_name}
+              {selected.is_concert
+                ? formatConcertRange(selected.stage_starts_at || selected.starts_at, selected.ends_at)
+                : formatSessionRange(selected.starts_at, selected.ends_at, selected.is_overnight)}{' '}
+              · {selected.venue_name}
             </p>
             {selected.is_concert && (
               <p className="pearl-success">
-                Lawns reserved from 18:00 · Stage show starts 21:00.
+                Lawns reserved from 6 PM · Stage show {formatConcertRange(selected.stage_starts_at || selected.starts_at, selected.ends_at)}.
               </p>
             )}
             <p className="modal-desc">{selected.description}</p>

@@ -4,7 +4,7 @@ import { apiFetch } from '../../../../shared/api/client.js';
 import { EmptyState, GreetingBanner } from '../../../../shared/components/DashboardKit.jsx';
 import { DiscoBackdrop } from '../../../../shared/components/DiscoBackdrop.jsx';
 import { ATTENDEE_TABS, RoleTabs } from '../../../../shared/components/RoleTabs.jsx';
-import { formatDateIST, formatSessionRange } from '../../../../shared/utils/time.js';
+import { formatConcertRange, formatDateIST, formatSessionRange } from '../../../../shared/utils/time.js';
 import './MySchedulePage.css';
 
 export function MySchedulePage() {
@@ -98,7 +98,11 @@ export function MySchedulePage() {
                       {s.title}
                     </Link>
                     <p className="dash-meta">
-                      {formatDateIST(s.starts_at)} · {formatSessionRange(s.starts_at, s.ends_at, s.is_overnight)} · {s.venue_name}
+                      {formatDateIST(s.starts_at)} ·{' '}
+                      {s.is_concert
+                        ? formatConcertRange(s.stage_starts_at || s.starts_at, s.ends_at)
+                        : formatSessionRange(s.starts_at, s.ends_at, s.is_overnight)}{' '}
+                      · {s.venue_name}
                     </p>
                   </div>
                   <div className="ms-actions">

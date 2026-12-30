@@ -1,5 +1,5 @@
 import { useScrollReveal } from '../hooks/useScrollEffects.js';
-import { formatRupees, formatSessionRange } from '../utils/time.js';
+import { formatConcertRange, formatRupees, formatSessionRange } from '../utils/time.js';
 import './EventCard.css';
 
 /**
@@ -53,8 +53,10 @@ export function EventCard({ session, event, onSelect, reveal = false }) {
           {clubLabel && <p className="event-card-club">{clubLabel}</p>}
           {session && (
             <p className="event-card-meta">
-              {formatSessionRange(session.starts_at, session.ends_at, session.is_overnight)} ·{' '}
-              {session.venue_name}
+              {session.is_concert
+                ? formatConcertRange(session.stage_starts_at || session.starts_at, session.ends_at)
+                : formatSessionRange(session.starts_at, session.ends_at, session.is_overnight)}{' '}
+              · {session.venue_name}
             </p>
           )}
         </div>

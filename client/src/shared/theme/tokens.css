@@ -34,32 +34,50 @@
 *::before,
 *::after {
   box-sizing: border-box;
-  scrollbar-width: thin;
-  scrollbar-color: #463ea3 #07061b;
 }
 
+/* Purple scroll bars on dark track across Chrome, Edge and Firefox */
+@supports not selector(::-webkit-scrollbar) {
+  html,
+  body,
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: #7b4dff #090720;
+  }
+}
+
+html::-webkit-scrollbar,
+body::-webkit-scrollbar,
 *::-webkit-scrollbar {
-  width: 9px;
-  height: 9px;
+  width: 10px;
+  height: 10px;
 }
 
+html::-webkit-scrollbar-track,
+body::-webkit-scrollbar-track,
 *::-webkit-scrollbar-track {
-  background: #07061b;
+  background: #090720;
   border-radius: 999px;
 }
 
+html::-webkit-scrollbar-thumb,
+body::-webkit-scrollbar-thumb,
 *::-webkit-scrollbar-thumb {
-  background: #463ea3;
-  border: 2px solid #07061b;
+  background: #7b4dff;
+  border: 2px solid #090720;
   border-radius: 999px;
 }
 
+html::-webkit-scrollbar-thumb:hover,
+body::-webkit-scrollbar-thumb:hover,
 *::-webkit-scrollbar-thumb:hover {
-  background: var(--violet);
+  background: #9b75ff;
 }
 
+html::-webkit-scrollbar-corner,
+body::-webkit-scrollbar-corner,
 *::-webkit-scrollbar-corner {
-  background: #07061b;
+  background: #090720;
 }
 
 html {
@@ -279,11 +297,11 @@ a:focus-visible {
   font-size: 0.9rem;
 }
 
-/* Scroll reveal helper — gentle transform + opacity only for 60fps on phones */
+/* Scroll reveal helper — gentle slide/fade that stays readable immediately on slow/fast scroll */
 .pearl-reveal {
-  opacity: 0;
-  transform: translateY(20px);
-  transition: opacity 0.45s ease, transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+  opacity: 0.92;
+  transform: translateY(14px);
+  transition: opacity 0.38s ease-out, transform 0.42s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .pearl-reveal.is-visible {

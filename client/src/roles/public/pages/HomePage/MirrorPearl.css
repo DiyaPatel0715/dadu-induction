@@ -38,7 +38,7 @@
   display: block;
   width: 100%;
   height: auto;
-  filter: drop-shadow(0 0 10px rgba(123, 77, 255, 0.4));
+  filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.45));
 }
 
 .mirror-tile-base {
@@ -53,19 +53,19 @@
   fill-opacity: 0.28;
 }
 
-/* Specular light band tracking mouse/finger position via parent --lx / --ly vars */
+/* Subtle specular light sheen tracking mouse/finger position via parent --lx / --ly vars */
 .mirror-letter-sheen {
   position: absolute;
   inset: 0;
   pointer-events: none;
   background: radial-gradient(
-    circle 72px at var(--lx, 50%) var(--ly, 38%),
-    rgba(255, 255, 255, 0.62),
-    rgba(255, 255, 255, 0.14) 42%,
+    circle 64px at var(--lx, 50%) var(--ly, 38%),
+    rgba(255, 255, 255, 0.28),
+    rgba(255, 255, 255, 0.06) 44%,
     transparent 74%
   );
   mix-blend-mode: screen;
-  opacity: 0.9;
+  opacity: 0.7;
 }
 
 @keyframes letter-bounce {

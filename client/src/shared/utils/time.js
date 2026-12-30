@@ -25,6 +25,28 @@ export function formatTimeIST(isoInstant) {
   }).format(date);
 }
 
+/** Friendly 12-hour IST time for concert copy (e.g. 21:00 -> "9 PM", 00:00 -> "midnight"). */
+export function formatFriendlyTimeIST(isoInstant, { isEnd = false } = {}) {
+  if (!isoInstant) return '';
+  const hhmm = formatTimeIST(isoInstant);
+  const [hStr, mStr] = hhmm.split(':');
+  let h = Number(hStr);
+  const m = Number(mStr);
+  if (h === 24) h = 0;
+  if (h === 0 && m === 0) return 'midnight';
+  if (h === 12 && m === 0) return isEnd ? 'noon' : '12 PM';
+  const period = h >= 12 ? 'PM' : 'AM';
+  const h12 = h % 12 === 0 ? 12 : h % 12;
+  return m === 0 ? `${h12} ${period}` : `${h12}:${String(m).padStart(2, '0')} ${period}`;
+}
+
+/** Friendly concert time range (e.g. "9 PM – midnight"). */
+export function formatConcertRange(stageStartIso, endIso) {
+  const start = stageStartIso ? formatFriendlyTimeIST(stageStartIso) : '9 PM';
+  const end = endIso ? formatFriendlyTimeIST(endIso, { isEnd: true }) : 'midnight';
+  return `${start} – ${end}`;
+}
+
 /** Formats a TIMESTAMPTZ instant as an IST calendar date (never shifts near midnight). */
 export function formatDateIST(isoInstant) {
   if (!isoInstant) return '';

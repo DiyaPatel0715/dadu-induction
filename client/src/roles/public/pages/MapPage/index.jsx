@@ -5,6 +5,7 @@ import { DiscoBackdrop } from '../../../../shared/components/DiscoBackdrop.jsx';
 import {
   formatCalendarDate,
   formatRupees,
+  formatConcertRange,
   formatSessionRange,
   GOOGLE_MAPS_CAMPUS_URL,
 } from '../../../../shared/utils/time.js';
@@ -446,7 +447,9 @@ export function MapPage() {
                                 )}
                               </div>
                               <span className="pearl-muted venue-event-meta">
-                                {formatSessionRange(s.starts_at, s.ends_at, s.is_overnight)}
+                                {s.is_concert
+                                  ? formatConcertRange(s.stage_starts_at || s.starts_at, s.ends_at)
+                                  : formatSessionRange(s.starts_at, s.ends_at, s.is_overnight)}
                                 {selectedId === 'venue-d-block' ? ` · ${s.venue_name}` : ''}
                                 {s.club_name ? ` · ${s.club_name}` : ''}
                               </span>

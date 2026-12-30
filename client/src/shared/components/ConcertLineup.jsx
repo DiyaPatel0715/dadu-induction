@@ -1,9 +1,9 @@
 import { Link } from 'react-router-dom';
-import { formatCalendarDate, formatTimeIST } from '../utils/time.js';
+import { formatCalendarDate, formatConcertRange } from '../utils/time.js';
 import './ConcertLineup.css';
 
 /**
- * Separate Concert Lineup section for Lib Lawns (stage show 21:00–24:00, lawns held from 18:00).
+ * Separate Concert Lineup section for Lib Lawns (stage show 9 PM – midnight, lawns held from 6 PM).
  * Orders Day 1 -> Day 2 -> Day 3 with Day 3 headliner visually LARGEST.
  */
 export function ConcertLineup({ concerts, fest }) {
@@ -19,11 +19,11 @@ export function ConcertLineup({ concerts, fest }) {
 
   return (
     <section id="concerts" className="lineup-section" aria-labelledby="lineup-heading">
-      <div className="lineup-header">
-        <p className="pearl-kicker">Main Stage · Lib Lawns · Show 21:00–24:00</p>
+      <div className="pearl-panel lineup-header">
+        <p className="pearl-kicker">Main Stage · Lib Lawns · 9 PM – midnight</p>
         <h2 id="lineup-heading" className="lineup-title">Concert Lineup</h2>
-        <p className="pearl-muted lineup-sub">
-          Lawns close for soundcheck from 18:00 each evening.
+        <p className="lineup-sub">
+          Lawns close for soundcheck from 6 PM each evening.
         </p>
       </div>
 
@@ -43,11 +43,11 @@ export function ConcertLineup({ concerts, fest }) {
               <span className="pearl-chip pearl-chip-pink">Headliner</span>
             </div>
             <h3 className="lineup-headliner-name">{headliner.title}</h3>
-            <p className="pearl-muted lineup-meta">
+            <p className="lineup-meta">
               {dayDateMap[headliner.display_day]
                 ? `${formatCalendarDate(dayDateMap[headliner.display_day])} · `
                 : ''}
-              Stage {formatTimeIST(headliner.stage_starts_at || headliner.starts_at)}–24:00 · Lib Lawns
+              {formatConcertRange(headliner.stage_starts_at || headliner.starts_at, headliner.ends_at)} · Lib Lawns
             </p>
             <p className="lineup-desc">{headliner.description}</p>
             <Link to="/map?venue=venue-stage" className="pearl-btn pearl-btn-yellow">
@@ -74,11 +74,11 @@ export function ConcertLineup({ concerts, fest }) {
                 )}
               </div>
               <h3 className="lineup-card-name">{c.title}</h3>
-              <p className="pearl-muted lineup-meta">
+              <p className="lineup-meta">
                 {dayDateMap[c.display_day]
                   ? `${formatCalendarDate(dayDateMap[c.display_day])} · `
                   : ''}
-                {formatTimeIST(c.stage_starts_at || c.starts_at)}–24:00
+                {formatConcertRange(c.stage_starts_at || c.starts_at, c.ends_at)}
               </p>
               <Link to="/map?venue=venue-stage" className="lineup-link">
                 Lib Lawns Stage →

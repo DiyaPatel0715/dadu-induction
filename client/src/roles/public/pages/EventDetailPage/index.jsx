@@ -4,7 +4,7 @@ import { Link, useParams } from 'react-router-dom';
 import { apiFetch } from '../../../../shared/api/client.js';
 import { DiscoBackdrop } from '../../../../shared/components/DiscoBackdrop.jsx';
 import { useAuth } from '../../../../shared/hooks/useAuth.jsx';
-import { formatDateIST, formatRupees, formatSessionRange } from '../../../../shared/utils/time.js';
+import { formatConcertRange, formatDateIST, formatRupees, formatSessionRange } from '../../../../shared/utils/time.js';
 import './EventDetailPage.css';
 
 export function EventDetailPage() {
@@ -368,7 +368,10 @@ export function EventDetailPage() {
                         </div>
                         <strong>{s.venue_name}</strong>
                         <p className="dash-meta">
-                          {formatDateIST(s.starts_at)} · {formatSessionRange(s.starts_at, s.ends_at, s.is_overnight)}
+                          {formatDateIST(s.starts_at)} ·{' '}
+                          {event.is_concert
+                            ? formatConcertRange(s.stage_starts_at || s.starts_at, s.ends_at)
+                            : formatSessionRange(s.starts_at, s.ends_at, s.is_overnight)}
                         </p>
                       </div>
                       <div className="ed-sess-actions">

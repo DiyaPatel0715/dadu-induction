@@ -945,3 +945,43 @@ ALL STAGE 3 REGISTRATION, CHECK-IN, CLASH & RBAC TESTS PASSED.
 - Increased mirrorball canvas height slightly (`190 → 204` desktop, `142 → 152` phone) and aligned beam origin Y (`114`/`84`) with exact ball center so the soft outer halo never clips at the bottom edge.
 - Verified zero leftover references to `Tap ball`, `spinPulse`, `MirrorballIcon`, `spinTimer`, or `handleSpin` in `HomePage/`.
 - `npm.cmd --prefix client run build` passed cleanly (`168 modules`, `dist/assets/index-CVq4bp0R.css 53.38 kB`, `dist/assets/index-XRBW5Yu3.js 492.63 kB`, `8.56s`).
+
+## Entry 19 — 2026-12-30 17:02 IST
+
+### User Prompt (verbatim)
+> Opening page polish. Do NOT change the mirrorball; I like it.
+>
+> 1. Remove the two swirls and the disc. Replace them with a few subtle, elegant
+>    elements: a soft dance-floor grid fading into the distance, slim light beams
+>    and small drifting sparkles. Keep it uncluttered.
+> 2. Dim the glowing light spots around the PEARL letters so the letters are crisp.
+> 3. Below the hero, the background is bland and text is hard to read. Put text on
+>    solid or nearly solid backgrounds with strong contrast and clear spacing. Add
+>    flowing neon ribbon "swishes" between sections and smooth slide/fade reveals
+>    on scroll. Effects stay behind the text and never make it wait to be readable.
+> 4. Scroll bars on EVERY page and scrolling box, for all roles, must be purple on
+>    a dark track, including in Chrome, Edge and Firefox.
+> 5. Replace "Show 21:00–24:00" with "9 PM – midnight", and use the same clear time
+>    style wherever concert times appear.
+>
+> No fast flashing. Keep it smooth at 360px, respect reduced motion and keep the
+> footer. Commit, push, log it and tell me what to check.
+
+### Plan
+1. Leave `DiscoMirrorball.jsx` and `DiscoMirrorball.css` completely untouched.
+2. Replace the two `NeonSpiral`s and `ReflectiveCd` in `HomePage` with a subtle perspective dance-floor grid fading into the horizon, slim flanking light beams, and sparse slow-drifting sparkles.
+3. Dim `.hero-pointer-glow`, remove bright bloom around `.hero-plate`, and soften `.mirror-letter-svg` drop-shadow + `.mirror-letter-sheen` hotspot so `PEARL` letters stay razor-sharp.
+4. Add `.home-below-bg` rich dark gradient with flowing SVG neon ribbon swishes strictly behind text between sections, wrap section headers and copy in high-contrast solid/near-solid bands (`rgba(19, 17, 56, 0.97)` with `#f0edff` body copy), and make `.home-reveal` / `.pearl-reveal` start readable immediately (`opacity: 0.92`, gentle 14px slide) so text never waits to appear.
+5. Upgrade global scrollbars in `tokens.css` to vibrant purple (`#7b4dff`, hover `#9b75ff`) on a dark track (`#090720`), using `@supports not selector(::-webkit-scrollbar)` for Firefox so Chrome and Edge render the full purple `::-webkit-scrollbar` styles everywhere.
+6. Add `formatFriendlyTimeIST` and `formatConcertRange` in `time.js` and update concert time displays across `ConcertLineup`, `SchedulePage`, `EventCard`, `MapPage`, `EventDetailPage`, and `MySchedulePage` to `"9 PM – midnight"` / `"6 PM"`.
+
+### What Changed
+- Updated `HomePage/index.jsx`, `HomePage/HomePage.css`, and `HomePage/MirrorPearl.css` (mirrorball files untouched).
+- Updated `shared/theme/tokens.css`, `shared/hooks/useScrollEffects.js`, and `shared/utils/time.js`.
+- Updated `shared/components/ConcertLineup.{jsx,css}`, `shared/components/EventCard.jsx`, `SchedulePage/index.jsx`, `MapPage/index.jsx`, `EventDetailPage/index.jsx`, and `MySchedulePage/index.jsx`.
+
+### What Failed / Issues Found & How Fixed
+- Caught three additional concert time sites outside the home page (`MapPage`, `EventDetailPage`, `MySchedulePage`) displaying raw `18:00 – 24:00`; updated all three to use `formatConcertRange`.
+- Fixed Chromium 121+ scrollbar override issue by wrapping Firefox's `scrollbar-width`/`scrollbar-color` inside `@supports not selector(::-webkit-scrollbar)` so Chrome/Edge render the rich purple `#7b4dff` thumb on `#090720`.
+- Verified `DiscoMirrorball.{jsx,css}` were untouched via `git status --short`.
+- Rebuilt client cleanly with `npm.cmd --prefix client run build` (`168 modules`, zero errors).

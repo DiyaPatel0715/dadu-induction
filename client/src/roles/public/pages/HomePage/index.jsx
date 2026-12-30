@@ -2,12 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { apiFetch } from '../../../../shared/api/client.js';
 import { ConcertLineup } from '../../../../shared/components/ConcertLineup.jsx';
-import {
-  NeonSpiral,
-  ReflectiveCd,
-} from '../../../../shared/components/DiscoMotifs.jsx';
 import { EventCard } from '../../../../shared/components/EventCard.jsx';
-import { useScrollProgress } from '../../../../shared/hooks/useScrollEffects.js';
+import { useScrollReveal } from '../../../../shared/hooks/useScrollEffects.js';
 import { useTabVisible } from '../../../../shared/hooks/useTabVisible.js';
 import {
   formatCalendarDate,
@@ -17,6 +13,55 @@ import { useHeroDiscoCanvas } from './DiscoMirrorball.jsx';
 import { FestCountdown } from './FestCountdown.jsx';
 import { MirrorPearl } from './MirrorPearl.jsx';
 import './HomePage.css';
+
+const HERO_SPARKLES = [
+  { top: '16%', left: '12%', size: 4, delay: '0s', dur: '7s', color: '#E8ECFF' },
+  { top: '24%', left: '84%', size: 5, delay: '1.4s', dur: '8.2s', color: '#35E6FF' },
+  { top: '38%', left: '8%', size: 3, delay: '2.6s', dur: '6.8s', color: '#FF4FB8' },
+  { top: '44%', left: '91%', size: 4, delay: '0.8s', dur: '9s', color: '#FFD84D' },
+  { top: '62%', left: '16%', size: 3, delay: '3.2s', dur: '7.6s', color: '#B99EFF' },
+  { top: '68%', left: '82%', size: 4, delay: '2.1s', dur: '8.6s', color: '#E8ECFF' },
+  { top: '76%', left: '34%', size: 3, delay: '4.1s', dur: '7.4s', color: '#35E6FF' },
+  { top: '79%', left: '67%', size: 3, delay: '1.1s', dur: '8.4s', color: '#FF4FB8' },
+  { top: '20%', left: '30%', size: 3, delay: '2.9s', dur: '9.2s', color: '#FFD84D' },
+  { top: '18%', left: '69%', size: 3, delay: '0.4s', dur: '7.8s', color: '#B99EFF' },
+];
+
+function SectionReveal({ children, className = '' }) {
+  const [ref, visible] = useScrollReveal();
+  return (
+    <div ref={ref} className={`home-reveal ${visible ? 'is-visible' : ''} ${className}`}>
+      {children}
+    </div>
+  );
+}
+
+function RibbonSwish({ variant = 'a' }) {
+  return (
+    <div className={`home-ribbon home-ribbon-${variant}`} aria-hidden="true">
+      <svg viewBox="0 0 1200 96" preserveAspectRatio="none" className="home-ribbon-svg">
+        {variant === 'a' && (
+          <>
+            <path d="M-20,58 C220,10 460,92 740,42 C960,4 1100,56 1220,30" className="rib-pink" />
+            <path d="M-20,70 C260,30 500,82 780,52 C980,30 1120,72 1220,48" className="rib-cyan" />
+          </>
+        )}
+        {variant === 'b' && (
+          <>
+            <path d="M-20,34 C240,84 480,14 760,58 C980,92 1100,24 1220,46" className="rib-violet" />
+            <path d="M-20,50 C200,72 440,26 720,66 C940,94 1100,44 1220,60" className="rib-yellow" />
+          </>
+        )}
+        {variant === 'c' && (
+          <>
+            <path d="M-20,62 C260,22 520,86 800,34 C990,6 1120,60 1220,40" className="rib-cyan" />
+            <path d="M-20,44 C220,78 490,18 760,56 C960,82 1100,34 1220,52" className="rib-pink" />
+          </>
+        )}
+      </svg>
+    </div>
+  );
+}
 
 export function HomePage() {
   const [fest, setFest] = useState(null);
@@ -30,7 +75,6 @@ export function HomePage() {
   const flecksCanvasRef = useRef(null);
   const pointerRaf = useRef(0);
 
-  const progress = useScrollProgress(580);
   const tabVisible = useTabVisible();
   const navigate = useNavigate();
 
@@ -88,12 +132,6 @@ export function HomePage() {
     }
   }
 
-  // Scroll-driven GPU-only transforms (disabled automatically when reduced-motion is on)
-  const ballRotate = (progress * 16).toFixed(1);
-  const cdLeftY = Math.round(progress * -48);
-  const cdRightY = Math.round(progress * 52);
-  const spiralRotate = (progress * 60).toFixed(1);
-
   return (
     <main className="home-root">
       {/* Interactive disco opening screen */}
@@ -105,35 +143,43 @@ export function HomePage() {
         onPointerLeave={handlePointerLeave}
         onTouchMove={handleTouchMove}
       >
+        {/* Subtle dance-floor perspective grid fading into the distance */}
+        <div className="hero-floor-grid" aria-hidden="true" />
+
+        {/* Slim ambient light beams flanking the hero */}
+        <div className="hero-slim-beams" aria-hidden="true">
+          <span className="slim-beam slim-beam-1" />
+          <span className="slim-beam slim-beam-2" />
+          <span className="slim-beam slim-beam-3" />
+          <span className="slim-beam slim-beam-4" />
+        </div>
+
+        {/* Small slow-drifting sparkles */}
+        <div className="hero-sparkles" aria-hidden="true">
+          {HERO_SPARKLES.map((s, idx) => (
+            <span
+              key={idx}
+              className="hero-sparkle"
+              style={{
+                top: s.top,
+                left: s.left,
+                width: `${s.size}px`,
+                height: `${s.size}px`,
+                backgroundColor: s.color,
+                animationDelay: s.delay,
+                animationDuration: s.dur,
+              }}
+            />
+          ))}
+        </div>
+
         {/* Faint volumetric beams radiated behind the PEARL panel */}
         <canvas ref={beamsCanvasRef} className="hero-beams-canvas" aria-hidden="true" />
 
-        {/* Cursor / finger glow behind panel */}
+        {/* Very subtle cursor / finger glow behind panel */}
         <div className="hero-pointer-glow" aria-hidden="true" />
 
-        <div
-          className="hero-decor hero-cd-left"
-          style={{ transform: `translate3d(0, ${cdLeftY}px, 0) rotate(${ballRotate}deg)` }}
-          aria-hidden="true"
-        >
-          <ReflectiveCd size={118} />
-        </div>
-        <div
-          className="hero-decor hero-spiral-right"
-          style={{ transform: `translate3d(0, ${cdRightY}px, 0) rotate(${spiralRotate}deg)` }}
-          aria-hidden="true"
-        >
-          <NeonSpiral size={150} color="#FF4FB8" />
-        </div>
-        <div
-          className="hero-decor hero-spiral-left"
-          style={{ transform: `translate3d(0, ${cdRightY * 0.5}px, 0) rotate(-${spiralRotate}deg)` }}
-          aria-hidden="true"
-        >
-          <NeonSpiral size={110} color="#35E6FF" />
-        </div>
-
-        {/* Continuous slow-turning 3D hanging mirrorball */}
+        {/* Continuous slow-turning 3D hanging mirrorball (untouched) */}
         <div className="hero-mirrorball-wrap" aria-hidden="true">
           <canvas ref={ballCanvasRef} className="hero-mirrorball-canvas" />
         </div>
@@ -175,69 +221,86 @@ export function HomePage() {
         </div>
       </section>
 
-      <div className="pearl-shell home-sections">
-        {announcements.length > 0 && (
-          <section className="pearl-panel ann-strip" aria-label="Announcements">
-            <p className="pearl-kicker">Latest Updates</p>
-            <div className="ann-grid">
-              {announcements.map((a) => (
-                <article key={a.id} className={`ann-item ann-${a.severity}`}>
-                  <h2 className="ann-title">{a.title}</h2>
-                  <p className="ann-body">{a.body}</p>
-                </article>
-              ))}
-            </div>
-          </section>
-        )}
+      <div className="home-below-bg">
+        <div className="pearl-shell home-sections">
+          {announcements.length > 0 && (
+            <SectionReveal>
+              <section className="pearl-panel home-solid-band ann-strip" aria-label="Announcements">
+                <p className="pearl-kicker">Latest Updates</p>
+                <div className="ann-grid">
+                  {announcements.map((a) => (
+                    <article key={a.id} className={`ann-item ann-${a.severity}`}>
+                      <h2 className="ann-title">{a.title}</h2>
+                      <p className="ann-body">{a.body}</p>
+                    </article>
+                  ))}
+                </div>
+              </section>
+            </SectionReveal>
+          )}
 
-        <ConcertLineup concerts={concerts} fest={fest} />
+          <RibbonSwish variant="a" />
 
-        {events.length > 0 && (
-          <section aria-labelledby="spotlight-heading" className="spotlight-section">
-            <div className="spotlight-head">
+          <SectionReveal>
+            <ConcertLineup concerts={concerts} fest={fest} />
+          </SectionReveal>
+
+          {events.length > 0 && (
+            <>
+              <RibbonSwish variant="b" />
+              <SectionReveal>
+                <section aria-labelledby="spotlight-heading" className="spotlight-section">
+                  <div className="pearl-panel home-solid-band spotlight-head">
+                    <div>
+                      <p className="pearl-kicker">Across Campus · 19 Clubs &amp; Depts</p>
+                      <h2 id="spotlight-heading" className="spotlight-title">Event Spotlights</h2>
+                    </div>
+                    <Link to="/schedule" className="pearl-btn pearl-btn-ghost">
+                      Full Schedule →
+                    </Link>
+                  </div>
+                  <div className="spotlight-grid">
+                    {events.map((ev) => (
+                      <EventCard
+                        key={ev.id}
+                        event={ev}
+                        reveal
+                        onSelect={() => navigate(`/schedule?club=${ev.club_slug || ''}`)}
+                      />
+                    ))}
+                  </div>
+                </section>
+              </SectionReveal>
+            </>
+          )}
+
+          <RibbonSwish variant="c" />
+
+          <SectionReveal>
+            <section className="pearl-panel home-solid-band map-teaser">
               <div>
-                <p className="pearl-kicker">Across Campus · 19 Clubs &amp; Depts</p>
-                <h2 id="spotlight-heading" className="spotlight-title">Event Spotlights</h2>
+                <p className="pearl-kicker">Not to scale · Keyboard &amp; Touch Friendly</p>
+                <h2 className="map-teaser-title">Find every stage, block &amp; food stall</h2>
+                <p className="home-high-contrast-copy map-teaser-copy">
+                  Tap any venue on the interactive PEARL map to see events by day, or tap any of the 6 food stalls for menus and ₹ prices.
+                </p>
               </div>
-              <Link to="/schedule" className="pearl-btn pearl-btn-ghost">
-                Full Schedule →
-              </Link>
-            </div>
-            <div className="spotlight-grid">
-              {events.map((ev) => (
-                <EventCard
-                  key={ev.id}
-                  event={ev}
-                  reveal
-                  onSelect={() => navigate(`/schedule?club=${ev.club_slug || ''}`)}
-                />
-              ))}
-            </div>
-          </section>
-        )}
-
-        <section className="pearl-panel map-teaser">
-          <div>
-            <p className="pearl-kicker">Not to scale · Keyboard &amp; Touch Friendly</p>
-            <h2 className="map-teaser-title">Find every stage, block &amp; food stall</h2>
-            <p className="pearl-muted map-teaser-copy">
-              Tap any venue on the interactive PEARL map to see events by day, or tap any of the 6 food stalls for menus and ₹ prices.
-            </p>
-          </div>
-          <div className="map-teaser-actions">
-            <Link to="/map" className="pearl-btn pearl-btn-yellow">
-              Open Campus Map
-            </Link>
-            <a
-              href={GOOGLE_MAPS_CAMPUS_URL}
-              target="_blank"
-              rel="noreferrer"
-              className="pearl-btn pearl-btn-ghost"
-            >
-              Directions ↗
-            </a>
-          </div>
-        </section>
+              <div className="map-teaser-actions">
+                <Link to="/map" className="pearl-btn pearl-btn-yellow">
+                  Open Campus Map
+                </Link>
+                <a
+                  href={GOOGLE_MAPS_CAMPUS_URL}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="pearl-btn pearl-btn-ghost"
+                >
+                  Directions ↗
+                </a>
+              </div>
+            </section>
+          </SectionReveal>
+        </div>
       </div>
     </main>
   );
