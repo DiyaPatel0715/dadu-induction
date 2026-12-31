@@ -37,6 +37,8 @@ export function VendorHomePage() {
   // Inline edit state for a single item at a time
   const [editingId, setEditingId] = useState(null);
   const [editDraft, setEditDraft] = useState({ name: '', priceRupees: '' });
+  // Custom wait-time drafts keyed by item id
+  const [waitDrafts, setWaitDrafts] = useState({});
 
   const loadAll = useCallback(async () => {
     try {
@@ -95,6 +97,37 @@ export function VendorHomePage() {
         body: { isAvailable: !item.is_available },
       });
       setSuccess(`${item.name} marked ${!item.is_available ? 'available' : 'sold out'}.`);
+      await loadAll();
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function setWaitTime(item, minutesOrNull) {
+    setError('');
+    setSuccess('');
+    setBusyId(`wait-${item.id}`);
+    try {
+      const val =
+        minutesOrNull === null || minutesOrNull === ''
+          ? null
+          : Math.max(0, Math.min(120, Math.round(Number(minutesOrNull))));
+      if (val !== null && Number.isNaN(val)) {
+        setError('Enter a whole number between 0 and 120 minutes.');
+        return;
+      }
+      await apiFetch(`/vendor/menu/${item.id}/wait`, {
+        method: 'PATCH',
+        body: { estimatedWaitMin: val },
+      });
+      setWaitDrafts((prev) => ({ ...prev, [item.id]: '' }));
+      setSuccess(
+        val === null
+          ? `Cleared wait time for ${item.name}.`
+          : `Set wait time for ${item.name} to about ${val} min.`
+      );
       await loadAll();
     } catch (err) {
       setError(err.message);
@@ -372,6 +405,61 @@ export function VendorHomePage() {
                                   >
                                     {item.is_available ? 'Available' : 'Sold out'}
                                   </button>
+                                </div>
+
+                                <div className="vendor-wait-row" aria-label={`Estimated wait for ${item.name}`}>
+                                  <span className="dash-meta vendor-wait-label">
+                                    Est. wait:{' '}
+                                    {item.estimated_wait_min !== null && item.estimated_wait_min !== undefined
+                                      ? `${item.estimated_wait_min} min`
+                                      : 'Not set'}
+                                    {item.wait_updated_at
+                                      ? ` · Updated ${formatTimeIST(item.wait_updated_at)} IST`
+                                      : ''}
+                                  </span>
+                                  <div className="vendor-wait-controls">
+                                    {[5, 10, 15, 30].map((m) => (
+                                      <button
+                                        key={m}
+                                        type="button"
+                                        className={`pearl-btn vendor-wait-chip ${item.estimated_wait_min === m ? 'pearl-btn-yellow' : 'pearl-btn-ghost'}`}
+                                        disabled={busyId === `wait-${item.id}`}
+                                        onClick={() => setWaitTime(item, m)}
+                                      >
+                                        {m}m
+                                      </button>
+                                    ))}
+                                    <input
+                                      type="number"
+                                      min={0}
+                                      max={120}
+                                      className="pearl-input vendor-wait-input"
+                                      placeholder="min"
+                                      aria-label={`Custom wait minutes for ${item.name}`}
+                                      value={waitDrafts[item.id] ?? ''}
+                                      onChange={(e) =>
+                                        setWaitDrafts((prev) => ({ ...prev, [item.id]: e.target.value }))
+                                      }
+                                    />
+                                    <button
+                                      type="button"
+                                      className="pearl-btn pearl-btn-secondary vendor-wait-chip"
+                                      disabled={busyId === `wait-${item.id}` || (waitDrafts[item.id] ?? '') === ''}
+                                      onClick={() => setWaitTime(item, waitDrafts[item.id])}
+                                    >
+                                      Set
+                                    </button>
+                                    {item.estimated_wait_min !== null && item.estimated_wait_min !== undefined && (
+                                      <button
+                                        type="button"
+                                        className="pearl-btn pearl-btn-ghost vendor-wait-chip"
+                                        disabled={busyId === `wait-${item.id}`}
+                                        onClick={() => setWaitTime(item, null)}
+                                      >
+                                        Clear
+                                      </button>
+                                    )}
+                                  </div>
                                 </div>
                               </>
                             )}

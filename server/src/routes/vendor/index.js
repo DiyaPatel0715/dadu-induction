@@ -4,6 +4,7 @@ import { query } from '../../db/pool.js';
 import { HttpError, requireAuth, requireRole } from '../../middleware/auth.js';
 import { validate } from '../../middleware/validate.js';
 import { serializeUser } from '../../services/authService.js';
+import { liveBus } from '../../services/eventBus.js';
 import redeemRoutes from './redeemRoutes.js';
 
 const router = Router();
@@ -12,6 +13,9 @@ router.use(requireAuth, requireRole('vendor', 'admin'));
 
 const stallStatusSchema = z.object({ isOpen: z.boolean() });
 const itemAvailSchema = z.object({ isAvailable: z.boolean() });
+const itemWaitSchema = z.object({
+  estimatedWaitMin: z.union([z.null(), z.coerce.number().int().min(0).max(120)]),
+});
 const addItemSchema = z.object({
   name: z.string().trim().min(2).max(120),
   priceRupees: z.coerce.number().positive().max(10000),
@@ -80,7 +84,8 @@ router.get('/stalls', async (req, res, next) => {
     }
 
     const itemsRes = await query(
-      `SELECT id, stall_id, name, price_paise, is_available, sort_order
+      `SELECT id, stall_id, name, price_paise, is_available, sort_order,
+              estimated_wait_min, wait_updated_at
        FROM menu_items WHERE stall_id = ANY($1::uuid[])
        ORDER BY sort_order, name`,
       [stallIds]
@@ -254,6 +259,7 @@ router.patch('/stalls/:stallId/status', validate(stallStatusSchema), async (req,
       'UPDATE stalls SET is_open = $1 WHERE id = $2 RETURNING id, svg_group_id, name, description, is_open',
       [req.body.isOpen, req.params.stallId]
     );
+    liveBus.emit('stalls', { stallId: req.params.stallId });
     res.json({ stall: updated.rows[0] });
   } catch (err) {
     next(err);
@@ -286,6 +292,7 @@ router.post('/stalls/:stallId/menu', validate(addItemSchema), async (req, res, n
         maxSortRes.rows[0].max_sort + 1,
       ]
     );
+    liveBus.emit('stalls', { stallId: req.params.stallId });
     res.status(201).json({ item: created.rows[0] });
   } catch (err) {
     next(err);
@@ -317,9 +324,42 @@ router.patch('/menu/:itemId', validate(editItemSchema), async (req, res, next) =
       `UPDATE menu_items
        SET name = $1, price_paise = $2, is_available = $3, updated_at = NOW()
        WHERE id = $4
-       RETURNING id, stall_id, name, price_paise, is_available, sort_order`,
+       RETURNING id, stall_id, name, price_paise, is_available, sort_order, estimated_wait_min, wait_updated_at`,
       [nextName, nextPrice, nextAvail, req.params.itemId]
     );
+    liveBus.emit('stalls', { stallId: updated.rows[0].stall_id });
+    res.json({ item: updated.rows[0] });
+  } catch (err) {
+    next(err);
+  }
+});
+
+/** PATCH /api/vendor/menu/:itemId/wait — set or clear estimated wait (0..120 min, own stall only). */
+router.patch('/menu/:itemId/wait', validate(itemWaitSchema), async (req, res, next) => {
+  try {
+    const check = await query(
+      `SELECT m.id, m.stall_id, s.vendor_user_id
+       FROM menu_items m
+       JOIN stalls s ON s.id = m.stall_id
+       WHERE m.id = $1`,
+      [req.params.itemId]
+    );
+    if (check.rowCount === 0) throw new HttpError(404, 'Menu item not found.', 'ITEM_NOT_FOUND');
+    if (req.user.role !== 'admin' && check.rows[0].vendor_user_id !== req.user.id) {
+      throw new HttpError(403, 'You can only update wait times at your own stall.', 'FORBIDDEN');
+    }
+
+    const waitVal = req.body.estimatedWaitMin;
+    const updated = await query(
+      `UPDATE menu_items
+       SET estimated_wait_min = $1,
+           wait_updated_at = CASE WHEN $1::int IS NULL THEN NULL ELSE NOW() END,
+           updated_at = NOW()
+       WHERE id = $2
+       RETURNING id, stall_id, name, price_paise, is_available, sort_order, estimated_wait_min, wait_updated_at`,
+      [waitVal, req.params.itemId]
+    );
+    liveBus.emit('stalls', { stallId: check.rows[0].stall_id });
     res.json({ item: updated.rows[0] });
   } catch (err) {
     next(err);
@@ -330,7 +370,7 @@ router.patch('/menu/:itemId', validate(editItemSchema), async (req, res, next) =
 router.patch('/menu/:itemId/availability', validate(itemAvailSchema), async (req, res, next) => {
   try {
     const check = await query(
-      `SELECT m.id, s.vendor_user_id
+      `SELECT m.id, m.stall_id, s.vendor_user_id
        FROM menu_items m
        JOIN stalls s ON s.id = m.stall_id
        WHERE m.id = $1`,
@@ -345,6 +385,7 @@ router.patch('/menu/:itemId/availability', validate(itemAvailSchema), async (req
       'UPDATE menu_items SET is_available = $1, updated_at = NOW() WHERE id = $2 RETURNING *',
       [req.body.isAvailable, req.params.itemId]
     );
+    liveBus.emit('stalls', { stallId: check.rows[0].stall_id });
     res.json({ item: updated.rows[0] });
   } catch (err) {
     next(err);

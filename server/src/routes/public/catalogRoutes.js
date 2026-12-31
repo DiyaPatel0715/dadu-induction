@@ -5,6 +5,7 @@ import { env } from '../../config/env.js';
 import { query } from '../../db/pool.js';
 import { HttpError } from '../../middleware/auth.js';
 import { validate } from '../../middleware/validate.js';
+import { liveBus } from '../../services/eventBus.js';
 import { registerForEvent } from '../../services/registrationService.js';
 
 const router = Router();
@@ -108,7 +109,7 @@ router.get('/venues/:svgGroupId/events', async (req, res, next) => {
   }
 });
 
-/** GET /api/stalls — all 6 food stalls with server-authoritative menu items & ₹ prices. */
+/** GET /api/stalls — all 6 food stalls with server-authoritative menu items, ₹ prices & wait estimates. */
 router.get('/stalls', async (_req, res, next) => {
   try {
     const stallsRes = await query(
@@ -117,7 +118,8 @@ router.get('/stalls', async (_req, res, next) => {
        ORDER BY svg_group_id`
     );
     const itemsRes = await query(
-      `SELECT id, stall_id, name, price_paise, is_available, sort_order
+      `SELECT id, stall_id, name, price_paise, is_available, sort_order,
+              estimated_wait_min, wait_updated_at
        FROM menu_items
        ORDER BY stall_id, sort_order, name`
     );
@@ -136,6 +138,40 @@ router.get('/stalls', async (_req, res, next) => {
   } catch (err) {
     next(err);
   }
+});
+
+/** GET /api/stalls/stream — live SSE notification stream when stall wait times or availability change. */
+router.get('/stalls/stream', (req, res) => {
+  res.setHeader('Content-Type', 'text/event-stream');
+  res.setHeader('Cache-Control', 'no-cache');
+  res.setHeader('Connection', 'keep-alive');
+  res.flushHeaders?.();
+
+  let closed = false;
+  let timer = null;
+
+  const notify = (payload) => {
+    if (closed) return;
+    if (timer) clearTimeout(timer);
+    timer = setTimeout(() => {
+      if (!closed) {
+        res.write(`event: updated\ndata: ${JSON.stringify({ stallId: payload?.stallId || null })}\n\n`);
+      }
+    }, 80);
+  };
+
+  res.write(': connected\n\n');
+  liveBus.on('stalls', notify);
+  const heartbeat = setInterval(() => {
+    if (!closed) res.write(': keep-alive\n\n');
+  }, 25000);
+
+  req.on('close', () => {
+    closed = true;
+    if (timer) clearTimeout(timer);
+    clearInterval(heartbeat);
+    liveBus.off('stalls', notify);
+  });
 });
 
 /** GET /api/schedule — filterable by day (1|2|3), club (slug), venue (svg_group_id). */

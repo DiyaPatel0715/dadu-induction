@@ -10,7 +10,13 @@ import {
 import { DiscoBackdrop } from '../../../../shared/components/DiscoBackdrop.jsx';
 import { QrDisplay } from '../../../../shared/components/QrDisplay.jsx';
 import { ATTENDEE_TABS, RoleTabs } from '../../../../shared/components/RoleTabs.jsx';
-import { formatDateIST, formatRupees, formatTimeIST } from '../../../../shared/utils/time.js';
+import {
+  formatDateIST,
+  formatRupees,
+  formatTimeIST,
+  formatWaitEstimate,
+  sortMenuByWait,
+} from '../../../../shared/utils/time.js';
 import './WalletPage.css';
 
 function newKey(prefix) {
@@ -29,6 +35,7 @@ export function WalletPage() {
 
   const [mode, setMode] = useState(linkedEventId ? 'event' : 'stall'); // 'stall' | 'event' | 'custom'
   const [stallId, setStallId] = useState('');
+  const [sortByWait, setSortByWait] = useState(false);
   const [cart, setCart] = useState({});
   const [selectedEventId, setSelectedEventId] = useState(linkedEventId);
   const [eventQty, setEventQty] = useState(1);
@@ -60,6 +67,17 @@ export function WalletPage() {
   useEffect(() => {
     loadAll();
   }, [loadAll]);
+
+  // Live SSE updates when vendors change wait times or availability (no page reload)
+  useEffect(() => {
+    const stream = new EventSource('/api/stalls/stream');
+    stream.addEventListener('updated', () => {
+      apiFetch('/stalls')
+        .then((sRes) => setStalls(sRes.stalls || []))
+        .catch(() => {});
+    });
+    return () => stream.close();
+  }, []);
 
   const activeStall = stalls.find((s) => s.id === stallId);
   const activeEvent = paidEvents.find((e) => e.id === selectedEventId);
@@ -266,36 +284,58 @@ export function WalletPage() {
                   ))}
                 </select>
                 {activeStall && (
-                  <ul className="wal-item-list">
-                    {activeStall.items.map((item) => (
-                      <li key={item.id} className="wal-item-row">
-                        <div>
-                          <strong>{item.name}</strong>
-                          <span className="wal-item-price">{formatRupees(item.price_paise)}</span>
-                        </div>
-                        <div className="wal-stepper">
-                          <button
-                            type="button"
-                            className="pearl-btn pearl-btn-ghost wal-step-btn"
-                            onClick={() => changeQty(item.id, -1)}
-                            aria-label={`Remove one ${item.name}`}
-                          >
-                            −
-                          </button>
-                          <span className="wal-qty">{cart[item.id] || 0}</span>
-                          <button
-                            type="button"
-                            className="pearl-btn pearl-btn-secondary wal-step-btn"
-                            disabled={!item.is_available}
-                            onClick={() => changeQty(item.id, 1)}
-                            aria-label={`Add one ${item.name}`}
-                          >
-                            +
-                          </button>
-                        </div>
-                      </li>
-                    ))}
-                  </ul>
+                  <>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: '0.45rem' }}>
+                      <span className="dash-meta">Wait times are estimates.</span>
+                      <button
+                        type="button"
+                        className={`pearl-btn ${sortByWait ? 'pearl-btn-yellow' : 'pearl-btn-ghost'}`}
+                        style={{ minHeight: 32, padding: '0.2rem 0.7rem', fontSize: '0.76rem' }}
+                        onClick={() => setSortByWait((v) => !v)}
+                        aria-pressed={sortByWait}
+                      >
+                        {sortByWait ? 'Sorted: Shortest wait ✓' : 'Sort by shortest wait'}
+                      </button>
+                    </div>
+                    <ul className="wal-item-list">
+                      {sortMenuByWait(activeStall.items, sortByWait).map((item) => {
+                        const waitText = item.is_available ? formatWaitEstimate(item.estimated_wait_min) : null;
+                        return (
+                          <li key={item.id} className="wal-item-row">
+                            <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.4rem' }}>
+                              <strong>{item.name}</strong>
+                              <span className="wal-item-price">{formatRupees(item.price_paise)}</span>
+                              {!item.is_available ? (
+                                <span className="pearl-chip pearl-chip-pink">Sold out</span>
+                              ) : waitText ? (
+                                <span className="pearl-chip pearl-chip-yellow">{waitText}</span>
+                              ) : null}
+                            </div>
+                            <div className="wal-stepper">
+                              <button
+                                type="button"
+                                className="pearl-btn pearl-btn-ghost wal-step-btn"
+                                onClick={() => changeQty(item.id, -1)}
+                                aria-label={`Remove one ${item.name}`}
+                              >
+                                −
+                              </button>
+                              <span className="wal-qty">{cart[item.id] || 0}</span>
+                              <button
+                                type="button"
+                                className="pearl-btn pearl-btn-secondary wal-step-btn"
+                                disabled={!item.is_available}
+                                onClick={() => changeQty(item.id, 1)}
+                                aria-label={`Add one ${item.name}`}
+                              >
+                                +
+                              </button>
+                            </div>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </>
                 )}
               </div>
             )}

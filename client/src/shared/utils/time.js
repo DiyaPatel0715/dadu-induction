@@ -97,5 +97,27 @@ export function formatRupees(paise) {
   return Number.isInteger(rupees) ? `₹${rupees}` : `₹${rupees.toFixed(2)}`;
 }
 
+/** Human-friendly food item wait estimate (returns null when unset). */
+export function formatWaitEstimate(mins) {
+  if (mins === null || mins === undefined) return null;
+  if (mins === 0) return 'No wait';
+  return `About ${mins} min wait`;
+}
+
+/** Sorts stall menu items by shortest wait (available with wait -> unset -> sold out). */
+export function sortMenuByWait(items, enabled) {
+  if (!enabled || !Array.isArray(items)) return items || [];
+  return [...items].sort((a, b) => {
+    if (a.is_available !== b.is_available) return a.is_available ? -1 : 1;
+    const aw = a.estimated_wait_min;
+    const bw = b.estimated_wait_min;
+    const aHas = aw !== null && aw !== undefined;
+    const bHas = bw !== null && bw !== undefined;
+    if (aHas && bHas && aw !== bw) return aw - bw;
+    if (aHas !== bHas) return aHas ? -1 : 1;
+    return (a.sort_order ?? 0) - (b.sort_order ?? 0) || a.name.localeCompare(b.name);
+  });
+}
+
 export const GOOGLE_MAPS_CAMPUS_URL =
   'https://www.google.com/maps/search/?api=1&query=BITS+Pilani+Hyderabad+Campus';

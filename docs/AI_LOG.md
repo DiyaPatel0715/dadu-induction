@@ -1243,3 +1243,49 @@ pay        ok=30 fail=0 | p50=391.8ms p95=756.1ms p99=904.4ms
 ### What Failed / Issues Found & How Fixed
 - `008_help_requests.sql` initially referenced singular `department_help_desk`; fixed to plural `department_help_desks` matching `002_department_help_desk.sql` and re-ran `migrate.js` cleanly.
 - Automated offline browser reload test was not run headlessly here; `client/dist/sw.js` presence and build succeeded, and manual offline verification steps are provided in the final response.
+
+## Entry 25 — 2026-12-31 14:36 IST
+
+### User Prompt (verbatim)
+> Add an estimated wait time to food menu items.
+> 1. Vendor: set a wait in minutes for each item on their own stall (0–120,
+>    optional), with quick buttons for 5, 10, 15 and 30 so it can be updated during
+>    a rush. Show when it was last updated.
+> 2. Attendee: show "About 10 min wait" beside each item on the map's stall menu and
+>    in the checkout, and allow sorting by shortest wait. If none is set, show
+>    nothing. Label it an estimate.
+> 3. Updates should reach open menus without a full page reload.
+> 4. Only the stall's own vendor (and admin) can edit it, enforced on the server.
+> 5. Sold-out items show "Sold out", not a wait time.
+>
+> Add a database migration and permission tests, keep the current design and 360px
+> layout, commit, push, log it and tell me what to check.
+
+### Plan
+1. Add migration `009_menu_wait_time.sql` (`estimated_wait_min` CHECK `0..120` nullable, `wait_updated_at TIMESTAMPTZ`).
+2. Expose wait fields in `GET /api/stalls` and `GET /api/vendor/stalls`; add `PATCH /api/vendor/menu/:itemId/wait` (own stall or admin only); add public SSE stream `GET /api/stalls/stream` firing on wait/availability/menu/status updates.
+3. Add `formatWaitEstimate` and `sortMenuByWait` in `client/src/shared/utils/time.js`.
+4. Add 1-tap `5m / 10m / 15m / 30m` buttons, custom `0–120` input, `Clear`, and `Updated HH:MM IST` on `VendorHomePage`.
+5. Subscribe `MapPage` and `WalletPage` to `/api/stalls/stream`, show `"About X min wait"` beside available items only (`Sold out` replaces wait time; unset shows nothing), label as estimate, and add `Sort by shortest wait`.
+6. Add and run `server/src/scripts/testWaitTimes.js`, rebuild client, log, commit, and push.
+
+### What Changed
+- Added `server/src/db/migrations/009_menu_wait_time.sql` (applied to `pearl_fest`).
+- Updated `server/src/routes/public/catalogRoutes.js` (wait fields + `GET /api/stalls/stream` SSE).
+- Updated `server/src/routes/vendor/index.js` (`PATCH /api/vendor/menu/:itemId/wait` + `liveBus.emit('stalls', ...)` on stall/menu mutations).
+- Updated `client/src/shared/utils/time.js`, `VendorHomePage/{index.jsx,VendorHomePage.css}`, `MapPage/index.jsx`, and `WalletPage/index.jsx`.
+- Added `server/src/scripts/testWaitTimes.js`.
+
+### Actual Test Output
+```text
+[PASS] Wait time RBAC: logged-out 401; attendee, club & other vendor 403
+[PASS] Wait time rejects out-of-range values (< 0 or > 120)
+[PASS] Own vendor sets 15 min with timestamp & SSE /api/stalls/stream fires live
+[PASS] Admin can update & clear wait time; public /api/stalls reflects changes
+
+ALL MENU WAIT TIME, PERMISSION & LIVE SSE TESTS PASSED.
+```
+- `npm.cmd --prefix client run build` passed cleanly (`176 modules`, `6.74s`, zero errors).
+
+### What Failed / Issues Found & How Fixed
+- First run of `testWaitTimes.js` caught a subtle Zod coercion bug: `z.union([z.coerce.number()..., z.null()])` coerced `null` to `0` when clearing a wait time. Fixed by ordering `z.null()` first in the union; re-ran and all checks passed.

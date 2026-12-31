@@ -4,10 +4,12 @@ import { apiFetch } from '../../../../shared/api/client.js';
 import { DiscoBackdrop } from '../../../../shared/components/DiscoBackdrop.jsx';
 import {
   formatCalendarDate,
-  formatRupees,
   formatConcertRange,
+  formatRupees,
   formatSessionRange,
+  formatWaitEstimate,
   GOOGLE_MAPS_CAMPUS_URL,
+  sortMenuByWait,
 } from '../../../../shared/utils/time.js';
 import './MapPage.css';
 
@@ -50,6 +52,13 @@ export function MapPage() {
   const [scale, setScale] = useState(1);
   const [pan, setPan] = useState({ x: 0, y: 0 });
   const [mobileView, setMobileView] = useState('map'); // 'map' | 'list'
+  const [sortByWait, setSortByWait] = useState(false);
+
+  const loadStalls = useCallback(() => {
+    apiFetch('/stalls')
+      .then((s) => setStalls(s.stalls || []))
+      .catch(() => {});
+  }, []);
 
   useEffect(() => {
     fetch('/pearl-campus-map-v2.svg')
@@ -68,6 +77,13 @@ export function MapPage() {
       })
       .catch((err) => setError(err.message));
   }, []);
+
+  // Live SSE updates when vendors change wait times or availability (no page reload)
+  useEffect(() => {
+    const stream = new EventSource('/api/stalls/stream');
+    stream.addEventListener('updated', () => loadStalls());
+    return () => stream.close();
+  }, [loadStalls]);
 
   const stallBySvgId = useMemo(() => {
     const map = new Map();
@@ -382,18 +398,37 @@ export function MapPage() {
               </div>
               <h2 className="detail-title">{selectedStall.name}</h2>
               <p className="pearl-muted detail-copy">{selectedStall.description}</p>
+              <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem', marginBottom: '0.6rem' }}>
+                <span className="pearl-muted" style={{ fontSize: '0.78rem' }}>
+                  Wait times are estimates.
+                </span>
+                <button
+                  type="button"
+                  className={`pearl-btn ${sortByWait ? 'pearl-btn-yellow' : 'pearl-btn-ghost'}`}
+                  style={{ minHeight: 32, padding: '0.2rem 0.7rem', fontSize: '0.76rem' }}
+                  onClick={() => setSortByWait((v) => !v)}
+                  aria-pressed={sortByWait}
+                >
+                  {sortByWait ? 'Sorted: Shortest wait ✓' : 'Sort by shortest wait'}
+                </button>
+              </div>
               <ul className="stall-menu-list">
-                {selectedStall.items.map((item) => (
-                  <li key={item.id} className="stall-menu-row">
-                    <span>
-                      {item.name}
-                      {!item.is_available && (
-                        <span className="pearl-chip pearl-chip-pink soldout-chip">Sold out</span>
-                      )}
-                    </span>
-                    <strong className="stall-price">{formatRupees(item.price_paise)}</strong>
-                  </li>
-                ))}
+                {sortMenuByWait(selectedStall.items, sortByWait).map((item) => {
+                  const waitText = item.is_available ? formatWaitEstimate(item.estimated_wait_min) : null;
+                  return (
+                    <li key={item.id} className="stall-menu-row">
+                      <span>
+                        {item.name}
+                        {!item.is_available ? (
+                          <span className="pearl-chip pearl-chip-pink soldout-chip">Sold out</span>
+                        ) : waitText ? (
+                          <span className="pearl-chip pearl-chip-yellow soldout-chip">{waitText}</span>
+                        ) : null}
+                      </span>
+                      <strong className="stall-price">{formatRupees(item.price_paise)}</strong>
+                    </li>
+                  );
+                })}
               </ul>
             </>
           )}
