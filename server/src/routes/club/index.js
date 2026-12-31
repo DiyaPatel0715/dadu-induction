@@ -83,13 +83,16 @@ router.get('/overview', async (req, res, next) => {
 });
 
 const helpStatusSchema = z.object({
-  status: z.enum(['open', 'acknowledged', 'resolved']),
+  status: z.enum(['open', 'accepted', 'declined', 'done']),
+  reason: z.string().trim().max(300).optional().default(''),
 });
 
 const clubHelpCreateSchema = z.object({
   targetDepartmentId: z.string().uuid(),
+  helpType: z.string().trim().min(2).max(40).optional().default('other'),
   venueId: z.string().uuid().optional().nullable().or(z.literal('')),
-  message: z.string().trim().min(1, 'Please add a message.').max(400),
+  neededAt: z.string().trim().optional().nullable().or(z.literal('')),
+  message: z.string().trim().min(1, 'Please add details.').max(400),
 });
 
 router.get('/help-requests/options', async (req, res, next) => {
@@ -118,7 +121,9 @@ router.post('/help-requests', validate(clubHelpCreateSchema), async (req, res, n
     const result = await createInterDepartmentHelpRequest({
       actor: req.user,
       targetDepartmentId: req.body.targetDepartmentId,
+      helpType: req.body.helpType,
       venueId: req.body.venueId || null,
+      neededAt: req.body.neededAt || null,
       message: req.body.message,
     });
     res.status(201).json(result);
@@ -171,7 +176,12 @@ router.get('/help-requests/stream', async (req, res) => {
 
 router.patch('/help-requests/:id/status', validate(helpStatusSchema), async (req, res, next) => {
   try {
-    const request = await updateHelpRequestStatus(req.params.id, req.body.status, req.user);
+    const request = await updateHelpRequestStatus(
+      req.params.id,
+      req.body.status,
+      req.user,
+      req.body.reason
+    );
     res.json({ request });
   } catch (err) {
     next(err);

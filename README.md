@@ -39,7 +39,8 @@ dadu/
 │       │       ├── 008_help_requests.sql
 │       │       ├── 009_menu_wait_time.sql
 │       │       ├── 010_help_requests_and_icc.sql
-│       │       └── 011_events_featured.sql
+│       │       ├── 011_events_featured.sql
+│       │       └── 012_club_help_requests.sql
 │       ├── middleware/             # auth (JWT/RBAC), errorHandler, idempotency, validate
 │       ├── services/               # Core logic written ONCE, shared by all roles:
 │       │   ├── authService.js      # Attendee-only signup, admin provisioning, login

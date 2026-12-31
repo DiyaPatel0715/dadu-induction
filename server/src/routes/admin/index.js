@@ -177,7 +177,7 @@ async function getLiveMetrics() {
     query(`
       SELECT
         COUNT(*) FILTER (WHERE status = 'open')::int AS open,
-        COUNT(*) FILTER (WHERE status IN ('open', 'acknowledged'))::int AS active
+        COUNT(*) FILTER (WHERE status IN ('open', 'accepted'))::int AS active
       FROM help_requests
     `),
   ]);
@@ -250,7 +250,8 @@ router.get('/live/stream', async (req, res) => {
 });
 
 const helpStatusSchema = z.object({
-  status: z.enum(['open', 'acknowledged', 'resolved']),
+  status: z.enum(['open', 'accepted', 'declined', 'done']),
+  reason: z.string().trim().max(300).optional().default(''),
 });
 
 const iccUpdateSchema = z.object({
@@ -274,7 +275,12 @@ router.get('/help-requests', async (req, res, next) => {
 
 router.patch('/help-requests/:id/status', validate(helpStatusSchema), async (req, res, next) => {
   try {
-    const request = await updateHelpRequestStatus(req.params.id, req.body.status, req.user);
+    const request = await updateHelpRequestStatus(
+      req.params.id,
+      req.body.status,
+      req.user,
+      req.body.reason
+    );
     res.json({ request });
   } catch (err) {
     next(err);

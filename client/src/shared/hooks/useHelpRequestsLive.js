@@ -1,16 +1,18 @@
 import { useCallback, useEffect, useState } from 'react';
 import { apiFetch } from '../api/client.js';
 
-export const HELP_PROBLEM_LABELS = {
-  av_sound: 'Sound / mic / AV issue',
-  lights_power: 'Lights / power issue',
-  crowd_safety: 'Crowd / safety concern',
-  stage_ops: 'Stage / setup help',
-  tickets_entry: 'Entry / pass issue',
-  cleanliness_water: 'Cleanliness / water',
-  lost_found: 'Lost & found / directions',
+export const HELP_TYPE_LABELS = {
+  photography: 'Photography / video',
+  av_sound: 'Sound / mic / AV',
+  lights_power: 'Lights / power',
+  decor_props: 'Decor / props',
+  crowd_security: 'Crowd / security',
+  logistics_setup: 'Logistics / setup',
+  publicity_pr: 'Publicity / PR',
+  technical_support: 'Technical support',
+  hospitality_passes: 'Hospitality / passes',
   dept_request: 'Department request',
-  other: 'Something else',
+  other: 'Other',
 };
 
 /** Notify same-tab components immediately after a user sends or updates a help request. */
@@ -19,7 +21,7 @@ export function notifyHelpUpdated() {
 }
 
 /**
- * Live hook for incoming & sent help requests scoped to `/admin` or `/club`.
+ * Live hook for incoming & sent department help requests scoped to `/admin` or `/club`.
  * Subscribes to the matching SSE stream so counts & priority banners update without refresh.
  */
 export function useHelpRequestsLive(apiPrefix = '/club') {
@@ -39,7 +41,7 @@ export function useHelpRequestsLive(apiPrefix = '/club') {
       setSentRequests(res.sentRequests || []);
       const open = res.counts?.open ?? list.filter((r) => r.status === 'open').length;
       const active =
-        res.counts?.active ?? list.filter((r) => r.status === 'open' || r.status === 'acknowledged').length;
+        res.counts?.active ?? list.filter((r) => r.status === 'open' || r.status === 'accepted').length;
       setOpenCount(open);
       setActiveCount(active);
       setError('');
@@ -71,17 +73,13 @@ export function useHelpRequestsLive(apiPrefix = '/club') {
             setOpenCount(data.helpRequests.open);
             setActiveCount(data.helpRequests.active ?? data.helpRequests.open);
           }
-          if (data.trigger === 'help_request') {
-            load();
-          }
+          if (data.trigger === 'help_request') load();
         } else {
           if (typeof data.open === 'number') {
             setOpenCount(data.open);
             setActiveCount(data.active ?? data.open);
           }
-          if (data.trigger === 'help_request') {
-            load();
-          }
+          if (data.trigger === 'help_request') load();
         }
       } catch {
         // Ignore malformed SSE frame
@@ -95,18 +93,24 @@ export function useHelpRequestsLive(apiPrefix = '/club') {
   }, [apiPrefix, load]);
 
   const setStatus = useCallback(
-    async (id, status) => {
+    async (id, status, reason = '') => {
       setError('');
+      if (status === 'declined' && !String(reason).trim()) {
+        setError('Please enter a reason before declining.');
+        return false;
+      }
       setBusyId(id);
       try {
         await apiFetch(`${apiPrefix}/help-requests/${id}/status`, {
           method: 'PATCH',
-          body: { status },
+          body: { status, reason: String(reason).trim() },
         });
         await load();
         notifyHelpUpdated();
+        return true;
       } catch (err) {
         setError(err.message);
+        return false;
       } finally {
         setBusyId(null);
       }

@@ -2,15 +2,17 @@ import { query } from '../db/pool.js';
 import { HttpError } from '../middleware/auth.js';
 import { liveBus } from './eventBus.js';
 
-export const PROBLEM_CATEGORIES = [
-  { key: 'av_sound', label: 'Sound / mic / AV issue', departmentCode: 'LSD' },
-  { key: 'lights_power', label: 'Lights / power issue', departmentCode: 'LSD' },
-  { key: 'crowd_safety', label: 'Crowd / safety concern', departmentCode: 'Controlz' },
-  { key: 'stage_ops', label: 'Stage / setup help', departmentCode: 'DoTA' },
-  { key: 'tickets_entry', label: 'Entry / pass issue', departmentCode: 'DoSH' },
-  { key: 'cleanliness_water', label: 'Cleanliness / water', departmentCode: 'DoPE' },
-  { key: 'lost_found', label: 'Lost & found / directions', departmentCode: 'CRC' },
-  { key: 'other', label: 'Something else', departmentCode: 'SUC' },
+export const HELP_TYPES = [
+  { key: 'photography', label: 'Photography / video' },
+  { key: 'av_sound', label: 'Sound / mic / AV' },
+  { key: 'lights_power', label: 'Lights / power' },
+  { key: 'decor_props', label: 'Decor / props' },
+  { key: 'crowd_security', label: 'Crowd / security' },
+  { key: 'logistics_setup', label: 'Logistics / setup' },
+  { key: 'publicity_pr', label: 'Publicity / PR' },
+  { key: 'technical_support', label: 'Technical support' },
+  { key: 'hospitality_passes', label: 'Hospitality / passes' },
+  { key: 'other', label: 'Other' },
 ];
 
 const BLOCKED_ICC_CATEGORIES = new Set([
@@ -29,7 +31,7 @@ function assertNotHarassmentReport(category, text) {
   if (BLOCKED_ICC_CATEGORIES.has(catNorm) || HARASSMENT_KEYWORD_RE.test(String(text || ''))) {
     throw new HttpError(
       400,
-      'Harassment complaints are confidential and cannot enter the campus Help Desk queue. Please use the Internal Complaints Committee (ICC-BPHC) contacts instead, or call 112 in immediate danger.',
+      'Harassment complaints are confidential and cannot enter the Help Desk queue. Please contact the Internal Complaints Committee (ICC-BPHC) directly, or call 112 in immediate danger.',
       'USE_ICC_CHANNEL'
     );
   }
@@ -72,16 +74,10 @@ export async function updateIccMember(id, { fullName, email, phone, isDemo }, ad
   return res.rows[0];
 }
 
+/** Public Safety & ICC payload — returns ONLY ICC-BPHC contacts (no Help Desk form data). */
 export async function getHelpRequestOptions() {
-  const [venuesRes, iccMembers] = await Promise.all([
-    query(`SELECT id, name, svg_group_id FROM venues WHERE is_active = TRUE ORDER BY name ASC`),
-    listIccMembers(),
-  ]);
-  return {
-    venues: venuesRes.rows,
-    categories: PROBLEM_CATEGORIES.map(({ key, label }) => ({ key, label })),
-    iccMembers,
-  };
+  const iccMembers = await listIccMembers();
+  return { iccMembers };
 }
 
 /** Options for clubs/departments asking another department (never returns private StuCCAN phone numbers). */
@@ -96,6 +92,7 @@ export async function getClubHelpRequestOptions(actor) {
   ]);
   return {
     venues: venuesRes.rows,
+    helpTypes: HELP_TYPES,
     departments: deptsRes.rows.map((d) => ({
       id: d.id,
       code: d.code,
@@ -106,88 +103,42 @@ export async function getClubHelpRequestOptions(actor) {
   };
 }
 
-/**
- * Routes an attendee "I need help" report to the matching Help Desk department.
- * Departments without a linked club login are clearly flagged as handledByAdmin.
- * Harassment complaints are strictly rejected before insert so clubs never see them.
- */
-export async function createHelpRequest({
-  venueId,
-  problemCategory,
-  description = '',
-  reporterName = 'Attendee',
-  reporterUserId = null,
-}) {
-  assertNotHarassmentReport(problemCategory, description);
-
-  const cat = PROBLEM_CATEGORIES.find((c) => c.key === problemCategory);
-  if (!cat) {
-    throw new HttpError(400, 'Please pick a problem type.', 'INVALID_CATEGORY');
-  }
-
-  let venueName = 'Campus';
-  if (venueId) {
-    const vRes = await query('SELECT name FROM venues WHERE id = $1', [venueId]);
-    if (vRes.rowCount === 0) throw new HttpError(404, 'Venue not found.', 'VENUE_NOT_FOUND');
-    venueName = vRes.rows[0].name;
-  }
-
-  let deptRes = await query(
-    'SELECT id, code, full_name, g_block_room, club_id FROM department_help_desks WHERE code = $1 LIMIT 1',
-    [cat.departmentCode]
+/** Blocked on server: attendees and logged-out visitors cannot submit Help Desk requests. */
+export async function createHelpRequest() {
+  throw new HttpError(
+    403,
+    'Only clubs and departments can send Help Desk requests. Attendees and visitors can view Safety & ICC contacts.',
+    'HELP_DESK_CLUBS_ONLY'
   );
-  if (deptRes.rowCount === 0) {
-    deptRes = await query(
-      `SELECT id, code, full_name, g_block_room, club_id FROM department_help_desks ORDER BY (code = 'SUC') DESC, code ASC LIMIT 1`
-    );
-  }
-  const dept = deptRes.rows[0] || null;
-  const deptCode = dept?.code || cat.departmentCode;
-  const handledByAdmin = !dept?.club_id;
-
-  const ins = await query(
-    `INSERT INTO help_requests
-       (venue_id, problem_category, department_id, department_code, description, reporter_name, reporter_user_id,
-        sender_club_id, sender_label, is_inter_department, status)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, NULL, '', FALSE, 'open')
-     RETURNING id, department_code, problem_category, status, created_at`,
-    [
-      venueId || null,
-      cat.key,
-      dept?.id || null,
-      deptCode,
-      description.trim(),
-      (reporterName || 'Attendee').trim().slice(0, 80),
-      reporterUserId || null,
-    ]
-  );
-
-  liveBus.emit('live', { type: 'help_request', departmentId: dept?.id || null });
-
-  return {
-    request: ins.rows[0],
-    routedTo: {
-      code: deptCode,
-      fullName: dept?.full_name || deptCode,
-      gBlockRoom: dept?.g_block_room || 'G Block Help Desk',
-      venueName,
-      problemLabel: cat.label,
-      handledByAdmin,
-    },
-  };
 }
 
 /** Club or department sends a help request to ANOTHER Help Desk department. */
 export async function createInterDepartmentHelpRequest({
   actor,
   targetDepartmentId,
+  helpType = 'other',
   venueId = null,
+  neededAt = null,
   message = '',
 }) {
-  assertNotHarassmentReport('dept_request', message);
+  assertNotHarassmentReport(helpType, message);
   const cleanMessage = String(message || '').trim();
   if (!cleanMessage) {
-    throw new HttpError(400, 'Please add a short message explaining what you need.', 'MESSAGE_REQUIRED');
+    throw new HttpError(400, 'Please add details about what you need.', 'MESSAGE_REQUIRED');
+  }
+
+  const validType = HELP_TYPES.find((t) => t.key === helpType);
+  if (!validType) {
+    throw new HttpError(400, 'Please choose a type of help.', 'INVALID_HELP_TYPE');
+  }
+
+  let neededAtIso = null;
+  if (neededAt) {
+    const parsed = new Date(neededAt);
+    if (Number.isNaN(parsed.getTime())) {
+      throw new HttpError(400, 'Please choose a valid date and time.', 'INVALID_NEEDED_AT');
+    }
+    neededAtIso = parsed.toISOString();
   }
 
   const deptRes = await query(
@@ -218,19 +169,22 @@ export async function createInterDepartmentHelpRequest({
 
   const ins = await query(
     `INSERT INTO help_requests
-       (venue_id, problem_category, department_id, department_code, description, reporter_name, reporter_user_id,
-        sender_club_id, sender_label, is_inter_department, status)
-     VALUES ($1, 'dept_request', $2, $3, $4, $5, $6, $7, $8, TRUE, 'open')
-     RETURNING id, department_code, problem_category, description, status, sender_club_id, sender_label, is_inter_department, created_at`,
+       (venue_id, problem_category, help_type, needed_at, department_id, department_code,
+        description, reporter_name, reporter_user_id, sender_club_id, sender_label,
+        is_inter_department, status, response_note)
+     VALUES ($1, $2, $2, $3, $4, $5, $6, $7, $8, $9, $7, TRUE, 'open', '')
+     RETURNING id, department_code, problem_category, help_type, needed_at, description,
+               status, response_note, sender_club_id, sender_label, is_inter_department, created_at`,
     [
       venueId || null,
+      validType.key,
+      neededAtIso,
       dept.id,
       dept.code,
       cleanMessage.slice(0, 400),
       senderLabel.slice(0, 80),
       actor?.id || null,
       actor?.club_id || null,
-      senderLabel.slice(0, 80),
     ]
   );
 
@@ -248,7 +202,8 @@ export async function createInterDepartmentHelpRequest({
       fullName: dept.full_name || dept.code,
       gBlockRoom: dept.g_block_room || 'G Block Help Desk',
       venueName,
-      problemLabel: 'Department request',
+      helpTypeLabel: validType.label,
+      neededAt: neededAtIso,
       handledByAdmin: !dept.club_id,
     },
   };
@@ -259,9 +214,9 @@ export async function listHelpRequests(actor = null) {
   if (actor && actor.role !== 'admin') {
     if (!actor.club_id) return [];
     const res = await query(
-      `SELECT h.id, h.problem_category, h.department_code, h.description,
+      `SELECT h.id, h.problem_category, h.help_type, h.needed_at, h.department_code, h.description,
               h.reporter_name, h.sender_club_id, h.sender_label, h.is_inter_department,
-              h.status, h.created_at, h.updated_at,
+              h.status, h.response_note, h.created_at, h.updated_at,
               v.name AS venue_name,
               d.full_name AS department_name, d.g_block_room,
               (d.club_id IS NULL) AS handled_by_admin
@@ -269,7 +224,7 @@ export async function listHelpRequests(actor = null) {
        JOIN department_help_desks d ON d.id = h.department_id
        LEFT JOIN venues v ON v.id = h.venue_id
        WHERE d.club_id = $1
-       ORDER BY (h.status = 'open') DESC, (h.status = 'acknowledged') DESC, h.created_at DESC
+       ORDER BY (h.status = 'open') DESC, (h.status = 'accepted') DESC, h.created_at DESC
        LIMIT 60`,
       [actor.club_id]
     );
@@ -277,27 +232,27 @@ export async function listHelpRequests(actor = null) {
   }
 
   const res = await query(`
-    SELECT h.id, h.problem_category, h.department_code, h.description,
+    SELECT h.id, h.problem_category, h.help_type, h.needed_at, h.department_code, h.description,
            h.reporter_name, h.sender_club_id, h.sender_label, h.is_inter_department,
-           h.status, h.created_at, h.updated_at,
+           h.status, h.response_note, h.created_at, h.updated_at,
            v.name AS venue_name,
            d.full_name AS department_name, d.g_block_room,
            (d.club_id IS NULL) AS handled_by_admin
     FROM help_requests h
     LEFT JOIN venues v ON v.id = h.venue_id
     LEFT JOIN department_help_desks d ON d.id = h.department_id
-    ORDER BY (h.status = 'open') DESC, (h.status = 'acknowledged') DESC, h.created_at DESC
+    ORDER BY (h.status = 'open') DESC, (h.status = 'accepted') DESC, h.created_at DESC
     LIMIT 60
   `);
   return res.rows;
 }
 
-/** Requests sent BY this club/department to other departments, with live status. */
+/** Requests sent BY this club/department to other departments, with live status & decline reason. */
 export async function listSentHelpRequests(actor) {
   if (!actor?.club_id) return [];
   const res = await query(
-    `SELECT h.id, h.problem_category, h.department_code, h.description,
-            h.status, h.created_at, h.updated_at,
+    `SELECT h.id, h.problem_category, h.help_type, h.needed_at, h.department_code, h.description,
+            h.status, h.response_note, h.created_at, h.updated_at,
             v.name AS venue_name,
             d.full_name AS department_name, d.g_block_room,
             (d.club_id IS NULL) AS handled_by_admin
@@ -312,14 +267,14 @@ export async function listSentHelpRequests(actor) {
   return res.rows;
 }
 
-/** Fast live counts of open & active (open + acknowledged) requests scoped to actor. */
+/** Fast live counts of open & active (open + accepted) requests scoped to actor. */
 export async function getHelpRequestCounts(actor = null) {
   if (actor && actor.role !== 'admin') {
     if (!actor.club_id) return { open: 0, active: 0 };
     const res = await query(
       `SELECT
          COUNT(*) FILTER (WHERE h.status = 'open')::int AS open,
-         COUNT(*) FILTER (WHERE h.status IN ('open', 'acknowledged'))::int AS active
+         COUNT(*) FILTER (WHERE h.status IN ('open', 'accepted'))::int AS active
        FROM help_requests h
        JOIN department_help_desks d ON d.id = h.department_id
        WHERE d.club_id = $1`,
@@ -330,18 +285,23 @@ export async function getHelpRequestCounts(actor = null) {
   const res = await query(
     `SELECT
        COUNT(*) FILTER (WHERE status = 'open')::int AS open,
-       COUNT(*) FILTER (WHERE status IN ('open', 'acknowledged'))::int AS active
+       COUNT(*) FILTER (WHERE status IN ('open', 'accepted'))::int AS active
      FROM help_requests`
   );
   return res.rows[0];
 }
 
-export async function updateHelpRequestStatus(id, status, actor = null) {
-  if (!['open', 'acknowledged', 'resolved'].includes(status)) {
-    throw new HttpError(400, 'Choose open, acknowledged, or resolved.', 'INVALID_STATUS');
+export async function updateHelpRequestStatus(id, status, actor = null, reason = '') {
+  if (!['open', 'accepted', 'declined', 'done'].includes(status)) {
+    throw new HttpError(400, 'Choose open, accepted, declined, or done.', 'INVALID_STATUS');
   }
+  const cleanReason = String(reason || '').trim().slice(0, 300);
+  if (status === 'declined' && !cleanReason) {
+    throw new HttpError(400, 'Please add a reason for declining this request.', 'REASON_REQUIRED');
+  }
+
   const existing = await query(
-    `SELECT h.id, h.department_id, d.club_id
+    `SELECT h.id, h.department_id, h.response_note, d.club_id
      FROM help_requests h
      LEFT JOIN department_help_desks d ON d.id = h.department_id
      WHERE h.id = $1`,
@@ -354,9 +314,13 @@ export async function updateHelpRequestStatus(id, status, actor = null) {
     }
   }
 
+  const nextNote = status === 'declined' ? cleanReason : status === 'open' ? '' : existing.rows[0].response_note;
   const res = await query(
-    `UPDATE help_requests SET status = $1, updated_at = NOW() WHERE id = $2 RETURNING *`,
-    [status, id]
+    `UPDATE help_requests
+     SET status = $1, response_note = $2, updated_at = NOW()
+     WHERE id = $3
+     RETURNING *`,
+    [status, nextNote, id]
   );
   liveBus.emit('live', { type: 'help_request', departmentId: existing.rows[0].department_id || null });
   return res.rows[0];

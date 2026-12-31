@@ -2,7 +2,6 @@ import assert from 'node:assert/strict';
 import http from 'node:http';
 import { createApp } from '../app.js';
 import { pool, query } from '../db/pool.js';
-import { resetHelpRequestRateLimits } from '../middleware/helpRateLimit.js';
 import { clearReadCache } from '../services/readCache.js';
 
 async function login(baseUrl, email) {
@@ -29,7 +28,6 @@ async function req(baseUrl, path, { method = 'GET', cookie = '', body } = {}) {
 }
 
 async function run() {
-  resetHelpRequestRateLimits();
   clearReadCache();
   const app = createApp();
   const server = http.createServer(app);
@@ -53,36 +51,40 @@ async function run() {
     const adminCookie = await login(baseUrl, 'admin@pearl.demo');
     const lsdCookie = await login(baseUrl, 'club@pearl.demo'); // LSD
     const doraCookie = await login(baseUrl, 'dora@pearl.demo'); // DoRA
+    const cypherCookie = await login(baseUrl, 'cypher@pearl.demo');
 
-    const opts = await req(baseUrl, '/api/help-requests/options');
-    const venueId = opts.json.venues[0].id;
-
-    // 2. Department scoping & handledByAdmin flag
-    const lsdReq = await req(baseUrl, '/api/help-requests', {
+    // 2. Public POST /api/help-requests is blocked (clubs & departments only)
+    const pubBlocked = await req(baseUrl, '/api/help-requests', {
       method: 'POST',
-      body: { venueId, problemCategory: 'av_sound', description: 'Test LSD' },
+      body: { problemCategory: 'av_sound', description: 'Blocked public post' },
+    });
+    assert.equal(pubBlocked.status, 403);
+    assert.equal(pubBlocked.json.code, 'HELP_DESK_CLUBS_ONLY');
+    console.log('[PASS] Public/attendee help requests blocked on server (403 HELP_DESK_CLUBS_ONLY)');
+
+    // 3. Club/department scoping: Cypher asks LSD; DoRA cannot see or update it
+    const opts = await req(baseUrl, '/api/club/help-requests/options', { cookie: cypherCookie });
+    const venueId = opts.json.venues[0].id;
+    const lsdDept = opts.json.departments.find((d) => d.code === 'LSD');
+
+    const lsdReq = await req(baseUrl, '/api/club/help-requests', {
+      method: 'POST',
+      cookie: cypherCookie,
+      body: {
+        targetDepartmentId: lsdDept.id,
+        helpType: 'av_sound',
+        venueId,
+        message: 'Test scoping LSD',
+      },
     });
     assert.equal(lsdReq.status, 201);
-    assert.equal(lsdReq.json.routedTo.code, 'LSD');
-    assert.equal(lsdReq.json.routedTo.handledByAdmin, false);
     createdIds.push(lsdReq.json.request.id);
-
-    const ctrlReq = await req(baseUrl, '/api/help-requests', {
-      method: 'POST',
-      body: { venueId, problemCategory: 'crowd_safety', description: 'Test Controlz' },
-    });
-    assert.equal(ctrlReq.status, 201);
-    assert.equal(ctrlReq.json.routedTo.code, 'Controlz');
-    assert.equal(ctrlReq.json.routedTo.handledByAdmin, false, 'Controlz now has its own demo login');
-    createdIds.push(ctrlReq.json.request.id);
 
     const adminList = await req(baseUrl, '/api/admin/help-requests', { cookie: adminCookie });
     assert.ok(adminList.json.requests.some((r) => r.id === lsdReq.json.request.id));
-    assert.ok(adminList.json.requests.some((r) => r.id === ctrlReq.json.request.id));
 
     const lsdList = await req(baseUrl, '/api/club/help-requests', { cookie: lsdCookie });
     assert.ok(lsdList.json.requests.some((r) => r.id === lsdReq.json.request.id), 'LSD must see own request');
-    assert.ok(!lsdList.json.requests.some((r) => r.id === ctrlReq.json.request.id), 'LSD must NOT see Controlz request');
 
     const doraList = await req(baseUrl, '/api/club/help-requests', { cookie: doraCookie });
     assert.ok(!doraList.json.requests.some((r) => r.id === lsdReq.json.request.id), 'DoRA must NOT see LSD request');
@@ -91,28 +93,12 @@ async function run() {
         await req(baseUrl, `/api/club/help-requests/${lsdReq.json.request.id}/status`, {
           method: 'PATCH',
           cookie: doraCookie,
-          body: { status: 'resolved' },
+          body: { status: 'done' },
         })
       ).status,
       403
     );
-    console.log('[PASS] Help requests scoped strictly: admin sees all; clubs see own dept only; no-login depts flagged for admin');
-
-    // 3. Help request rate limit (5 per 10 min per IP; 2 already sent above -> 3 more ok, 6th -> 429)
-    for (let i = 0; i < 3; i += 1) {
-      const r = await req(baseUrl, '/api/help-requests', {
-        method: 'POST',
-        body: { venueId, problemCategory: 'other', description: `RL ${i}` },
-      });
-      assert.equal(r.status, 201);
-      createdIds.push(r.json.request.id);
-    }
-    const rlBlocked = await req(baseUrl, '/api/help-requests', {
-      method: 'POST',
-      body: { venueId, problemCategory: 'other', description: 'Should block' },
-    });
-    assert.equal(rlBlocked.status, 429);
-    console.log('[PASS] Help request rate limiter blocks 6th request with 429');
+    console.log('[PASS] Help requests scoped strictly: admin sees all; departments see own only');
 
     // 4. Read cache invalidation check: warm /api/stalls, update wait time, confirm fresh data immediately
     const vendorCookie = await login(baseUrl, 'vendor@pearl.demo');
@@ -139,7 +125,6 @@ async function run() {
     console.error('[FAIL]', err);
     process.exitCode = 1;
   } finally {
-    resetHelpRequestRateLimits();
     clearReadCache();
     for (const id of createdIds) {
       await query('DELETE FROM help_requests WHERE id = $1', [id]);

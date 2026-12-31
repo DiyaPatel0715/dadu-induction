@@ -1,19 +1,31 @@
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { HELP_PROBLEM_LABELS, useHelpRequestsLive } from '../hooks/useHelpRequestsLive.js';
-import { formatTimeIST } from '../utils/time.js';
+import { HELP_TYPE_LABELS, useHelpRequestsLive } from '../hooks/useHelpRequestsLive.js';
+import { formatDateIST, formatTimeIST } from '../utils/time.js';
 import './HelpPriorityPanel.css';
+
+function formatNeeded(iso) {
+  if (!iso) return null;
+  return `${formatDateIST(iso)} ${formatTimeIST(iso)} IST`;
+}
 
 /**
  * Priority alert panel shown at the very top of the Admin and Club/Department dashboards
- * whenever there are open or in-progress help requests. Updates live via SSE.
+ * whenever there are open or accepted help requests. Updates live via SSE.
  */
 export function HelpPriorityPanel({ apiPrefix = '/club' }) {
   const { requests, openCount, busyId, error, setStatus } = useHelpRequestsLive(apiPrefix);
-  const active = requests.filter((r) => r.status === 'open' || r.status === 'acknowledged');
+  const [declineReasons, setDeclineReasons] = useState({});
+  const active = requests.filter((r) => r.status === 'open' || r.status === 'accepted');
 
   if (active.length === 0) return null;
 
   const deskPath = apiPrefix === '/admin' ? '/admin/help-desk' : '/club/help-desk';
+
+  async function handleDecline(id) {
+    const ok = await setStatus(id, 'declined', declineReasons[id] || '');
+    if (ok) setDeclineReasons((prev) => ({ ...prev, [id]: '' }));
+  }
 
   return (
     <section
@@ -28,7 +40,7 @@ export function HelpPriorityPanel({ apiPrefix = '/club' }) {
           <h2 className="help-priority-title">
             {openCount > 0
               ? `${openCount} open help request${openCount === 1 ? '' : 's'}`
-              : `${active.length} help request${active.length === 1 ? '' : 's'} in progress`}
+              : `${active.length} accepted request${active.length === 1 ? '' : 's'}`}
           </h2>
         </div>
         <div className="help-priority-head-actions">
@@ -47,51 +59,72 @@ export function HelpPriorityPanel({ apiPrefix = '/club' }) {
 
       <div className="help-priority-scroll">
         <ul className="help-priority-list">
-          {active.map((r) => (
-            <li key={r.id} className="help-priority-row">
-              <div className="help-priority-main">
-                <div className="help-priority-top">
-                  <strong>
-                    {HELP_PROBLEM_LABELS[r.problem_category] || r.problem_category} · {r.venue_name || 'Campus'}
-                  </strong>
-                  <div className="help-priority-chips">
-                    <span className="pearl-chip pearl-chip-yellow">{r.department_code}</span>
-                    {r.is_inter_department && r.sender_label && (
-                      <span className="pearl-chip pearl-chip-cyan">From {r.sender_label}</span>
-                    )}
-                    <span className={`pearl-chip ${r.status === 'open' ? 'pearl-chip-pink' : 'pearl-chip-violet'}`}>
-                      {r.status}
-                    </span>
+          {active.map((r) => {
+            const needed = formatNeeded(r.needed_at);
+            return (
+              <li key={r.id} className="help-priority-row">
+                <div className="help-priority-main">
+                  <div className="help-priority-top">
+                    <strong>
+                      {HELP_TYPE_LABELS[r.help_type] || r.help_type} · {r.venue_name || 'Campus'}
+                    </strong>
+                    <div className="help-priority-chips">
+                      <span className="pearl-chip pearl-chip-yellow">To {r.department_code}</span>
+                      {r.sender_label && (
+                        <span className="pearl-chip pearl-chip-cyan">From {r.sender_label}</span>
+                      )}
+                      <span className={`pearl-chip ${r.status === 'open' ? 'pearl-chip-pink' : 'pearl-chip-violet'}`}>
+                        {r.status}
+                      </span>
+                    </div>
                   </div>
+                  <p className="dash-meta help-priority-meta">
+                    {needed ? `Needed ${needed} · ` : ''}
+                    Sent {formatTimeIST(r.created_at)} IST
+                    {r.description ? ` — ${r.description}` : ''}
+                  </p>
                 </div>
-                <p className="dash-meta help-priority-meta">
-                  {formatTimeIST(r.created_at)} IST
-                  {!r.is_inter_department && r.reporter_name ? ` · ${r.reporter_name}` : ''}
-                  {r.description ? ` — ${r.description}` : ''}
-                </p>
-              </div>
-              <div className="help-priority-actions">
-                {r.status === 'open' && (
+                <div className="help-priority-actions">
+                  {r.status === 'open' && (
+                    <>
+                      <input
+                        className="pearl-input"
+                        style={{ minHeight: 36, minWidth: 165, flex: '1 1 165px', fontSize: '0.8rem', padding: '0.25rem 0.6rem' }}
+                        placeholder="Reason (to decline)"
+                        aria-label="Decline reason"
+                        value={declineReasons[r.id] || ''}
+                        onChange={(e) => setDeclineReasons((prev) => ({ ...prev, [r.id]: e.target.value }))}
+                      />
+                      <button
+                        type="button"
+                        className="pearl-btn pearl-btn-secondary help-priority-btn"
+                        disabled={busyId === r.id}
+                        onClick={() => setStatus(r.id, 'accepted')}
+                      >
+                        Accept
+                      </button>
+                      <button
+                        type="button"
+                        className="pearl-btn pearl-btn-primary help-priority-btn"
+                        disabled={busyId === r.id}
+                        onClick={() => handleDecline(r.id)}
+                      >
+                        Decline
+                      </button>
+                    </>
+                  )}
                   <button
                     type="button"
                     className="pearl-btn pearl-btn-ghost help-priority-btn"
                     disabled={busyId === r.id}
-                    onClick={() => setStatus(r.id, 'acknowledged')}
+                    onClick={() => setStatus(r.id, 'done')}
                   >
-                    Acknowledge
+                    Mark done
                   </button>
-                )}
-                <button
-                  type="button"
-                  className="pearl-btn pearl-btn-secondary help-priority-btn"
-                  disabled={busyId === r.id}
-                  onClick={() => setStatus(r.id, 'resolved')}
-                >
-                  Resolve
-                </button>
-              </div>
-            </li>
-          ))}
+                </div>
+              </li>
+            );
+          })}
         </ul>
       </div>
     </section>

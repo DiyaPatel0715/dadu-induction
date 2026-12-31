@@ -1530,3 +1530,44 @@ ALL MENU WAIT TIME, PERMISSION & LIVE SSE TESTS PASSED.
 - Verified `/` logged out at `360x800`: zero horizontal overflow (`350.4px` content width inside `360px`), Concert Lineup, Featured Attractions, and Event Highlights stack cleanly in 1 column with strong contrast.
 - Verified Admin (`admin@pearl.demo`) on `/` & `/admin/events`: **Admin Time Preview** switches cleanly to **Happening Now** (`Preview` badge + disclaimer); `Concert Live` shows `DJ Neon Monsoon` live (`4 live`) and hides Trending stalls (0 orders); `Overnight 02:00` shows `Floor Is Lava Cypher` (`Overnight` chip); `Reset to Live` restores `Coming to PEARL 2027`; admin never sees `Register` buttons; `/admin/events` shows the checked `"Featured on opening page"` checkbox for `Basement Rave`.
 - Hardened `.home-sections` (`grid-template-columns: minmax(0, 1fr)`) and `.home-ribbon` (`width: 100%` instead of `100vw` negative-margin hack) after noticing grid width quirk on desktop, then rebuilt client cleanly.
+
+## Entry 31 — 2026-12-31 15:58 IST
+
+### User Prompt (verbatim)
+> Change "I need help":
+> 1. ATTENDEES and logged-out visitors: remove the help request form completely.
+>    The panel shows only the ICC-BPHC text, the 4 demo contacts and "In immediate
+>    danger, call 112". Label the top bar button "Safety & ICC" and remove the line
+>    telling them not to use the Help Desk form.
+> 2. CLUBS and DEPARTMENTS: keep "I need help" for asking another department, e.g.
+>    a club asking DoPY for photographers. Fields: department, type of help, venue,
+>    date and time needed, and details. The receiving department can accept, decline
+>    with a reason or mark it done, and the sender sees the status.
+> 3. Block help requests from attendees and visitors on the server too, and remove
+>    their old test requests.
+> 4. Admin still sees all requests. Keep the notifications and badges.
+>
+> Add permission tests, check at 360px in a browser, commit, push and log it.
+
+### Plan
+1. Add migration `012_club_help_requests.sql`: remove old non-inter-department rows (`is_inter_department = FALSE`), add `help_type`, `needed_at`, `response_note`, and migrate statuses to `open` / `accepted` / `declined` / `done`.
+2. Update `helpRequestService.js`, `routes/public/index.js`, `routes/club/index.js`, and `routes/admin/index.js`: block public/attendee `POST /api/help-requests` (`403 HELP_DESK_CLUBS_ONLY`), return only `{ iccMembers }` from public `/api/help-requests/options`, add `helpTypes`/`neededAt`/details to inter-department requests, and require a reason when declining (`400 REASON_REQUIRED`).
+3. Update `NeedHelpButton.{jsx,css}`: label button `"Safety & ICC"` for attendees/visitors and show ONLY ICC-BPHC text, emergency `112` banner, and 4 plain-text demo contacts (no form, no Help Desk disclaimer); keep `"I need help"` for clubs/departments with Department, Type of help, Venue, Date and time needed, and Details + Sent status tab showing decline reason.
+4. Update `useHelpRequestsLive.js`, `HelpPriorityPanel.jsx`, `HelpRequestsQueue.jsx`, and `HelpDeskPage/index.jsx` for Accept / Decline (with reason) / Mark done and live badge counts.
+5. Update `testHelpAlertsAndIcc.js` & `testPolishFixes.js`, rebuild client, verify in browser at `360x800`, commit, and push.
+
+### What Changed
+- Added `server/src/db/migrations/012_club_help_requests.sql` (applied; deleted old attendee/visitor test rows).
+- Updated `server/src/services/helpRequestService.js`, `server/src/routes/public/index.js`, `server/src/routes/club/index.js`, `server/src/routes/admin/index.js`.
+- Updated `client/src/shared/components/{NeedHelpButton.jsx,NeedHelpButton.css,HelpPriorityPanel.jsx,HelpRequestsQueue.jsx}`, `client/src/shared/hooks/useHelpRequestsLive.js`, and `client/src/roles/club/pages/HelpDeskPage/index.jsx`.
+- Updated `server/src/scripts/{testHelpAlertsAndIcc.js,testPolishFixes.js}` and `README.md`.
+
+### Verification (automated)
+- `node server/src/scripts/testHelpAlertsAndIcc.js`: ALL PASS (zero leftover attendee rows, 13 dept logins, public options ICC-only, logged-out/attendee/vendor `401`/`403`, ICC admin-only RBAC, Cypher→DoPY photography request with decline-reason requirement, accept, mark done, admin sees all).
+- `node server/src/scripts/testPolishFixes.js`: ALL PASS.
+- `npm.cmd --prefix client run build`: passed cleanly (`182 modules`, `12.21s`, zero errors).
+
+### Verification (browser at `360x800`)
+- `/` (logged out): top-bar button shows **`Safety & ICC`** (`0` matches for `I need help`), fits cleanly inside `350.4px` with zero clipping. Opening the modal displays **only** `Internal Complaints Committee (ICC-BPHC)`, `In immediate danger, call 112`, the verbatim policy paragraph, and 4 demo contacts (`Demo Member One`–`Four`, `Demo contact, not real`, plain-text phone & email, `0` `tel:`/`mailto:` links, `0` inputs/selects/textareas/submit buttons, no Help Desk disclaimer).
+- `/attendee` (`attendee@pearl.demo`): top-bar button shows **`Safety & ICC`**, fits cleanly at `360px` alongside `Out`.
+- `/club` (`cypher@pearl.demo`): top-bar button shows **`I need help`**, fits cleanly at `360px` alongside `Out`. Opening the modal shows tabs `Ask a department` and `Sent (0)` and all 5 fields: **Department**, **Type of help** (`Photography / video` included), **Venue**, **Date and time needed (IST)**, and **Details**.

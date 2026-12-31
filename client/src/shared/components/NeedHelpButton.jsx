@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { apiFetch } from '../api/client.js';
 import { useAuth } from '../hooks/useAuth.jsx';
-import { notifyHelpUpdated } from '../hooks/useHelpRequestsLive.js';
-import { formatTimeIST } from '../utils/time.js';
+import { HELP_TYPE_LABELS, notifyHelpUpdated } from '../hooks/useHelpRequestsLive.js';
+import { formatDateIST, formatTimeIST } from '../utils/time.js';
 import './NeedHelpButton.css';
 
 export const ICC_STATEMENT =
@@ -14,10 +14,22 @@ export function canUseHelpButton(user, offlineSession) {
   return user.role === 'attendee' || user.role === 'club';
 }
 
+function formatNeededAt(iso) {
+  if (!iso) return null;
+  return `${formatDateIST(iso)} · ${formatTimeIST(iso)} IST`;
+}
+
+function statusChipClass(status) {
+  if (status === 'done') return 'pearl-chip-cyan';
+  if (status === 'accepted') return 'pearl-chip-violet';
+  if (status === 'declined') return 'pearl-chip-yellow';
+  return 'pearl-chip-pink';
+}
+
 /**
- * Top-bar "I need help" button for attendees, logged-out visitors, clubs, and departments.
- * - Attendees & visitors: route issue to G Block Help Desk + see separate ICC-BPHC section.
- * - Clubs & departments: ask another department + see live status of sent requests.
+ * Top-bar button:
+ * - Attendees & logged-out visitors: "Safety & ICC" (ICC-BPHC info & 4 demo contacts ONLY — no help form)
+ * - Clubs & departments: "I need help" (ask another department with type, venue, date/time & details; track sent status)
  */
 export function NeedHelpButton() {
   const { user, offlineSession } = useAuth();
@@ -26,22 +38,20 @@ export function NeedHelpButton() {
   const [open, setOpen] = useState(false);
   const [clubTab, setClubTab] = useState('send'); // 'send' | 'sent'
 
-  // Shared options
-  const [venues, setVenues] = useState([]);
-  const [categories, setCategories] = useState([]);
+  // Attendee / visitor ICC state
   const [iccMembers, setIccMembers] = useState([]);
+
+  // Club / department state
+  const [venues, setVenues] = useState([]);
   const [departments, setDepartments] = useState([]);
+  const [helpTypes, setHelpTypes] = useState([]);
   const [sentRequests, setSentRequests] = useState([]);
 
-  // Attendee/public form state
-  const [venueId, setVenueId] = useState('');
-  const [problemCategory, setProblemCategory] = useState('av_sound');
-  const [description, setDescription] = useState('');
-  const [reporterName, setReporterName] = useState('');
-
-  // Club/department form state
   const [targetDepartmentId, setTargetDepartmentId] = useState('');
-  const [clubMessage, setClubMessage] = useState('');
+  const [helpType, setHelpType] = useState('photography');
+  const [venueId, setVenueId] = useState('');
+  const [neededAtLocal, setNeededAtLocal] = useState('');
+  const [details, setDetails] = useState('');
 
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -55,11 +65,14 @@ export function NeedHelpButton() {
       ]);
       const vList = opts.venues || [];
       const dList = (opts.departments || []).filter((d) => !d.is_own);
+      const tList = opts.helpTypes || [];
       setVenues(vList);
       setDepartments(dList);
+      setHelpTypes(tList);
       setSentRequests(list.sentRequests || []);
       setVenueId((prev) => prev || vList[0]?.id || '');
       setTargetDepartmentId((prev) => prev || dList[0]?.id || '');
+      setHelpType((prev) => prev || tList[0]?.key || 'photography');
     } catch (err) {
       setError(err.message);
     }
@@ -72,22 +85,10 @@ export function NeedHelpButton() {
       loadClubData();
     } else {
       apiFetch('/help-requests/options')
-        .then((res) => {
-          const vList = res.venues || [];
-          const cList = res.categories || [];
-          setVenues(vList);
-          setCategories(cList);
-          setIccMembers(res.iccMembers || []);
-          setVenueId((prev) => prev || vList[0]?.id || '');
-          setProblemCategory((prev) => prev || cList[0]?.key || 'av_sound');
-        })
+        .then((res) => setIccMembers(res.iccMembers || []))
         .catch((err) => setError(err.message));
     }
   }, [open, isClub, loadClubData]);
-
-  useEffect(() => {
-    if (user?.name && !reporterName) setReporterName(user.name);
-  }, [user, reporterName]);
 
   if (!canUseHelpButton(user, offlineSession)) return null;
 
@@ -98,45 +99,25 @@ export function NeedHelpButton() {
     setClubTab('send');
   }
 
-  async function handlePublicSubmit(e) {
-    e.preventDefault();
-    setError('');
-    setBusy(true);
-    try {
-      const res = await apiFetch('/help-requests', {
-        method: 'POST',
-        body: {
-          venueId: venueId || null,
-          problemCategory,
-          description,
-          reporterName: reporterName.trim() || user?.name || 'Attendee',
-        },
-      });
-      setResult(res.routedTo);
-      setDescription('');
-      notifyHelpUpdated();
-    } catch (err) {
-      setError(err.message);
-    } finally {
-      setBusy(false);
-    }
-  }
-
   async function handleClubSubmit(e) {
     e.preventDefault();
     setError('');
     setBusy(true);
     try {
+      const neededAt = neededAtLocal ? `${neededAtLocal}:00+05:30` : null;
       const res = await apiFetch('/club/help-requests', {
         method: 'POST',
         body: {
           targetDepartmentId,
+          helpType,
           venueId: venueId || null,
-          message: clubMessage,
+          neededAt,
+          message: details,
         },
       });
       setResult(res.routedTo);
-      setClubMessage('');
+      setDetails('');
+      setNeededAtLocal('');
       await loadClubData();
       notifyHelpUpdated();
     } catch (err) {
@@ -146,15 +127,17 @@ export function NeedHelpButton() {
     }
   }
 
+  const buttonLabel = isClub ? 'I need help' : 'Safety & ICC';
+
   return (
     <>
       <button
         type="button"
         className="pearl-btn pearl-btn-yellow need-help-top-btn"
         onClick={() => setOpen(true)}
-        aria-label="I need help"
+        aria-label={buttonLabel}
       >
-        I need help
+        {buttonLabel}
       </button>
 
       {open && (
@@ -170,17 +153,16 @@ export function NeedHelpButton() {
               type="button"
               className="pearl-btn pearl-btn-ghost modal-close"
               onClick={closeModal}
-              aria-label="Close help dialog"
+              aria-label="Close dialog"
             >
               ✕
             </button>
-            <p className="pearl-kicker">G Block Help Desk</p>
-            <h2 id="nh-title" className="nh-title">
-              {isClub ? 'Ask another department' : 'I need help'}
-            </h2>
 
             {isClub ? (
               <>
+                <p className="pearl-kicker">G Block Help Desk</p>
+                <h2 id="nh-title" className="nh-title">Ask another department</h2>
+
                 <div className="nh-tabs" role="tablist" aria-label="Department help options">
                   <button
                     type="button"
@@ -208,28 +190,31 @@ export function NeedHelpButton() {
                       <p className="dash-meta">You haven&apos;t sent any department help requests yet.</p>
                     ) : (
                       <ul className="nh-sent-list">
-                        {sentRequests.map((r) => (
-                          <li key={r.id} className="nh-sent-row">
-                            <div className="nh-sent-top">
-                              <strong>To {r.department_code} · {r.venue_name || 'Campus'}</strong>
-                              <span
-                                className={`pearl-chip ${
-                                  r.status === 'resolved'
-                                    ? 'pearl-chip-cyan'
-                                    : r.status === 'acknowledged'
-                                      ? 'pearl-chip-violet'
-                                      : 'pearl-chip-pink'
-                                }`}
-                              >
-                                {r.status}
-                              </span>
-                            </div>
-                            <p className="dash-meta">
-                              {formatTimeIST(r.created_at)} IST
-                              {r.description ? ` — ${r.description}` : ''}
-                            </p>
-                          </li>
-                        ))}
+                        {sentRequests.map((r) => {
+                          const needed = formatNeededAt(r.needed_at);
+                          return (
+                            <li key={r.id} className="nh-sent-row">
+                              <div className="nh-sent-top">
+                                <strong>
+                                  To {r.department_code} · {HELP_TYPE_LABELS[r.help_type] || r.help_type}
+                                </strong>
+                                <span className={`pearl-chip ${statusChipClass(r.status)}`}>
+                                  {r.status}
+                                </span>
+                              </div>
+                              <p className="dash-meta">
+                                {r.venue_name || 'Campus'}
+                                {needed ? ` · Needed ${needed}` : ''}
+                                {r.description ? ` — ${r.description}` : ''}
+                              </p>
+                              {r.status === 'declined' && r.response_note && (
+                                <p className="nh-decline-note">
+                                  Decline reason: {r.response_note}
+                                </p>
+                              )}
+                            </li>
+                          );
+                        })}
                       </ul>
                     )}
                   </div>
@@ -237,7 +222,7 @@ export function NeedHelpButton() {
                   <div className="nh-done" role="status">
                     <span className="pearl-chip pearl-chip-cyan">Sent to {result.code}</span>
                     <p className="nh-done-msg">
-                      Your request for <strong>{result.venueName}</strong> has been sent to{' '}
+                      Your request for <strong>{result.helpTypeLabel}</strong> at <strong>{result.venueName}</strong> has been sent to{' '}
                       <strong>{result.fullName || result.code}</strong> ({result.gBlockRoom}).
                     </p>
                     <div className="nh-done-actions">
@@ -257,7 +242,7 @@ export function NeedHelpButton() {
                   <form onSubmit={handleClubSubmit} className="nh-form">
                     {error && <p className="pearl-error" role="alert">{error}</p>}
                     <div>
-                      <label className="pearl-label" htmlFor="nh-dept">Which department do you need?</label>
+                      <label className="pearl-label" htmlFor="nh-dept">Department</label>
                       <select
                         id="nh-dept"
                         className="pearl-input"
@@ -270,6 +255,20 @@ export function NeedHelpButton() {
                             {d.code}{d.full_name && d.full_name !== d.code ? ` — ${d.full_name}` : ''}
                             {d.g_block_room ? ` (${d.g_block_room})` : ''}
                           </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div>
+                      <label className="pearl-label" htmlFor="nh-type">Type of help</label>
+                      <select
+                        id="nh-type"
+                        className="pearl-input"
+                        required
+                        value={helpType}
+                        onChange={(e) => setHelpType(e.target.value)}
+                      >
+                        {helpTypes.map((t) => (
+                          <option key={t.key} value={t.key}>{t.label}</option>
                         ))}
                       </select>
                     </div>
@@ -287,15 +286,25 @@ export function NeedHelpButton() {
                       </select>
                     </div>
                     <div>
-                      <label className="pearl-label" htmlFor="nh-club-msg">Message</label>
+                      <label className="pearl-label" htmlFor="nh-needed">Date and time needed (IST)</label>
+                      <input
+                        id="nh-needed"
+                        type="datetime-local"
+                        className="pearl-input"
+                        value={neededAtLocal}
+                        onChange={(e) => setNeededAtLocal(e.target.value)}
+                      />
+                    </div>
+                    <div>
+                      <label className="pearl-label" htmlFor="nh-club-msg">Details</label>
                       <textarea
                         id="nh-club-msg"
                         rows={3}
                         required
                         className="pearl-input"
-                        placeholder="Describe what you need help with…"
-                        value={clubMessage}
-                        onChange={(e) => setClubMessage(e.target.value)}
+                        placeholder="e.g. Need 2 photographers for the opening set…"
+                        value={details}
+                        onChange={(e) => setDetails(e.target.value)}
                       />
                     </div>
                     <button type="submit" className="pearl-btn pearl-btn-primary" disabled={busy || !targetDepartmentId}>
@@ -305,112 +314,32 @@ export function NeedHelpButton() {
                 )}
               </>
             ) : (
-              <>
-                {result ? (
-                  <div className="nh-done" role="status">
-                    <span className="pearl-chip pearl-chip-cyan">Sent to {result.code}</span>
-                    <p className="nh-done-msg">
-                      Your request for <strong>{result.venueName}</strong> ({result.problemLabel}) has been routed to{' '}
-                      <strong>{result.fullName || result.code}</strong> ({result.gBlockRoom}).
-                    </p>
-                    {result.handledByAdmin && (
-                      <p className="dash-meta">
-                        Note: {result.code} does not have its own login yet, so fest admins receive and handle this request.
-                      </p>
-                    )}
-                    <button type="button" className="pearl-btn pearl-btn-secondary" onClick={closeModal}>
-                      Done
-                    </button>
-                  </div>
-                ) : (
-                  <form onSubmit={handlePublicSubmit} className="nh-form">
-                    <p className="nh-privacy-note">
-                      For harassment or sexual safety complaints, do <strong>not</strong> use this Help Desk form — contact the confidential ICC-BPHC section below.
-                    </p>
-                    {error && <p className="pearl-error" role="alert">{error}</p>}
-                    <div>
-                      <label className="pearl-label" htmlFor="nh-venue">Where are you?</label>
-                      <select
-                        id="nh-venue"
-                        className="pearl-input"
-                        value={venueId}
-                        onChange={(e) => setVenueId(e.target.value)}
-                      >
-                        {venues.map((v) => (
-                          <option key={v.id} value={v.id}>{v.name}</option>
-                        ))}
-                      </select>
-                    </div>
-                    <div>
-                      <label className="pearl-label" htmlFor="nh-cat">What do you need help with?</label>
-                      <select
-                        id="nh-cat"
-                        className="pearl-input"
-                        value={problemCategory}
-                        onChange={(e) => setProblemCategory(e.target.value)}
-                      >
-                        {categories.map((c) => (
-                          <option key={c.key} value={c.key}>{c.label}</option>
-                        ))}
-                      </select>
-                    </div>
-                    <div>
-                      <label className="pearl-label" htmlFor="nh-name">Your name (optional)</label>
-                      <input
-                        id="nh-name"
-                        className="pearl-input"
-                        placeholder="Attendee"
-                        value={reporterName}
-                        onChange={(e) => setReporterName(e.target.value)}
-                      />
-                    </div>
-                    <div>
-                      <label className="pearl-label" htmlFor="nh-desc">Short note (optional)</label>
-                      <textarea
-                        id="nh-desc"
-                        rows={2}
-                        className="pearl-input"
-                        placeholder="Tell us quickly what's wrong…"
-                        value={description}
-                        onChange={(e) => setDescription(e.target.value)}
-                      />
-                    </div>
-                    <button type="submit" className="pearl-btn pearl-btn-primary" disabled={busy}>
-                      {busy ? 'Sending…' : 'Send to Help Desk'}
-                    </button>
-                  </form>
-                )}
-
-                {/* Separate confidential ICC-BPHC section (attendees & visitors only) */}
-                <section className="nh-icc" aria-labelledby="nh-icc-title">
-                  <div className="nh-icc-head">
-                    <h3 id="nh-icc-title" className="nh-icc-title">
-                      Internal Complaints Committee (ICC-BPHC)
-                    </h3>
-                    <p className="nh-icc-emergency">In immediate danger, call 112</p>
-                  </div>
-                  <p className="nh-icc-text">{ICC_STATEMENT}</p>
-                  <p className="nh-icc-privacy">
-                    Harassment complaints stay outside the campus Help Desk queue. Contact an ICC member directly (demo placeholders below — call and email links are disabled).
-                  </p>
-                  <ul className="nh-icc-list">
-                    {iccMembers.map((m) => (
-                      <li key={m.id || m.sort_order} className="nh-icc-member">
-                        <div className="nh-icc-member-top">
-                          <strong>{m.full_name}</strong>
-                          {m.is_demo && (
-                            <span className="pearl-chip pearl-chip-yellow">Demo contact, not real</span>
-                          )}
-                        </div>
-                        <div className="nh-icc-contact-lines">
-                          <span>Phone: {m.phone}</span>
-                          <span>Email: {m.email}</span>
-                        </div>
-                      </li>
-                    ))}
-                  </ul>
-                </section>
-              </>
+              /* Attendees & logged-out visitors: Safety & ICC-BPHC ONLY (no help request form) */
+              <section className="nh-icc-only" aria-labelledby="nh-title">
+                <p className="pearl-kicker">Campus Safety</p>
+                <h2 id="nh-title" className="nh-icc-title">
+                  Internal Complaints Committee (ICC-BPHC)
+                </h2>
+                <p className="nh-icc-emergency">In immediate danger, call 112</p>
+                {error && <p className="pearl-error" role="alert">{error}</p>}
+                <p className="nh-icc-text">{ICC_STATEMENT}</p>
+                <ul className="nh-icc-list">
+                  {iccMembers.map((m) => (
+                    <li key={m.id || m.sort_order} className="nh-icc-member">
+                      <div className="nh-icc-member-top">
+                        <strong>{m.full_name}</strong>
+                        {m.is_demo && (
+                          <span className="pearl-chip pearl-chip-yellow">Demo contact, not real</span>
+                        )}
+                      </div>
+                      <div className="nh-icc-contact-lines">
+                        <span>Phone: {m.phone}</span>
+                        <span>Email: {m.email}</span>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              </section>
             )}
           </div>
         </div>

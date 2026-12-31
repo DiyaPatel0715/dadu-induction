@@ -4,8 +4,8 @@ import { EmptyState, GreetingBanner } from '../../../../shared/components/Dashbo
 import { DiscoBackdrop } from '../../../../shared/components/DiscoBackdrop.jsx';
 import { HelpRequestsQueue } from '../../../../shared/components/HelpRequestsQueue.jsx';
 import { CLUB_TABS, RoleTabs } from '../../../../shared/components/RoleTabs.jsx';
-import { useHelpRequestsLive } from '../../../../shared/hooks/useHelpRequestsLive.js';
-import { formatTimeIST } from '../../../../shared/utils/time.js';
+import { HELP_TYPE_LABELS, useHelpRequestsLive } from '../../../../shared/hooks/useHelpRequestsLive.js';
+import { formatDateIST, formatTimeIST } from '../../../../shared/utils/time.js';
 import './HelpDeskPage.css';
 
 function telHref(phone) {
@@ -81,23 +81,33 @@ export function HelpDeskPage() {
                 {sentRequests.map((r) => (
                   <li key={r.id} className="dash-list-row">
                     <div className="dash-list-top">
-                      <strong>To {r.department_code} · {r.venue_name || 'Campus'}</strong>
+                      <strong>
+                        To {r.department_code} · {HELP_TYPE_LABELS[r.help_type] || r.help_type}
+                      </strong>
                       <span
                         className={`pearl-chip ${
-                          r.status === 'resolved'
+                          r.status === 'done'
                             ? 'pearl-chip-cyan'
-                            : r.status === 'acknowledged'
+                            : r.status === 'accepted'
                               ? 'pearl-chip-violet'
-                              : 'pearl-chip-pink'
+                              : r.status === 'declined'
+                                ? 'pearl-chip-yellow'
+                                : 'pearl-chip-pink'
                         }`}
                       >
                         {r.status}
                       </span>
                     </div>
                     <p className="dash-meta">
-                      {formatTimeIST(r.created_at)} IST
+                      {r.venue_name || 'Campus'}
+                      {r.needed_at ? ` · Needed ${formatDateIST(r.needed_at)} ${formatTimeIST(r.needed_at)} IST` : ''}
                       {r.description ? ` — ${r.description}` : ''}
                     </p>
+                    {r.status === 'declined' && r.response_note && (
+                      <p className="dash-meta" style={{ color: 'var(--yellow)' }}>
+                        Decline reason: {r.response_note}
+                      </p>
+                    )}
                   </li>
                 ))}
               </ul>
