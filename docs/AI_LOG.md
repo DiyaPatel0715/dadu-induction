@@ -1941,3 +1941,42 @@ Diffed the entire archive against the workspace and applied all **3 added** and 
 
 ### What Changed
 - `README.md`: replaced the placeholder under **AI Disclosure & Chat Links → Chat links** with the Antigravity conversation ID (`2eb84a38-367b-4481-8e68-10a59a2a7cf9`) and the Claude share link (`https://claude.ai/share/2997bc05-a67d-4379-9a35-671419eb08bc`).
+
+## Entry 42 — 2026-12-31 22:46 IST
+
+### User Prompt (verbatim)
+> Edit only docs/PITCH_OUTLINE.md (plus the usual docs/AI_LOG.md entry). Replace demo step 3 with the current stall flow: vendor selects items on /vendor/redeem and generates a bill QR; attendee opens Wallet → Pay a food stall, scans it, reviews the total and confirms; the bill cannot be charged twice. In "What's Next", remove basic rate limiting since it is already built, but keep distributed Redis-backed limiting. Check both against the code. Show me the diff and wait for my OK before committing and pushing.
+
+### Verification Against Code
+- Stall bill flow (`server/src/services/stallBillService.js`, `client/src/roles/vendor/pages/VendorRedeemPage/index.jsx`, `client/src/roles/attendee/pages/WalletPage/StallPayment.jsx`): confirmed vendor builds order on `/vendor/redeem` and generates `stall-order:<uuid>` bill QR from server-quoted prices; attendee scans/pastes in **Wallet → Pay a food stall**, previews items & total, and confirms payment; `FOR UPDATE OF b FOR SHARE OF s` lock + unique `stall_bills.order_id` prevent double charges (`replayed: true` for same buyer, `409 BILL_ALREADY_PAID` for another buyer).
+- Rate limiting (`server/src/middleware/actionRateLimit.js`, `server/src/middleware/loginRateLimit.js`): confirmed single-process in-memory `Map` sliding-window limiters are already implemented for login (`5/15m` IP+email, `15/15m` email, `300/15m` IP), sign-up (`5/15m` IP+email, `60/15m` IP), top-ups (`15/min` user), QR creation (`20/min` user), and redemptions (`60/min` user). No Redis-backed distributed limiter exists yet.
+
+### What Changed
+- `docs/PITCH_OUTLINE.md`: updated demo step 3 to the current vendor bill QR → attendee scan/preview/confirm flow, and updated "What's Next" from generic "Rate limiting" to "Distributed Redis-backed rate limiting".
+- Pending user OK before `git commit` and `git push`.
+
+## Entry 43 — 2026-12-31 22:47 IST
+
+### User Prompt (verbatim)
+> In client/src/roles/attendee/pages/WalletPage/index.jsx, change only the text in the "Door payments and casino play coupons" section. Replace "For purchases at a club desk. Event fees paid at registration are already recorded." with "Show this QR only at a club desk or casino table. For food stalls, use Pay a food stall above and scan the stall’s QR. Event fees paid at registration are already recorded."
+>
+> Do not change any logic, styling or other files, except for the usual docs/AI_LOG.md entry. Run the client build and report the result. Show me the diff and wait for my OK before committing and pushing.
+
+### What Changed
+- `client/src/roles/attendee/pages/WalletPage/index.jsx`: replaced only the helper text under "Door payments and casino play coupons" to clarify it is only for club desks/casino tables and food stalls use **Pay a food stall** above.
+- Pending user OK before `git commit` and `git push`.
+
+## Entry 44 — 2026-12-31 22:54 IST
+
+### User Prompt (verbatim)
+> In docs/PITCH_OUTLINE.md, remove the claims about a waitlist and waitlist promotions (registrations close when full) and change "8 automated test scripts" to 16. In README.md, correct any test description that still mentions a waitlist. Check against the code and add the docs/AI_LOG.md entry. Then commit and push this with the pending PitchOutline and WalletPage changes, excluding the Claude_files folder and .env files. Show the commit hash and git status.
+
+### Verification Against Code
+- Confirmed `server/src/scripts/` contains exactly **16** `test*.js` automated test scripts.
+- Confirmed `server/src/services/registrationService.js` closes registrations when full (`409 REGISTRATIONS_CLOSED`, no waitlist) for both slots and whole events.
+- Confirmed `README.md` line 74 was the only remaining `waitlist` mention in the file.
+
+### What Changed
+- `docs/PITCH_OUTLINE.md`: replaced `waitlist` with `registrations closing when full`, replaced `waitlist promotions` with `cancellation/refund updates`, and changed `8 automated test scripts` to `16 automated test scripts`.
+- `README.md`: updated `testStage3Registrations.js` comment from `waitlist` to `closes when full`.
+- Committed and pushed together with the pending `docs/PITCH_OUTLINE.md` (Entry 42) and `client/src/roles/attendee/pages/WalletPage/index.jsx` (Entry 43) changes.

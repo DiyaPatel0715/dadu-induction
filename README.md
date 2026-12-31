@@ -71,7 +71,7 @@ dadu/
 │       │   └── admin/              # /api/admin/overview, /live/*, /bookings, /rooms, /events, /guests, /sales, /users, /help-desk
 │       └── scripts/                # Automated verification scripts (all clean up temp rows)
 │           ├── testStage1.js       # QR crypto + DATE regression + live RBAC smoke tests
-│           ├── testStage3Registrations.js # Last-seat race, waitlist, check-in, clash, .ics, CSV, RBAC
+│           ├── testStage3Registrations.js # Last-seat race (closes when full), check-in, clash, .ics, CSV, RBAC
 │           ├── testStage4Bookings.js      # Concurrent approvals, cross-midnight, rooms, RBAC
 │           ├── testStage5Wallet.js        # Isolated schema security tests (double-scan, overspend, forge)
 │           ├── testHelpDesk.js            # Room sharing conflict & server RBAC

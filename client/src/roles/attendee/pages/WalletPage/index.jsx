@@ -242,7 +242,7 @@ export function WalletPage() {
         <details className="pearl-panel">
           <summary className="dash-section-title">Door payments and casino play coupons</summary>
           <section className="wal-card">
-            <p className="dash-meta">For purchases at a club desk. Event fees paid at registration are already recorded.</p>
+            <p className="dash-meta">Show this QR only at a club desk or casino table. For food stalls, use Pay a food stall above and scan the stall’s QR. Event fees paid at registration are already recorded.</p>
             <div className="wal-picker">
               <label className="pearl-label" htmlFor="wal-event">Choose event</label>
               <select
