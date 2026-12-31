@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { apiFetch } from '../../../../shared/api/client.js';
 import { EmptyState, GreetingBanner } from '../../../../shared/components/DashboardKit.jsx';
 import { DiscoBackdrop } from '../../../../shared/components/DiscoBackdrop.jsx';
@@ -161,6 +162,9 @@ export function AdminEventsPage() {
           >
             Registrations {sortDir === 'desc' ? '▼' : '▲'}
           </button>
+          <Link to="/club/events" className="pearl-btn pearl-btn-yellow aev-sort-btn">
+            Door scan
+          </Link>
         </section>
 
         <div className="aev-layout">

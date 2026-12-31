@@ -3,7 +3,7 @@ import { apiFetch } from '../../../../shared/api/client.js';
 import { EmptyState, GreetingBanner } from '../../../../shared/components/DashboardKit.jsx';
 import { DiscoBackdrop } from '../../../../shared/components/DiscoBackdrop.jsx';
 import { QrScanner } from '../../../../shared/components/QrScanner.jsx';
-import { CLUB_TABS, RoleTabs } from '../../../../shared/components/RoleTabs.jsx';
+import { ADMIN_TABS, CLUB_TABS, RoleTabs } from '../../../../shared/components/RoleTabs.jsx';
 import { useAuth } from '../../../../shared/hooks/useAuth.jsx';
 import { formatDateIST, formatRupees, formatSessionRange } from '../../../../shared/utils/time.js';
 import './ClubEventsPage.css';
@@ -172,7 +172,10 @@ export function ClubEventsPage() {
           subtitle="Live sign-ups, CSV exports, entry pass check-in, and door payments."
           tone="pink"
         />
-        <RoleTabs tabs={CLUB_TABS} label="Club sections" />
+        <RoleTabs
+          tabs={user?.role === 'admin' ? ADMIN_TABS : CLUB_TABS}
+          label={user?.role === 'admin' ? 'Admin sections' : 'Club sections'}
+        />
 
         {error && <p className="pearl-error" role="alert">{error}</p>}
         {success && <p className="pearl-success" role="status">{success}</p>}

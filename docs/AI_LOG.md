@@ -1980,3 +1980,17 @@ Diffed the entire archive against the workspace and applied all **3 added** and 
 - `docs/PITCH_OUTLINE.md`: replaced `waitlist` with `registrations closing when full`, replaced `waitlist promotions` with `cancellation/refund updates`, and changed `8 automated test scripts` to `16 automated test scripts`.
 - `README.md`: updated `testStage3Registrations.js` comment from `waitlist` to `closes when full`.
 - Committed and pushed together with the pending `docs/PITCH_OUTLINE.md` (Entry 42) and `client/src/roles/attendee/pages/WalletPage/index.jsx` (Entry 43) changes.
+
+## Entry 45 — 2026-12-31 23:05 IST
+
+### User Prompt (verbatim)
+> Medium — No visible link to /club/events (Door scan) in the Admin UI
+> Where: RoleTabs.jsx & AdminEventsPage/index.jsx
+> What happens: Admins can scan concert passes by manually typing /club/events in the address bar (it works — tested!), because App.jsx allows admin there, but there is no tab or button anywhere in /admin or /admin/events linking to it. Easy to forget during a live demo. Also, while admin is on /club/events, the tab bar switches to CLUB_TABS (Overview | Bookings | Events | Help Desk).
+>
+> fix this with the most minimal changes
+
+### What Changed
+- `client/src/roles/admin/pages/AdminEventsPage/index.jsx`: added a **Door scan** `<Link to="/club/events">` button in the filter bar so admins can open the pass scanner directly.
+- `client/src/roles/club/pages/ClubEventsPage/index.jsx`: renders `ADMIN_TABS` instead of `CLUB_TABS` when `user?.role === 'admin'`.
+- `client/src/shared/components/RoleTabs.jsx`: kept the `Events` tab active in `ADMIN_TABS` while admin is on `/club/events`.

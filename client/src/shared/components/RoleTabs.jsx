@@ -5,7 +5,7 @@ import './RoleTabs.css';
 export const ADMIN_TABS = [
   { label: 'Overview', to: '/admin', match: (p, s) => p === '/admin' && s !== '?tab=accounts' && s !== '?tab=audit' },
   { label: 'Bookings', to: '/admin/bookings', match: (p) => p === '/admin/bookings' },
-  { label: 'Events', to: '/admin/events', match: (p) => p === '/admin/events' },
+  { label: 'Events', to: '/admin/events', match: (p) => p === '/admin/events' || p === '/club/events' },
   { label: 'Guests', to: '/admin/guests', match: (p) => p === '/admin/guests' },
   { label: 'Sales', to: '/admin/sales', match: (p) => p === '/admin/sales' },
   { label: 'Accounts', to: '/admin?tab=accounts', match: (p, s) => p === '/admin' && s === '?tab=accounts' },
