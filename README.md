@@ -47,7 +47,9 @@ dadu/
 │       │       ├── 011_events_featured.sql
 │       │       ├── 012_club_help_requests.sql
 │       │       ├── 013_cohosts_slots_neon_party.sql
-│       │       └── 014_security_hardening.sql
+│       │       ├── 014_security_hardening.sql
+│       │       ├── 015_booking_public_events.sql
+│       │       └── 016_stall_bills_and_event_passes.sql
 │       ├── middleware/             # auth (JWT/RBAC), originGuard, actionRateLimit, loginRateLimit, errorHandler, idempotency, validate
 │       ├── services/               # Core logic written ONCE, shared by all roles:
 │       │   ├── auditService.js     # Append-only audit trail, secret scrubbing & anomaly alerts
@@ -58,6 +60,7 @@ dadu/
 │       │   ├── helpDeskService.js  # G Block department assignments & sharing guard
 │       │   ├── qrService.js        # HMAC-SHA256 signed QR tokens + AES-256-GCM pass encryption
 │       │   ├── registrationService.js # Slot/event capacity, duplicate guard, check-ins, .ics & CSV
+│       │   ├── stallBillService.js # Server-quoted vendor bill QRs, preview, atomic pay & cancel
 │       │   └── walletService.js    # Payment intents, append-only ledger, locks, stall/event redemption
 │       ├── routes/                 # Split by user type:
 │       │   ├── public/             # /api/health, /fest, /schedule, /map, /events/:id/register
@@ -117,7 +120,7 @@ docker compose up --build
 
 Startup order is enforced via health checks:
 1. `db` starts (`postgres:17-alpine`) and waits for `pg_isready`.
-2. `migrate` runs once as owner: applies migrations `001`–`014`, creates/updates the restricted `pearl_app` DB role (`applyAppRole.js`), and runs the idempotent `seed.js`.
+2. `migrate` runs once as owner: applies migrations `001`–`016`, creates/updates the restricted `pearl_app` DB role (`applyAppRole.js`), and runs the idempotent `seed.js`.
 3. `api` starts as the restricted `pearl_app` role (no DDL, no trigger changes, no `UPDATE`/`DELETE`/`TRUNCATE` on `wallet_ledger` or `audit_logs`, and no owner credentials in its environment) and passes `/api/health`.
 4. `web` (Nginx) serves the built React app on `http://localhost:8080` and proxies `/api/` to `api:4000` with `proxy_buffering off` so live SSE updates stream instantly.
 
@@ -148,7 +151,7 @@ Startup order is enforced via health checks:
    npm.cmd --prefix server install
    npm.cmd --prefix client install
 
-   # 3. Run migrations (001–014) & idempotent seed data
+   # 3. Run migrations (001–016) & idempotent seed data
    npm.cmd --prefix server run db:migrate
    npm.cmd --prefix server run db:seed
 

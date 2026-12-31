@@ -1913,3 +1913,21 @@ Diffed the entire archive against the workspace and applied all **3 added** and 
 
 ### Verification
 - `npm.cmd --prefix client run build`: PASS (`182 modules transformed`, `dist/assets/index-D8F-7r0q.js 579.88 kB`, `built in 8.47s`).
+
+## Entry 40 — 2026-12-31 22:40 IST
+
+### User Prompt (verbatim)
+> README migration documentation
+> Needs update
+>
+> File: README.md
+>
+> The folder map still lists migrations only up to 014_security_hardening.sql, despite migration 016 being committed.
+>
+> Update it to include migrations 015 and 016, and document the new stallBillService.js.
+
+### What Changed
+- `README.md`:
+  - Added `015_booking_public_events.sql` and `016_stall_bills_and_event_passes.sql` to the folder map migrations list.
+  - Added `stallBillService.js` to the folder map services list.
+  - Updated both migration range references (`001`–`014` → `001`–`016`) in the Docker Compose and local setup sections.
