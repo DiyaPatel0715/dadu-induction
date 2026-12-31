@@ -211,17 +211,19 @@ export function VendorRedeemPage() {
               </ul>
             )}
 
-            {quote && (
-              <div className="vrd-quote">
-                <div className="vrd-quote-row">
-                  <span>Order total</span>
-                  <strong className="vrd-total">{formatRupees(quote.totalPaise)}</strong>
-                </div>
-                <p className="dash-meta">
-                  {quote.items.map((i) => `${i.quantity}× ${i.name}`).join(', ')}
-                </p>
+            <div className="vrd-quote">
+              <div className="vrd-quote-row">
+                <span>Order total</span>
+                <strong className="vrd-total">
+                  {quote ? formatRupees(quote.totalPaise) : '₹0'}
+                </strong>
               </div>
-            )}
+              <p className="dash-meta">
+                {quote
+                  ? quote.items.map((i) => `${i.quantity}× ${i.name}`).join(', ')
+                  : 'Add items above to start an order.'}
+              </p>
+            </div>
           </section>
 
           <form onSubmit={handleRedeem} className="pearl-panel vrd-card">
@@ -230,13 +232,13 @@ export function VendorRedeemPage() {
             <button
               type="submit"
               className="pearl-btn pearl-btn-primary"
-              disabled={busy || !quote}
+              disabled={busy || !quote || quote.totalPaise <= 0}
             >
               {busy
                 ? 'Processing…'
-                : quote
+                : quote && quote.totalPaise > 0
                   ? `Charge ${formatRupees(quote.totalPaise)}`
-                  : 'Charge order'}
+                  : 'Charge ₹0'}
             </button>
           </form>
         </div>

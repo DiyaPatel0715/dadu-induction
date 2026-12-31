@@ -25,7 +25,8 @@ export async function getHelpRequestOptions() {
 
 /**
  * Routes an attendee "I need help" report to the matching Help Desk department.
- * Returns only department code/name & G Block room (never private StuCCAN phone numbers).
+ * Departments without a linked club login are clearly flagged as handledByAdmin.
+ * Never returns private StuCCAN phone numbers.
  */
 export async function createHelpRequest({
   venueId,
@@ -48,16 +49,17 @@ export async function createHelpRequest({
 
   // Look up the matching department in Help Desk (fall back to SUC if renamed/removed)
   let deptRes = await query(
-    'SELECT id, code, full_name, g_block_room FROM department_help_desks WHERE code = $1 LIMIT 1',
+    'SELECT id, code, full_name, g_block_room, club_id FROM department_help_desks WHERE code = $1 LIMIT 1',
     [cat.departmentCode]
   );
   if (deptRes.rowCount === 0) {
     deptRes = await query(
-      `SELECT id, code, full_name, g_block_room FROM department_help_desks ORDER BY (code = 'SUC') DESC, code ASC LIMIT 1`
+      `SELECT id, code, full_name, g_block_room, club_id FROM department_help_desks ORDER BY (code = 'SUC') DESC, code ASC LIMIT 1`
     );
   }
   const dept = deptRes.rows[0] || null;
   const deptCode = dept?.code || cat.departmentCode;
+  const handledByAdmin = !dept?.club_id;
 
   const ins = await query(
     `INSERT INTO help_requests
@@ -85,16 +87,38 @@ export async function createHelpRequest({
       gBlockRoom: dept?.g_block_room || 'G Block Help Desk',
       venueName,
       problemLabel: cat.label,
+      handledByAdmin,
     },
   };
 }
 
-export async function listHelpRequests() {
+/** Admin sees ALL help requests; a club sees ONLY requests routed to its own linked department. */
+export async function listHelpRequests(actor = null) {
+  if (actor && actor.role !== 'admin') {
+    if (!actor.club_id) return [];
+    const res = await query(
+      `SELECT h.id, h.problem_category, h.department_code, h.description,
+              h.reporter_name, h.status, h.created_at,
+              v.name AS venue_name,
+              d.full_name AS department_name, d.g_block_room,
+              (d.club_id IS NULL) AS handled_by_admin
+       FROM help_requests h
+       JOIN department_help_desks d ON d.id = h.department_id
+       LEFT JOIN venues v ON v.id = h.venue_id
+       WHERE d.club_id = $1
+       ORDER BY (h.status = 'open') DESC, (h.status = 'acknowledged') DESC, h.created_at DESC
+       LIMIT 60`,
+      [actor.club_id]
+    );
+    return res.rows;
+  }
+
   const res = await query(`
     SELECT h.id, h.problem_category, h.department_code, h.description,
            h.reporter_name, h.status, h.created_at,
            v.name AS venue_name,
-           d.full_name AS department_name, d.g_block_room
+           d.full_name AS department_name, d.g_block_room,
+           (d.club_id IS NULL) AS handled_by_admin
     FROM help_requests h
     LEFT JOIN venues v ON v.id = h.venue_id
     LEFT JOIN department_help_desks d ON d.id = h.department_id
@@ -104,15 +128,28 @@ export async function listHelpRequests() {
   return res.rows;
 }
 
-export async function updateHelpRequestStatus(id, status) {
+export async function updateHelpRequestStatus(id, status, actor = null) {
   if (!['open', 'acknowledged', 'resolved'].includes(status)) {
     throw new HttpError(400, 'Choose open, acknowledged, or resolved.', 'INVALID_STATUS');
   }
+  const existing = await query(
+    `SELECT h.id, d.club_id
+     FROM help_requests h
+     LEFT JOIN department_help_desks d ON d.id = h.department_id
+     WHERE h.id = $1`,
+    [id]
+  );
+  if (existing.rowCount === 0) throw new HttpError(404, 'Help request not found.', 'NOT_FOUND');
+  if (actor && actor.role !== 'admin') {
+    if (!actor.club_id || existing.rows[0].club_id !== actor.club_id) {
+      throw new HttpError(403, 'You can only update help requests for your own department.', 'FORBIDDEN');
+    }
+  }
+
   const res = await query(
     `UPDATE help_requests SET status = $1, updated_at = NOW() WHERE id = $2 RETURNING *`,
     [status, id]
   );
-  if (res.rowCount === 0) throw new HttpError(404, 'Help request not found.', 'NOT_FOUND');
   liveBus.emit('live', { type: 'help_request' });
   return res.rows[0];
 }

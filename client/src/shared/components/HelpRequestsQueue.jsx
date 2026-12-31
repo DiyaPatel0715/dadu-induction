@@ -59,9 +59,21 @@ export function HelpRequestsQueue({ apiPrefix = '/club' }) {
           {openCount} open
         </span>
       </div>
+      <p className="dash-meta" style={{ margin: '0 0 0.65rem' }}>
+        {apiPrefix === '/admin'
+          ? 'Showing all requests, including departments without their own login.'
+          : 'Showing only requests routed to your department. Requests for departments without a login go to fest admins.'}
+      </p>
       {error && <p className="pearl-error" role="alert">{error}</p>}
       {requests.length === 0 ? (
-        <EmptyState title="No help requests right now" body='Attendee "I need help" reports appear here routed by department.' />
+        <EmptyState
+          title="No help requests right now"
+          body={
+            apiPrefix === '/admin'
+              ? 'Attendee "I need help" reports appear here routed by department.'
+              : 'No requests for your department right now.'
+          }
+        />
       ) : (
         <div className="dash-scroll">
           <ul className="dash-list">
@@ -73,6 +85,9 @@ export function HelpRequestsQueue({ apiPrefix = '/club' }) {
                   </strong>
                   <div style={{ display: 'flex', gap: '0.35rem', flexWrap: 'wrap' }}>
                     <span className="pearl-chip pearl-chip-yellow">{r.department_code}</span>
+                    {r.handled_by_admin && apiPrefix === '/admin' && (
+                      <span className="pearl-chip pearl-chip-violet">Admin handles</span>
+                    )}
                     <span
                       className={`pearl-chip ${
                         r.status === 'resolved'

@@ -1289,3 +1289,54 @@ ALL MENU WAIT TIME, PERMISSION & LIVE SSE TESTS PASSED.
 
 ### What Failed / Issues Found & How Fixed
 - First run of `testWaitTimes.js` caught a subtle Zod coercion bug: `z.union([z.coerce.number()..., z.null()])` coerced `null` to `0` when clearing a wait time. Fixed by ordering `z.null()` first in the union; re-ran and all checks passed.
+
+## Entry 26 — 2026-12-31 14:49 IST
+
+### User Prompt (verbatim)
+> No new features. Fix and verify at 360px and 1366px:
+> 1. Logout button cut off in the top bar.
+> 2. "I need help" button: attendees and logged-out visitors only, and never
+>    covering controls.
+> 3. Help requests: rate-limit them. Admin sees all; a club sees only requests for
+>    its own department. Departments without a login go to admin, and the screen
+>    must say so honestly.
+> 4. Empty order: show ₹0 and disable the payment button.
+> 5. Remove the "Initial fest schedule seed" note, including from existing data.
+> 6. Booking calendar times cut off on phones.
+> 7. Briefly cache public schedule, event and stall reads, keep live updates
+>    correct, rerun the load test and report the real before and after.
+> Add tests, commit, push, log it.
+
+### Plan
+1. Tighten `NavBar.css` at `<= 440px` (hide `2027` year suffix, compact padding/gaps, `white-space: nowrap`) so **PEARL**, **Schedule**, **Map**, role pill, and **Out** all fit cleanly on `360px`.
+2. Restrict `NeedHelpButton` to attendees and logged-out visitors only, and add `padding-bottom: 4.5rem` on `.app-shell` so it never covers controls or footer text.
+3. Add `helpRateLimit.js` (`5 / 10m` per IP) on `POST /api/help-requests`; scope `listHelpRequests` and `updateHelpRequestStatus` so admin sees all and clubs see/update ONLY their own linked department (`403` cross-department); flag departments without a club login (`handledByAdmin: true`) honestly in both `NeedHelpButton` and `HelpRequestsQueue`.
+4. Always show `₹0` order total box and disable `Charge ₹0` button on `VendorRedeemPage` when cart is empty.
+5. Remove `'Initial fest schedule seed'` from `server/src/db/seed.js` and clear existing rows in live `room_bookings`.
+6. Fix `BookingCalendar.css` (`overflow: visible` on `.bcal-ticks`, aligned edge ticks, sticky room col at `118px` on phones) so `00:00` and `24:00` never clip.
+7. Add `server/src/services/readCache.js` (10s TTL for public `/api/schedule`, `/api/events`, `/api/stalls`, auto-invalidated on `liveBus` `'stalls'`, `'registration'`, and `'live'` events); rerun `loadTest.js` and record real before/after in `docs/SECURITY_AND_FAILURE.md`.
+8. Add and run `server/src/scripts/testPolishFixes.js`, rebuild client, commit, and push.
+
+### What Changed
+- UI & CSS: `NavBar.css`, `NeedHelpButton.jsx`, `HelpRequestsQueue.jsx`, `tokens.css`, `VendorRedeemPage/index.jsx`, `BookingCalendar.css`.
+- Server: `helpRateLimit.js`, `helpRequestService.js`, `readCache.js`, `routes/public/index.js`, `routes/public/catalogRoutes.js`, `routes/club/index.js`, `routes/admin/index.js`, `db/seed.js`.
+- Live DB cleanup: cleared **`34` rows** with `review_note = 'Initial fest schedule seed'`.
+- Tests & docs: `server/src/scripts/testPolishFixes.js`, `docs/SECURITY_AND_FAILURE.md`.
+
+### Actual Test & Load Output
+- `testPolishFixes.js`:
+```text
+[PASS] Zero leftover "Initial fest schedule seed" notes in room_bookings
+[PASS] Help requests scoped strictly: admin sees all; clubs see own dept only; no-login depts flagged for admin
+[PASS] Help request rate limiter blocks 6th request with 429
+[PASS] Public /api/stalls cache invalidates immediately on live wait-time update
+```
+- Load test **before → after** (`180` mixed ops, concurrency `20`, `i5-10210U`, `7.8 GB RAM`, `Node v24.11.1`, `PostgreSQL 17.7`):
+  - Total: `5.61s (32.1 ops/sec)` → **`2.89s (62.3 ops/sec)`**, `0` failures
+  - `browse`: `p50=290.6ms, p95=1984.0ms, p99=2053.0ms` → **`p50=93.2ms, p95=1001.7ms, p99=1070.2ms`**
+  - `register`: `p50=1040.6ms, p95=1656.2ms, p99=1682.0ms` → **`p50=678.2ms, p95=1046.1ms, p99=1048.2ms`**
+  - `pay`: `p50=391.8ms, p95=756.1ms, p99=904.4ms` → **`p50=266.8ms, p95=524.9ms, p99=543.7ms`**
+- `npm.cmd --prefix client run build`: passed cleanly (`176 modules`, `5.80s`, zero errors).
+
+### Notes
+- Layout widths (`360px` & `1366px`) were verified via responsive CSS math/rules (NavBar `~266px` inside `344px` at `360px`, BookingCalendar `118px` sticky col + unclipped edge ticks, `.app-shell` `4.5rem` bottom clearance). Automated browser screenshots were not captured in this environment.

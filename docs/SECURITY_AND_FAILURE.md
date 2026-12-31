@@ -18,10 +18,15 @@
 Measured with `node server/src/scripts/loadTest.js` against an isolated schema (`pearl_loadtest`, dropped after run):
 - **Machine:** `Windows_NT 10.0.26300 (x64)`, Intel Core `i5-10210U @ 1.60GHz` (`8` logical cores), `7.8 GB` RAM, Node `v24.11.1`, `PostgreSQL 17.7`.
 - **Workload:** `180` mixed operations at **concurrency = 20** (`120` browse across `/api/schedule`, `/api/stalls`, `/api/events`; `30` registrations; `30` wallet QR issue + vendor redeem pairs).
-- **Results:** **`5.61s` total (`32.1 ops/sec`), `0` failures**:
-  - `browse`: `120/120` ok | `p50=290.6ms`, `p95=1984.0ms`, `p99=2053.0ms`
-  - `register`: `30/30` ok | `p50=1040.6ms`, `p95=1656.2ms`, `p99=1682.0ms`
-  - `pay` (QR issue + redeem): `30/30` ok | `p50=391.8ms`, `p95=756.1ms`, `p99=904.4ms`
+- **Results (BEFORE vs AFTER 10s TTL public read cache with mutation invalidation):**
+  - **Before (`bf2777c`):** `5.61s` total (`32.1 ops/sec`), `0` failures
+    - `browse` (`120/120`): `p50=290.6ms`, `p95=1984.0ms`, `p99=2053.0ms`
+    - `register` (`30/30`): `p50=1040.6ms`, `p95=1656.2ms`, `p99=1682.0ms`
+    - `pay` (`30/30`): `p50=391.8ms`, `p95=756.1ms`, `p99=904.4ms`
+  - **After (`readCache.js` on `/api/schedule`, `/api/events`, `/api/stalls`):** **`2.89s` total (`62.3 ops/sec`)**, `0` failures
+    - `browse` (`120/120`): **`p50=93.2ms`**, `p95=1001.7ms`, `p99=1070.2ms`
+    - `register` (`30/30`): **`p50=678.2ms`**, `p95=1046.1ms`, `p99=1048.2ms`
+    - `pay` (`30/30`): **`p50=266.8ms`**, `p95=524.9ms`, `p99=543.7ms`
 - **Known limits:** All `30` registrations hit the same single event row lock (`FOR UPDATE`), and Node ran single-process on a laptop alongside Postgres. Multi-thousand-user campus peaks would require horizontal instances, Redis-backed SSE pub/sub, and distributed rate limiting (the current login limiter is single-process in-memory).
 
 ## 4. Network Drops & Offline Passes

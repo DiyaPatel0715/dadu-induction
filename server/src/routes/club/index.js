@@ -78,9 +78,9 @@ const helpStatusSchema = z.object({
   status: z.enum(['open', 'acknowledged', 'resolved']),
 });
 
-router.get('/help-requests', async (_req, res, next) => {
+router.get('/help-requests', async (req, res, next) => {
   try {
-    res.json({ requests: await listHelpRequests() });
+    res.json({ requests: await listHelpRequests(req.user) });
   } catch (err) {
     next(err);
   }
@@ -88,7 +88,7 @@ router.get('/help-requests', async (_req, res, next) => {
 
 router.patch('/help-requests/:id/status', validate(helpStatusSchema), async (req, res, next) => {
   try {
-    const request = await updateHelpRequestStatus(req.params.id, req.body.status);
+    const request = await updateHelpRequestStatus(req.params.id, req.body.status, req.user);
     res.json({ request });
   } catch (err) {
     next(err);

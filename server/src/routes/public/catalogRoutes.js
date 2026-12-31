@@ -6,6 +6,7 @@ import { query } from '../../db/pool.js';
 import { HttpError } from '../../middleware/auth.js';
 import { validate } from '../../middleware/validate.js';
 import { liveBus } from '../../services/eventBus.js';
+import { getOrLoad } from '../../services/readCache.js';
 import { registerForEvent } from '../../services/registrationService.js';
 
 const router = Router();
@@ -112,29 +113,33 @@ router.get('/venues/:svgGroupId/events', async (req, res, next) => {
 /** GET /api/stalls — all 6 food stalls with server-authoritative menu items, ₹ prices & wait estimates. */
 router.get('/stalls', async (_req, res, next) => {
   try {
-    const stallsRes = await query(
-      `SELECT id, svg_group_id, name, description, is_open
-       FROM stalls
-       ORDER BY svg_group_id`
-    );
-    const itemsRes = await query(
-      `SELECT id, stall_id, name, price_paise, is_available, sort_order,
-              estimated_wait_min, wait_updated_at
-       FROM menu_items
-       ORDER BY stall_id, sort_order, name`
-    );
+    const payload = await getOrLoad('stalls:all', 10000, async () => {
+      const stallsRes = await query(
+        `SELECT id, svg_group_id, name, description, is_open
+         FROM stalls
+         ORDER BY svg_group_id`
+      );
+      const itemsRes = await query(
+        `SELECT id, stall_id, name, price_paise, is_available, sort_order,
+                estimated_wait_min, wait_updated_at
+         FROM menu_items
+         ORDER BY stall_id, sort_order, name`
+      );
 
-    const itemsByStall = new Map();
-    for (const item of itemsRes.rows) {
-      if (!itemsByStall.has(item.stall_id)) itemsByStall.set(item.stall_id, []);
-      itemsByStall.get(item.stall_id).push(item);
-    }
+      const itemsByStall = new Map();
+      for (const item of itemsRes.rows) {
+        if (!itemsByStall.has(item.stall_id)) itemsByStall.set(item.stall_id, []);
+        itemsByStall.get(item.stall_id).push(item);
+      }
 
-    const stalls = stallsRes.rows.map((s) => ({
-      ...s,
-      items: itemsByStall.get(s.id) || [],
-    }));
-    res.json({ stalls });
+      const stalls = stallsRes.rows.map((s) => ({
+        ...s,
+        items: itemsByStall.get(s.id) || [],
+      }));
+      return { stalls };
+    });
+    res.setHeader('Cache-Control', 'public, max-age=5');
+    res.json(payload);
   } catch (err) {
     next(err);
   }
@@ -197,26 +202,31 @@ router.get('/schedule', async (req, res, next) => {
       where.push(`v.svg_group_id = $${params.length}`);
     }
 
-    const r = await query(
-      `SELECT s.id AS session_id, s.display_day, s.starts_at, s.ends_at,
-              s.stage_starts_at, s.is_overnight, s.label,
-              v.id AS venue_id, v.slug AS venue_slug, v.name AS venue_name,
-              v.svg_group_id, p.name AS parent_venue_name,
-              e.id AS event_id, e.slug AS event_slug, e.title, e.description,
-              e.poster_url, e.co_organiser, e.is_team_event, e.max_team_size,
-              e.capacity, e.wallet_mode, e.entry_fee_paise, e.is_concert, e.billing_tier,
-              c.slug AS club_slug, c.name AS club_name, c.category AS club_category
-       FROM event_sessions s
-       JOIN events e ON e.id = s.event_id
-       JOIN venues v ON v.id = s.venue_id
-       LEFT JOIN venues p ON p.id = v.parent_venue_id
-       LEFT JOIN clubs c ON c.id = e.club_id
-       WHERE ${where.join(' AND ')}
-       ORDER BY s.display_day, s.starts_at, v.svg_group_id, e.title`,
-      params
-    );
+    const cacheKey = `schedule:${req.query.day || 'all'}:${req.query.club || 'all'}:${req.query.venue || 'all'}`;
+    const payload = await getOrLoad(cacheKey, 10000, async () => {
+      const r = await query(
+        `SELECT s.id AS session_id, s.display_day, s.starts_at, s.ends_at,
+                s.stage_starts_at, s.is_overnight, s.label,
+                v.id AS venue_id, v.slug AS venue_slug, v.name AS venue_name,
+                v.svg_group_id, p.name AS parent_venue_name,
+                e.id AS event_id, e.slug AS event_slug, e.title, e.description,
+                e.poster_url, e.co_organiser, e.is_team_event, e.max_team_size,
+                e.capacity, e.wallet_mode, e.entry_fee_paise, e.is_concert, e.billing_tier,
+                c.slug AS club_slug, c.name AS club_name, c.category AS club_category
+         FROM event_sessions s
+         JOIN events e ON e.id = s.event_id
+         JOIN venues v ON v.id = s.venue_id
+         LEFT JOIN venues p ON p.id = v.parent_venue_id
+         LEFT JOIN clubs c ON c.id = e.club_id
+         WHERE ${where.join(' AND ')}
+         ORDER BY s.display_day, s.starts_at, v.svg_group_id, e.title`,
+        params
+      );
+      return { sessions: r.rows };
+    });
 
-    res.json({ sessions: r.rows });
+    res.setHeader('Cache-Control', 'public, max-age=5');
+    res.json(payload);
   } catch (err) {
     next(err);
   }
@@ -245,17 +255,21 @@ router.get('/concerts', async (_req, res, next) => {
 /** GET /api/events — all published events (used for home reveals & browsing). */
 router.get('/events', async (_req, res, next) => {
   try {
-    const r = await query(
-      `SELECT e.id, e.slug, e.title, e.description, e.poster_url, e.co_organiser,
-              e.is_team_event, e.max_team_size, e.capacity, e.wallet_mode,
-              e.entry_fee_paise, e.is_concert, e.billing_tier,
-              c.slug AS club_slug, c.name AS club_name, c.category AS club_category
-       FROM events e
-       LEFT JOIN clubs c ON c.id = e.club_id
-       WHERE e.is_published = TRUE
-       ORDER BY e.is_concert DESC, e.billing_tier DESC, e.title ASC`
-    );
-    res.json({ events: r.rows });
+    const payload = await getOrLoad('events:all', 10000, async () => {
+      const r = await query(
+        `SELECT e.id, e.slug, e.title, e.description, e.poster_url, e.co_organiser,
+                e.is_team_event, e.max_team_size, e.capacity, e.wallet_mode,
+                e.entry_fee_paise, e.is_concert, e.billing_tier,
+                c.slug AS club_slug, c.name AS club_name, c.category AS club_category
+         FROM events e
+         LEFT JOIN clubs c ON c.id = e.club_id
+         WHERE e.is_published = TRUE
+         ORDER BY e.is_concert DESC, e.billing_tier DESC, e.title ASC`
+      );
+      return { events: r.rows };
+    });
+    res.setHeader('Cache-Control', 'public, max-age=5');
+    res.json(payload);
   } catch (err) {
     next(err);
   }

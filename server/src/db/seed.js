@@ -589,7 +589,7 @@ async function seed() {
           `INSERT INTO room_bookings
              (venue_id, requested_by, club_id, purpose, starts_at, ends_at, headcount, requirements,
               status, reviewed_by, review_note, reviewed_at)
-           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'approved', $2, 'Initial fest schedule seed', NOW())
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'approved', $2, '', NOW())
            RETURNING id`,
           [
             venueId,

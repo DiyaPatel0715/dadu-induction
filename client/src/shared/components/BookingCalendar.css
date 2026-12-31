@@ -75,13 +75,15 @@
 
 .bcal-scroll {
   overflow-x: auto;
-  padding-bottom: 0.35rem;
+  padding: 0 0.2rem 0.5rem;
+  -webkit-overflow-scrolling: touch;
 }
 
 .bcal-grid {
-  min-width: 780px;
+  min-width: 820px;
   display: grid;
   gap: 0.45rem;
+  padding-right: 14px;
 }
 
 .bcal-row {
@@ -92,6 +94,11 @@
 }
 
 .bcal-room-col {
+  position: sticky;
+  left: 0;
+  z-index: 3;
+  background: var(--panel-bg);
+  padding-right: 0.45rem;
   display: grid;
   font-size: 0.82rem;
 }
@@ -111,17 +118,37 @@
 }
 
 .bcal-ticks {
-  min-height: 24px;
+  min-height: 26px;
   background: transparent;
   border: 0;
+  overflow: visible;
 }
 
 .bcal-tick {
   position: absolute;
-  top: 2px;
+  top: 4px;
   transform: translateX(-50%);
-  font-size: 0.7rem;
+  font-size: 0.72rem;
   color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.bcal-tick:first-child {
+  transform: translateX(0);
+}
+
+.bcal-tick:last-child {
+  transform: translateX(-100%);
+}
+
+@media (max-width: 560px) {
+  .bcal-row {
+    grid-template-columns: 118px 1fr;
+    gap: 0.45rem;
+  }
+  .bcal-room-col {
+    font-size: 0.74rem;
+  }
 }
 
 .bcal-free {

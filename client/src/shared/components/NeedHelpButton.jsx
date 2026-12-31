@@ -36,8 +36,8 @@ export function NeedHelpButton() {
     if (user?.name && !reporterName) setReporterName(user.name);
   }, [user, reporterName]);
 
-  // Hide while viewing cached passes offline
-  if (offlineSession) return null;
+  // Attendees and logged-out visitors only (never shown to club, vendor, admin, or while offline)
+  if (offlineSession || (user && user.role !== 'attendee')) return null;
 
   function closeModal() {
     setOpen(false);
@@ -106,6 +106,11 @@ export function NeedHelpButton() {
                   Your request for <strong>{result.venueName}</strong> ({result.problemLabel}) has been routed to{' '}
                   <strong>{result.fullName || result.code}</strong> ({result.gBlockRoom}).
                 </p>
+                {result.handledByAdmin && (
+                  <p className="dash-meta">
+                    Note: {result.code} does not have its own login yet, so fest admins receive and handle this request.
+                  </p>
+                )}
                 <button type="button" className="pearl-btn pearl-btn-secondary" onClick={closeModal}>
                   Done
                 </button>

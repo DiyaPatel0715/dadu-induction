@@ -3,6 +3,7 @@ import jwt from 'jsonwebtoken';
 import { z } from 'zod';
 import { env } from '../../config/env.js';
 import { query } from '../../db/pool.js';
+import { helpRequestRateLimit } from '../../middleware/helpRateLimit.js';
 import { validate } from '../../middleware/validate.js';
 import { createHelpRequest, getHelpRequestOptions } from '../../services/helpRequestService.js';
 import authRoutes from './authRoutes.js';
@@ -36,7 +37,7 @@ router.get('/help-requests/options', async (_req, res, next) => {
 });
 
 // Public "I need help" submission — routes automatically to the right Help Desk dept (no phone numbers returned)
-router.post('/help-requests', validate(helpReqSchema), async (req, res, next) => {
+router.post('/help-requests', helpRequestRateLimit, validate(helpReqSchema), async (req, res, next) => {
   try {
     const jwtUser = optionalUserFromCookie(req);
     const result = await createHelpRequest({
