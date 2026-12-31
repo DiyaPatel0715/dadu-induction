@@ -2007,3 +2007,24 @@ Diffed the entire archive against the workspace and applied all **3 added** and 
   - Listed all 16 test scripts in both the folder map and `## Running Tests` (previously missing 5 scripts; moved `testStage3Registrations.js` under the live `:4000` group and noted append-only `audit_logs` on live tests).
   - Updated poster count in folder map (`26` → `27` original disco SVG posters: 26 events + `default-disco.svg`).
 - `docs/ARCHITECTURE.md`: updated Mermaid diagram label from `migrate.js (001–014)` to `migrate.js (001–016)`.
+
+## Entry 47 — 2026-12-31 23:13 IST
+
+### User Prompt (verbatim)
+> event page for admin, when i click on the event or search for it, there is no open cam to scan option. just check once. if not there then implement for admin to scan passes if its not there nayhwere for admin
+
+### Check
+- Confirmed `AdminEventsPage` already had a **Door scan** `<Link to="/club/events">` button in the filter bar (added in Entry 45), and `AdminGuestsPage` had a `QrScanner` for guest passes only.
+- Confirmed `AdminEventsPage` had **no** inline camera scanner (`QrScanner`) inside the selected event detail panel.
+- Confirmed backend endpoint `POST /api/admin/checkin` (`{ qrToken, sessionId }`) already exists in `server/src/routes/admin/eventRoutes.js`.
+
+### What Changed
+- `client/src/roles/admin/pages/AdminEventsPage/index.jsx`:
+  - Added an inline **Scan entry pass** form inside the selected event detail panel reusing `QrScanner` (camera + paste fallback), session/slot dropdown, and `POST /api/admin/checkin`.
+  - Reset scanner state (`scanSessionId`, `qrToken`, `scanError`, `scanSuccess`) only when `selectedId` changes (not on `events`/SSE reloads) so status banners and selected slot stay intact during live updates.
+  - Derived `activeScanSessionId` safely from the active event's sessions.
+- `client/src/roles/admin/pages/AdminEventsPage/AdminEventsPage.css`: added minimal `.aev-scan-form` (bottom divider only, no nested box) and `.aev-scan-title` rules.
+
+### Verification
+- `npm.cmd --prefix client run build` passed (`182 modules transformed`, built in `2.97s`).
+- No backend files changed; live dev server is not running in this environment.

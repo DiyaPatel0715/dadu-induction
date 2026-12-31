@@ -78,6 +78,19 @@
   font-size: 0.82rem;
 }
 
+.aev-scan-form {
+  display: grid;
+  gap: 0.65rem;
+  padding-bottom: 0.9rem;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+.aev-scan-title {
+  margin: 0;
+  font-size: 1rem;
+  color: var(--cyan);
+}
+
 @media (max-width: 960px) {
   .aev-filters {
     grid-template-columns: 1fr 1fr;

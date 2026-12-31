@@ -3,8 +3,9 @@ import { Link } from 'react-router-dom';
 import { apiFetch } from '../../../../shared/api/client.js';
 import { EmptyState, GreetingBanner } from '../../../../shared/components/DashboardKit.jsx';
 import { DiscoBackdrop } from '../../../../shared/components/DiscoBackdrop.jsx';
+import { QrScanner } from '../../../../shared/components/QrScanner.jsx';
 import { ADMIN_TABS, RoleTabs } from '../../../../shared/components/RoleTabs.jsx';
-import { formatRupees, formatSessionRange } from '../../../../shared/utils/time.js';
+import { formatDateIST, formatRupees, formatSessionRange } from '../../../../shared/utils/time.js';
 import './AdminEventsPage.css';
 
 export function AdminEventsPage() {
@@ -17,6 +18,11 @@ export function AdminEventsPage() {
   const [selectedId, setSelectedId] = useState('');
   const [detail, setDetail] = useState(null);
   const [togglingId, setTogglingId] = useState(null);
+  const [scanSessionId, setScanSessionId] = useState('');
+  const [qrToken, setQrToken] = useState('');
+  const [scanBusy, setScanBusy] = useState(false);
+  const [scanError, setScanError] = useState('');
+  const [scanSuccess, setScanSuccess] = useState('');
   const [error, setError] = useState('');
 
   async function toggleFeatured(ev, nextValue) {
@@ -88,6 +94,14 @@ export function AdminEventsPage() {
     if (selectedId) loadDetail(selectedId);
   }, [selectedId, loadDetail]);
 
+  // Reset scanner state only when switching events (not on live SSE reloads).
+  useEffect(() => {
+    setScanSessionId('');
+    setQrToken('');
+    setScanError('');
+    setScanSuccess('');
+  }, [selectedId]);
+
   // Live SSE updates across all events
   useEffect(() => {
     const stream = new EventSource('/api/admin/events/stream', { withCredentials: true });
@@ -108,6 +122,42 @@ export function AdminEventsPage() {
   }, [events, sortDir]);
 
   const activeEvent = events.find((e) => e.id === selectedId);
+  const activeSessions = activeEvent?.sessions || [];
+  const activeScanSessionId = activeSessions.some((s) => s.id === scanSessionId)
+    ? scanSessionId
+    : activeSessions[0]?.id || '';
+
+  async function handleCheckin(e) {
+    e.preventDefault();
+    setScanError('');
+    setScanSuccess('');
+    if (!activeScanSessionId) {
+      setScanError('Pick a session or time slot first.');
+      return;
+    }
+    if (!qrToken.trim()) {
+      setScanError('Scan or paste an entry pass QR code first.');
+      return;
+    }
+    setScanBusy(true);
+    try {
+      const res = await apiFetch('/admin/checkin', {
+        method: 'POST',
+        body: { qrToken: qrToken.trim(), sessionId: activeScanSessionId },
+      });
+      setScanSuccess(
+        `Admitted ${res.attendeeName}${res.teamName ? ` (${res.teamName})` : ''} for Day ${res.day}${
+          res.slotLabel ? ` · ${res.slotLabel}` : ''
+        }.`
+      );
+      setQrToken('');
+      await Promise.all([loadEvents(), loadDetail(selectedId)]);
+    } catch (err) {
+      setScanError(err.message);
+    } finally {
+      setScanBusy(false);
+    }
+  }
 
   return (
     <>
@@ -320,6 +370,38 @@ export function AdminEventsPage() {
                       Reject
                     </button>
                   </div>
+                )}
+
+                {activeSessions.length > 0 && (
+                  <form className="aev-scan-form" onSubmit={handleCheckin}>
+                    <h3 className="aev-scan-title">Scan entry pass</h3>
+                    {scanError && <p className="pearl-error" role="alert">{scanError}</p>}
+                    {scanSuccess && <p className="pearl-success" role="status">{scanSuccess}</p>}
+                    <div>
+                      <label className="pearl-label" htmlFor="aev-ci-sess">Session / slot</label>
+                      <select
+                        id="aev-ci-sess"
+                        className="pearl-input"
+                        value={activeScanSessionId}
+                        onChange={(e) => setScanSessionId(e.target.value)}
+                      >
+                        {activeSessions.map((s) => (
+                          <option key={s.id} value={s.id}>
+                            Day {s.display_day} · {formatDateIST(s.starts_at)}{' '}
+                            {s.label || formatSessionRange(s.starts_at, s.ends_at, s.is_overnight)} · {s.venue_name}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <QrScanner value={qrToken} onChange={setQrToken} label="Entry pass QR" />
+                    <button
+                      type="submit"
+                      className="pearl-btn pearl-btn-primary"
+                      disabled={scanBusy || !activeScanSessionId}
+                    >
+                      {scanBusy ? 'Checking…' : 'Verify & Admit'}
+                    </button>
+                  </form>
                 )}
 
                 {!detail || detail.registrations.length === 0 ? (
