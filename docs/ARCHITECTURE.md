@@ -4,38 +4,46 @@
 
 ```mermaid
 flowchart LR
-  subgraph Client["React SPA (Vite, Mobile-First 360px+)"]
-    PUB["Public Pages\n(Home, Schedule, Map, Event Detail)"]
-    ATT["Attendee\n(My Schedule, Offline Passes, Wallet)"]
-    CLB["Club\n(Bookings, Events/CSV/Check-in, Redeem, Help Desk)"]
-    VND["Vendor\n(Stall/Menu, QR Redeem, Crowd Planner)"]
-    GST["Guest Portal\n(Invite RSVP, Offline QR Pass, Logistics)"]
-    ADM["Admin\n(Live SSE KPIs, Bookings/Rooms, Events, Guests, Sales, Accounts, Help Desk)"]
+  subgraph Web["web — Nginx 1.27 Alpine (:8080 -> :80)"]
+    SPA["Built React SPA\n(Vite dist/, /sw.js offline shell)"]
+    PRX["Reverse Proxy /api/\n(proxy_buffering off for SSE)"]
   end
 
-  subgraph API["Node.js + Express REST & SSE API"]
-    MW["Middleware\n(helmet, CORS, HttpOnly JWT, Zod validate, Idempotency-Key, RBAC)"]
-    SVC["Core Services\n(auth, booking, wallet, qr, registration, guest, helpDesk)"]
+  subgraph API["api — Node 22 Alpine + Express (:4000, internal)"]
+    MW["Middleware\n(helmet, CORS, originGuard, HttpOnly JWT,\nrate limits, Zod validate, Idempotency-Key, RBAC)"]
+    SVC["Core Services\n(auth, booking, wallet, qr, registration,\nguest, helpDesk, audit, readCache)"]
     BUS["In-Process EventEmitter\n(liveBus for SSE)"]
   end
 
-  subgraph DB["PostgreSQL 17"]
-    PG["Tables + Triggers + Exclusion Constraint\n(btree_gist, pgcrypto, append-only ledger)"]
+  subgraph Init["migrate — One-time Init Container (owner role)"]
+    MIG["migrate.js (001–014)\n+ applyAppRole.js (pearl_app)\n+ seed.js"]
   end
 
-  Client -- "HTTPS / Cookie JWT + JSON" --> MW
-  ADM -. "EventSource SSE\n/api/admin/live/stream" .-> BUS
-  CLB -. "EventSource SSE\n/api/club/events/stream" .-> BUS
+  subgraph DB["db — PostgreSQL 17 Alpine (no published port)"]
+    PG["Tables + Triggers + Exclusion Constraint\n(btree_gist, pgcrypto, append-only ledger & audit)"]
+  end
+
+  SPA -- "Cookie JWT + JSON" --> PRX
+  PRX -- "HTTP/1.1 + X-Forwarded-For" --> MW
+  PRX -. "EventSource SSE (unbuffered)" .-> BUS
   MW --> SVC
-  SVC --> PG
+  SVC -- "restricted pearl_app" --> PG
   SVC --> BUS
+  MIG -- "owner role (exits 0)" --> PG
 ```
+
+### Container Deployment (`docker compose up --build`)
+- **`db` (`postgres:17-alpine`):** Persistent `pearl_pgdata` volume, `pg_isready` health check, **no published host port** (avoids conflicting with host PostgreSQL on `5432`).
+- **`migrate` (one-time init):** Waits for `db` healthy; runs `migrate.js`, `applyAppRole.js` (creates/updates least-privilege `pearl_app`), and idempotent `seed.js` using owner credentials, then exits (`service_completed_successfully`).
+- **`api` (`server/Dockerfile`, non-root `USER node`):** Waits for `db` healthy and `migrate` completed; connects strictly as `pearl_app` with **no owner credentials** in its environment; sets `TRUST_PROXY=1` (reads Nginx `X-Forwarded-For` for rate limits) and `COOKIE_SECURE` (`false` for local `http://localhost:8080`, `true` behind HTTPS).
+- **`web` (`client/Dockerfile`, multi-stage Vite → Nginx):** Waits for `api` healthy; serves static SPA on `http://localhost:8080` with `no-cache` for `/index.html` and `/sw.js`, immutable caching for `/assets/`, and unbuffered `/api/` proxying (`proxy_read_timeout 3600s`) for live SSE streams.
+- **Local non-Docker workflow** remains fully supported via `server/.env`, `npm run dev` on `:4000` (API) and `:5173` (Vite proxy).
 
 ---
 
 ## 2. Database Schema Summary
 
-Six idempotent SQL migrations (`server/src/db/migrations/001`–`006`):
+Fourteen idempotent SQL migrations (`server/src/db/migrations/001`–`014`):
 
 | Domain | Tables | Key Guarantees |
 |---|---|---|

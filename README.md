@@ -10,8 +10,9 @@ A PERN-stack (PostgreSQL, Express, React, Node) platform built for the **DADU Ha
 
 ```text
 dadu/
-├── docker-compose.yml              # Optional PostgreSQL 17 container
-├── .env.example                    # Docker Compose env defaults
+├── docker-compose.yml              # Full-stack Compose (db, migrate/seed, api, Nginx web on :8080)
+├── .env.example                    # Docker Compose env template (copy to .env)
+├── .dockerignore                   # Excludes secrets, node_modules, dist, logs from Docker context
 ├── pearl-campus-map-v2.svg         # Source campus map SVG (venue-* and stall-* IDs)
 ├── docs/
 │   ├── AI_LOG.md                   # Verbatim prompt & workflow log
@@ -20,13 +21,17 @@ dadu/
 │   └── PITCH_OUTLINE.md            # 5-minute pitch outline
 ├── server/
 │   ├── .env.example
+│   ├── Dockerfile                  # Multi-stage Node 22 Alpine image (non-root `USER node`)
+│   ├── .dockerignore
 │   └── src/
 │       ├── index.js                # HTTP entry & graceful shutdown
-│       ├── app.js                  # Express factory (helmet, CORS, cookies, routes)
+│       ├── app.js                  # Express factory (helmet, CORS, cookies, originGuard, routes)
 │       ├── config/env.js           # Environment loading & validation
 │       ├── db/
 │       │   ├── pool.js             # pg Pool, YYYY-MM-DD DATE parser, withTransaction
-│       │   ├── migrate.js          # Idempotent SQL migration runner
+│       │   ├── migrate.js          # Idempotent SQL migration runner (uses MIGRATE_DATABASE_URL)
+│       │   ├── applyAppRole.js     # Idempotent restricted DB role setup (used by Docker init)
+│       │   ├── setupAppRole.sql    # Standalone least-privilege pearl_app SQL for local Postgres
 │       │   ├── seed.js             # Idempotent fest seed (22–24 Jan 2027, fake data)
 │       │   └── migrations/
 │       │       ├── 001_initial_schema.sql
@@ -41,17 +46,19 @@ dadu/
 │       │       ├── 010_help_requests_and_icc.sql
 │       │       ├── 011_events_featured.sql
 │       │       ├── 012_club_help_requests.sql
-│       │       └── 013_cohosts_slots_neon_party.sql
-│       ├── middleware/             # auth (JWT/RBAC), errorHandler, idempotency, validate
+│       │       ├── 013_cohosts_slots_neon_party.sql
+│       │       └── 014_security_hardening.sql
+│       ├── middleware/             # auth (JWT/RBAC), originGuard, actionRateLimit, loginRateLimit, errorHandler, idempotency, validate
 │       ├── services/               # Core logic written ONCE, shared by all roles:
+│       │   ├── auditService.js     # Append-only audit trail, secret scrubbing & anomaly alerts
 │       │   ├── authService.js      # Attendee-only signup, admin provisioning, login
 │       │   ├── bookingService.js   # Exclusion-constraint bookings + room management
 │       │   ├── eventBus.js         # Lightweight in-process SSE event emitter
-│       │   ├── guestService.js     # Invitations, hashed tokens, QR pass & check-in
+│       │   ├── guestService.js     # Invitations, hashed tokens, encrypted expiring QR pass & check-in
 │       │   ├── helpDeskService.js  # G Block department assignments & sharing guard
-│       │   ├── qrService.js        # HMAC-SHA256 signed QR tokens + max-amount approval
-│       │   ├── registrationService.js # Waitlist, duplicate guard, check-ins, .ics & CSV
-│       │   └── walletService.js    # Append-only ledger, locks, stall/event redemption
+│       │   ├── qrService.js        # HMAC-SHA256 signed QR tokens + AES-256-GCM pass encryption
+│       │   ├── registrationService.js # Slot/event capacity, duplicate guard, check-ins, .ics & CSV
+│       │   └── walletService.js    # Payment intents, append-only ledger, locks, stall/event redemption
 │       ├── routes/                 # Split by user type:
 │       │   ├── public/             # /api/health, /fest, /schedule, /map, /events/:id/register
 │       │   ├── attendee/           # /api/attendee/wallet*, /registrations, /my-schedule*
@@ -72,6 +79,9 @@ dadu/
 │           ├── testRoundChanges.js        # Double pay, unpaid/reused pass, Neon Party slots, co-host, closed, sales, vendor help
 │           └── testStage6.js              # Guest invites, QR check-in, live SSE metrics snapshot
 └── client/
+    ├── Dockerfile                  # Multi-stage Vite build -> Nginx 1.27 Alpine
+    ├── nginx.conf                  # SPA fallback + /api proxy (SSE buffering off)
+    ├── .dockerignore
     ├── public/
     │   ├── fonts/texgyreheros-bold.otf    # Self-hosted Helvetica Bold fallback
     │   ├── posters/*.svg                  # 26 original disco event posters
@@ -93,7 +103,29 @@ dadu/
 
 ## Local Setup
 
-### Option A — Local PostgreSQL 17
+### Option A — Full-Stack Docker Compose (Recommended when Docker is installed)
+
+Serves the built React app and proxied API together at **`http://localhost:8080`**. PostgreSQL runs on the private Docker network only (**port `5432` is intentionally not published** so it never collides with a host PostgreSQL installation).
+
+```powershell
+# 1. Copy the root env template and replace placeholder passwords/secrets
+Copy-Item .env.example .env
+
+# 2. Build and start db -> migrate/seed (with restricted pearl_app role) -> api -> web
+docker compose up --build
+```
+
+Startup order is enforced via health checks:
+1. `db` starts (`postgres:17-alpine`) and waits for `pg_isready`.
+2. `migrate` runs once as owner: applies migrations `001`–`014`, creates/updates the restricted `pearl_app` DB role (`applyAppRole.js`), and runs the idempotent `seed.js`.
+3. `api` starts as the restricted `pearl_app` role (no DDL, no trigger changes, no `UPDATE`/`DELETE`/`TRUNCATE` on `wallet_ledger` or `audit_logs`, and no owner credentials in its environment) and passes `/api/health`.
+4. `web` (Nginx) serves the built React app on `http://localhost:8080` and proxies `/api/` to `api:4000` with `proxy_buffering off` so live SSE updates stream instantly.
+
+> **Note:** Docker was **not installed** in the build environment where these files were created, so `docker compose up --build` has not been executed end-to-end here yet.
+
+---
+
+### Option B — Local Non-Docker Setup (PostgreSQL 17 + Node)
 
 1. Start PostgreSQL 17 (Windows PowerShell):
    ```powershell
@@ -107,32 +139,27 @@ dadu/
    CREATE EXTENSION IF NOT EXISTS pgcrypto;
    CREATE EXTENSION IF NOT EXISTS btree_gist;
    ```
+3. Run server & client locally:
+   ```powershell
+   # 1. Server env
+   Copy-Item server\.env.example server\.env
 
-### Option B — Docker Compose
+   # 2. Install dependencies
+   npm.cmd --prefix server install
+   npm.cmd --prefix client install
 
-```bash
-cp .env.example .env
-docker compose up -d
-```
+   # 3. Run migrations (001–014) & idempotent seed data
+   npm.cmd --prefix server run db:migrate
+   npm.cmd --prefix server run db:seed
 
-### Run Server & Client
+   # 4. (Optional hardening) Create restricted runtime role pearl_app once as postgres superuser:
+   #    psql -U postgres -d pearl_fest -f server\src\db\setupAppRole.sql
+   #    Then set MIGRATE_DATABASE_URL (owner) and DATABASE_URL (pearl_app) in server\.env.
 
-```powershell
-# 1. Server env
-Copy-Item server\.env.example server\.env
-
-# 2. Install dependencies
-npm.cmd --prefix server install
-npm.cmd --prefix client install
-
-# 3. Run migrations (001–006) & idempotent seed data
-npm.cmd --prefix server run db:migrate
-npm.cmd --prefix server run db:seed
-
-# 4. Start API (http://localhost:4000) and client (http://localhost:5173)
-npm.cmd --prefix server run dev
-npm.cmd --prefix client run dev
-```
+   # 5. Start API (http://localhost:4000) and client (http://localhost:5173)
+   npm.cmd --prefix server run dev
+   npm.cmd --prefix client run dev
+   ```
 
 *(Use `npm.cmd` in PowerShell if execution policy blocks `npm.ps1`.)*
 

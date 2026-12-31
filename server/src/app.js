@@ -14,6 +14,9 @@ import vendorRoutes from './routes/vendor/index.js';
 
 export function createApp() {
   const app = express();
+  if (env.trustProxy) {
+    app.set('trust proxy', 1);
+  }
 
   app.use(helmet());
   app.use(

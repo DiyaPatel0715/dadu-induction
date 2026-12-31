@@ -1726,3 +1726,41 @@ ALL MENU WAIT TIME, PERMISSION & LIVE SSE TESTS PASSED.
 - `testSecurityHardening.js`: PASS (11/11 checks in isolated `pearl_test_sec`, `public` untouched)
 - `npm.cmd --prefix client run build`: PASS (`181 modules`, `5.63s`).
 - `npm.cmd --prefix server audit --omit=dev`: PASS (`found 0 vulnerabilities`).
+
+## Entry 35 — 2026-12-31 18:14 IST
+
+### User Prompt (verbatim)
+> Containerise the whole app without changing features.
+> 1. Dockerfiles for the API and the client (multi-stage build; Nginx serves the
+>    built React app and proxies /api, with buffering off for live updates).
+> 2. docker-compose.yml with database, a one-time migrate and seed step, API and
+>    web, with health checks and correct start order. One command,
+>    "docker compose up --build", serves the app at http://localhost:8080.
+> 3. Don't publish the database port (I already have PostgreSQL on 5432).
+> 4. Keep secrets in .env with an .env.example, add .dockerignore, and keep any
+>    restricted database user working.
+> 5. Keep the current non-Docker setup working. Update the README and architecture
+>    doc.
+> If Docker isn't available to you, say so and don't claim it was tested. Commit,
+> push and log it.
+
+### Plan
+1. Check whether Docker CLI/daemon is available in this environment.
+2. Add multi-stage `server/Dockerfile` (non-root `USER node`) and `client/Dockerfile` (Vite build → Nginx 1.27 Alpine) plus `client/nginx.conf` (SPA fallback, `/api/` proxy with `proxy_buffering off` and long read timeout for SSE, `no-cache` on `sw.js`/`index.html`).
+3. Add `.dockerignore` files at root, `server/`, and `client/`.
+4. Add `server/src/db/applyAppRole.js` so the one-time `migrate` container applies migrations, creates/updates the restricted `pearl_app` DB role idempotently, and seeds the DB as owner — while `api` runs strictly as `pearl_app` with no owner credentials.
+5. Add minimal env support (`COOKIE_SECURE`, `TRUST_PROXY`) so session cookies and real-IP rate limiting work behind Nginx on `http://localhost:8080` while preserving all non-Docker defaults.
+6. Replace `docker-compose.yml` with `db` (no published `5432`), `migrate`, `api`, and `web` (`8080:80`) with health checks and strict start order. Update `.env.example`, `README.md`, and `docs/ARCHITECTURE.md`.
+
+### What Changed
+- Added: `server/Dockerfile`, `client/Dockerfile`, `client/nginx.conf`, `.dockerignore`, `server/.dockerignore`, `client/.dockerignore`, `server/src/db/applyAppRole.js`.
+- Updated: `docker-compose.yml`, `.env.example`, `server/src/config/env.js` (`cookieSecure`, `trustProxy`), `server/src/middleware/auth.js`, `server/src/app.js`, `README.md`, `docs/ARCHITECTURE.md`.
+
+### Verification & Honest Status
+- **Docker availability:** `docker` is **not installed** in this Windows environment (`CommandNotFoundException`). Therefore `docker compose up --build` and container health checks were **NOT executed or tested** here.
+- **Static & non-Docker verification performed:**
+  - Confirmed `server/package-lock.json` and `client/package-lock.json` exist for `npm ci`.
+  - Confirmed zero hardcoded `localhost:4000` / `127.0.0.1:4000` URLs in `client/src` (all requests & SSE use relative `/api`).
+  - `node --check` passed on `applyAppRole.js`, `env.js`, `auth.js`, and `app.js`.
+  - Confirmed `pg.Client.prototype.escapeLiteral` exists in installed `pg@8.13.1`.
+  - `node server/src/scripts/testStage1.js --live`: PASS (all non-Docker checks remain green).

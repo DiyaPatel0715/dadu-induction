@@ -32,5 +32,10 @@ export const env = {
   jwtSecret: required('JWT_SECRET', 'dev-only-change-me-jwt-secret-pearl-2027'),
   qrSigningSecret: required('QR_SIGNING_SECRET', 'dev-only-change-me-qr-secret-pearl-2027'),
   cookieName: process.env.COOKIE_NAME || 'pearl_session',
+  cookieSecure:
+    process.env.COOKIE_SECURE !== undefined && process.env.COOKIE_SECURE.trim() !== ''
+      ? process.env.COOKIE_SECURE.trim().toLowerCase() === 'true'
+      : isProd,
+  trustProxy: process.env.TRUST_PROXY === '1' || process.env.TRUST_PROXY === 'true',
   qrTtlSeconds: Number(process.env.QR_TTL_SECONDS || 60),
 };

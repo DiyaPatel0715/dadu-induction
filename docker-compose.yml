@@ -1,21 +1,91 @@
+# PEARL 2027 — Full-stack Docker Compose
+# Run everything with one command:
+#   cp .env.example .env   # Windows: Copy-Item .env.example .env
+#   docker compose up --build
+# Open http://localhost:8080 (Postgres is internal-only; port 5432 is NOT published).
+
 services:
-  postgres:
+  db:
     image: postgres:17-alpine
-    container_name: pearl-postgres
     restart: unless-stopped
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-pearl}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-pearl_dev_password}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-pearl_owner_dev_change_me}
       POSTGRES_DB: ${POSTGRES_DB:-pearl_fest}
-    ports:
-      - "${POSTGRES_PORT:-5432}:5432"
     volumes:
       - pearl_pgdata:/var/lib/postgresql/data
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-pearl} -d ${POSTGRES_DB:-pearl_fest}"]
       interval: 5s
       timeout: 5s
-      retries: 10
+      retries: 12
+    # Intentionally NO `ports:` — avoids colliding with a host PostgreSQL on 5432.
+
+  # One-time init step: runs migrations as schema owner, creates/updates the
+  # restricted runtime role (pearl_app), and runs the idempotent seed script.
+  migrate:
+    build:
+      context: ./server
+    restart: "no"
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: postgresql://${POSTGRES_USER:-pearl}:${POSTGRES_PASSWORD:-pearl_owner_dev_change_me}@db:5432/${POSTGRES_DB:-pearl_fest}
+      MIGRATE_DATABASE_URL: postgresql://${POSTGRES_USER:-pearl}:${POSTGRES_PASSWORD:-pearl_owner_dev_change_me}@db:5432/${POSTGRES_DB:-pearl_fest}
+      PEARL_APP_USER: ${PEARL_APP_USER:-pearl_app}
+      PEARL_APP_PASSWORD: ${PEARL_APP_PASSWORD:-pearl_app_dev_change_me}
+      JWT_SECRET: ${JWT_SECRET:-dev-only-change-me-jwt-secret-pearl-2027}
+      QR_SIGNING_SECRET: ${QR_SIGNING_SECRET:-dev-only-change-me-qr-secret-pearl-2027}
+    command: ["sh", "-c", "node src/db/migrate.js && node src/db/applyAppRole.js && node src/db/seed.js"]
+
+  # API runs strictly as the restricted DB role (no DDL, no trigger changes,
+  # and no UPDATE/DELETE/TRUNCATE on wallet_ledger or audit_logs).
+  api:
+    build:
+      context: ./server
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    environment:
+      NODE_ENV: production
+      PORT: 4000
+      DATABASE_URL: postgresql://${PEARL_APP_USER:-pearl_app}:${PEARL_APP_PASSWORD:-pearl_app_dev_change_me}@db:5432/${POSTGRES_DB:-pearl_fest}
+      CLIENT_ORIGIN: ${CLIENT_ORIGIN:-http://localhost:8080}
+      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-http://localhost:8080,http://127.0.0.1:8080}
+      JWT_SECRET: ${JWT_SECRET:-dev-only-change-me-jwt-secret-pearl-2027}
+      QR_SIGNING_SECRET: ${QR_SIGNING_SECRET:-dev-only-change-me-qr-secret-pearl-2027}
+      COOKIE_NAME: ${COOKIE_NAME:-pearl_session}
+      COOKIE_SECURE: ${COOKIE_SECURE:-false}
+      TRUST_PROXY: "1"
+      QR_TTL_SECONDS: ${QR_TTL_SECONDS:-60}
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 15s
+
+  # Nginx serves the built React app and proxies /api/ (SSE buffering off).
+  web:
+    build:
+      context: ./client
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - "${WEB_PORT:-8080}:80"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1/ || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
 
 volumes:
   pearl_pgdata:

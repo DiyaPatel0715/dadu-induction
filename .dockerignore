@@ -1,0 +1,11 @@
+.git
+.env
+.env.*
+!.env.example
+node_modules
+**/node_modules
+**/dist
+**/*.log
+Pearl party website prompt - Claude_files
+docs
+README.md
