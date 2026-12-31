@@ -74,9 +74,9 @@ const STALLS = [
     vendorEmail: 'vendor@pearl.demo',
     description: 'Steamed and tossed momos under the disco lights.',
     items: [
-      ['Veg Momos', 8000],
-      ['Chicken Momos', 11000],
-      ['Peri Peri Momos', 12000],
+      ['Veg Momos', 8000, 8],
+      ['Chicken Momos', 11000, 12],
+      ['Peri Peri Momos', 12000, 14],
     ],
   },
   {
@@ -85,9 +85,9 @@ const STALLS = [
     vendorEmail: 'vendor2@pearl.demo',
     description: 'Crisp late-night dosas straight off the tawa.',
     items: [
-      ['Plain Dosa', 6000],
-      ['Masala Dosa', 8000],
-      ['Cheese Dosa', 10000],
+      ['Plain Dosa', 6000, 6],
+      ['Masala Dosa', 8000, 10],
+      ['Cheese Dosa', 10000, 12],
     ],
   },
   {
@@ -96,9 +96,9 @@ const STALLS = [
     vendorEmail: 'vendor3@pearl.demo',
     description: 'Slow-cooked Hyderabadi biryani for the main-stage crowd.',
     items: [
-      ['Veg Biryani', 14000],
-      ['Chicken Biryani', 18000],
-      ['Double Masala (Add-on)', 6000],
+      ['Veg Biryani', 14000, 15],
+      ['Chicken Biryani', 18000, 18],
+      ['Double Masala (Add-on)', 6000, 5],
     ],
   },
   {
@@ -107,9 +107,9 @@ const STALLS = [
     vendorEmail: 'vendor4@pearl.demo',
     description: 'Tangy street-style chaat classics.',
     items: [
-      ['Pani Puri', 5000],
-      ['Bhel Puri', 6000],
-      ['Dahi Papdi', 7000],
+      ['Pani Puri', 5000, 5],
+      ['Bhel Puri', 6000, 7],
+      ['Dahi Papdi', 7000, 8],
     ],
   },
   {
@@ -118,9 +118,9 @@ const STALLS = [
     vendorEmail: 'vendor5@pearl.demo',
     description: 'Hot kathi rolls and loaded fries.',
     items: [
-      ['Paneer Roll', 10000],
-      ['Chicken Roll', 13000],
-      ['Fries', 8000],
+      ['Paneer Roll', 10000, 12],
+      ['Chicken Roll', 13000, 15],
+      ['Fries', 8000, 10],
     ],
   },
   {
@@ -129,9 +129,9 @@ const STALLS = [
     vendorEmail: 'vendor6@pearl.demo',
     description: 'Chilled shakes and coolers to beat the crowd heat.',
     items: [
-      ['Cold Coffee', 7000],
-      ['Oreo Shake', 10000],
-      ['Lime Soda', 4000],
+      ['Cold Coffee', 7000, 7],
+      ['Oreo Shake', 10000, 10],
+      ['Lime Soda', 4000, 5],
     ],
   },
 ];
@@ -529,12 +529,16 @@ async function seed() {
       );
       const stallId = stallRes.rows[0].id;
       for (let i = 0; i < s.items.length; i += 1) {
-        const [itemName, pricePaise] = s.items[i];
+        const [itemName, pricePaise, waitMin] = s.items[i];
         await client.query(
-          `INSERT INTO menu_items (stall_id, name, price_paise, is_available, sort_order)
-           VALUES ($1, $2, $3, TRUE, $4)
-           ON CONFLICT (stall_id, name) DO UPDATE SET price_paise = EXCLUDED.price_paise, sort_order = EXCLUDED.sort_order`,
-          [stallId, itemName, pricePaise, i + 1]
+          `INSERT INTO menu_items (stall_id, name, price_paise, is_available, sort_order, estimated_wait_min, wait_updated_at)
+           VALUES ($1, $2, $3, TRUE, $4, $5, NOW())
+           ON CONFLICT (stall_id, name) DO UPDATE SET
+             price_paise = EXCLUDED.price_paise,
+             sort_order = EXCLUDED.sort_order,
+             estimated_wait_min = COALESCE(menu_items.estimated_wait_min, EXCLUDED.estimated_wait_min),
+             wait_updated_at = COALESCE(menu_items.wait_updated_at, NOW())`,
+          [stallId, itemName, pricePaise, i + 1, waitMin]
         );
       }
     }

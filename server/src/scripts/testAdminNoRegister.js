@@ -49,7 +49,7 @@ async function run() {
 
   try {
     const adminUser = (await query(`SELECT id, email FROM users WHERE role = 'admin' LIMIT 1`)).rows[0];
-    const attendeeUser = (await query(`SELECT id, email FROM users WHERE role = 'attendee' LIMIT 1`)).rows[0];
+    const attendeeUser = (await query(`SELECT id, email FROM users WHERE email = 'attendee@pearl.demo' LIMIT 1`)).rows[0];
     const club = (await query(`SELECT id FROM clubs LIMIT 1`)).rows[0];
     const venue = (await query(`SELECT id FROM venues WHERE is_bookable = TRUE AND is_active = TRUE LIMIT 1`)).rows[0];
     assert.ok(adminUser && attendeeUser && club && venue, 'Seed data missing');

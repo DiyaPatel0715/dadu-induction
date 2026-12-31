@@ -65,57 +65,65 @@ async function runPublicTests() {
     resetLoginRateLimits();
     console.log('[PASS] Login rate limit blocks abusive (IP, email) at 429 without blocking other campus users');
 
-    // 2. "I need help" routing + privacy + RBAC
+    // 2. Updated help rules: attendees & visitors cannot submit help requests; ICC-only options; clubs ask departments
     const attLogin = await login(baseUrl, 'attendee@pearl.demo');
-    const clubLogin = await login(baseUrl, 'club@pearl.demo');
+    const clubLogin = await login(baseUrl, 'club@pearl.demo'); // LSD
+    const cypherLogin = await login(baseUrl, 'cypher@pearl.demo');
+
     const opts = await req(baseUrl, '/api/help-requests/options');
     assert.equal(opts.status, 200);
-    assert.ok(opts.json.venues.length > 0 && opts.json.categories.length > 0);
+    assert.equal(opts.json.iccMembers?.length, 4, 'Public options must return 4 ICC-BPHC demo contacts');
+    assert.equal(opts.json.venues, undefined, 'Public options must not return help form venues');
+    assert.equal(opts.json.categories, undefined, 'Public options must not return help form categories');
 
-    const hr1 = await req(baseUrl, '/api/help-requests', {
+    const attPost = await req(baseUrl, '/api/help-requests', {
       method: 'POST',
       cookie: attLogin.cookie,
+      body: { problemCategory: 'av_sound', description: 'Attendee cannot send' },
+    });
+    assert.equal(attPost.status, 403);
+    assert.equal(attPost.json.code, 'HELP_DESK_CLUBS_ONLY');
+
+    const pubPost = await req(baseUrl, '/api/help-requests', {
+      method: 'POST',
+      body: { problemCategory: 'crowd_safety', description: 'Visitor cannot send' },
+    });
+    assert.equal(pubPost.status, 403);
+    assert.equal(pubPost.json.code, 'HELP_DESK_CLUBS_ONLY');
+
+    // Attendee blocked from reading/updating Help Desk queue
+    assert.equal((await req(baseUrl, '/api/club/help-requests', { cookie: attLogin.cookie })).status, 403);
+    assert.equal((await req(baseUrl, '/api/admin/help-requests', { cookie: attLogin.cookie })).status, 403);
+
+    // Club (Cypher) asks LSD via /api/club/help-requests -> LSD sees it & marks it done
+    const clubOpts = await req(baseUrl, '/api/club/help-requests/options', { cookie: cypherLogin.cookie });
+    assert.equal(clubOpts.status, 200);
+    const lsdDept = clubOpts.json.departments.find((d) => d.code === 'LSD');
+    const hr1 = await req(baseUrl, '/api/club/help-requests', {
+      method: 'POST',
+      cookie: cypherLogin.cookie,
       body: {
-        venueId: opts.json.venues[0].id,
-        problemCategory: 'av_sound',
-        description: 'Mic feedback test',
+        targetDepartmentId: lsdDept.id,
+        helpType: 'av_sound',
+        venueId: clubOpts.json.venues[0].id,
+        message: 'Mic feedback test',
       },
     });
     assert.equal(hr1.status, 201, hr1.text);
     helpReqId1 = hr1.json.request.id;
-    assert.equal(hr1.json.routedTo.code, 'LSD');
-    assert.ok(!JSON.stringify(hr1.json).includes('phone'), 'Must not expose private StuCCAN phone to attendee');
 
-    const hr2 = await req(baseUrl, '/api/help-requests', {
-      method: 'POST',
-      cookie: attLogin.cookie,
-      body: {
-        venueId: opts.json.venues[0].id,
-        problemCategory: 'crowd_safety',
-        description: 'Queue check test',
-      },
-    });
-    assert.equal(hr2.status, 201);
-    helpReqId2 = hr2.json.request.id;
-    assert.equal(hr2.json.routedTo.code, 'Controlz');
-
-    // Attendee blocked from reading/resolving Help Desk queue
-    assert.equal((await req(baseUrl, '/api/club/help-requests', { cookie: attLogin.cookie })).status, 403);
-    assert.equal((await req(baseUrl, '/api/admin/help-requests', { cookie: attLogin.cookie })).status, 403);
-
-    // Club sees incoming requests & marks one resolved
     const clubList = await req(baseUrl, '/api/club/help-requests', { cookie: clubLogin.cookie });
     assert.equal(clubList.status, 200);
     assert.ok(clubList.json.requests.some((r) => r.id === helpReqId1));
 
-    const resolved = await req(baseUrl, `/api/club/help-requests/${helpReqId1}/status`, {
+    const done = await req(baseUrl, `/api/club/help-requests/${helpReqId1}/status`, {
       method: 'PATCH',
       cookie: clubLogin.cookie,
-      body: { status: 'resolved' },
+      body: { status: 'done' },
     });
-    assert.equal(resolved.status, 200);
-    assert.equal(resolved.json.request.status, 'resolved');
-    console.log('[PASS] "I need help" routes av_sound->LSD, crowd_safety->Controlz, hides phones & enforces RBAC');
+    assert.equal(done.status, 200);
+    assert.equal(done.json.request.status, 'done');
+    console.log('[PASS] Help rules: attendees/visitors blocked (403), ICC-only public options, club→LSD marked done');
   } finally {
     if (helpReqId1) await query('DELETE FROM help_requests WHERE id = $1', [helpReqId1]);
     if (helpReqId2) await query('DELETE FROM help_requests WHERE id = $1', [helpReqId2]);

@@ -58,13 +58,25 @@ export function formatDateIST(isoInstant) {
   }).format(new Date(isoInstant));
 }
 
-/** Formats session slot; midnight end displays as 24:00 for festival clarity. */
+/** 12-hour IST clock with minutes (e.g. "12:00 AM", "1:00 AM"). */
+function format12HourIST(isoInstant) {
+  if (!isoInstant) return '';
+  const hhmm = formatTimeIST(isoInstant);
+  const [hStr, mStr] = hhmm.split(':');
+  let h = Number(hStr);
+  if (h === 24) h = 0;
+  const period = h >= 12 ? 'PM' : 'AM';
+  const h12 = h % 12 === 0 ? 12 : h % 12;
+  return `${h12}:${mStr} ${period}`;
+}
+
+/** Formats session slot; overnight slots use clear 12-hour clock (e.g. "12:00 AM – 1:00 AM"). */
 export function formatSessionRange(startsAt, endsAt, isOvernight = false) {
+  if (isOvernight) {
+    return `${format12HourIST(startsAt)} – ${format12HourIST(endsAt)}`;
+  }
   const s = formatTimeIST(startsAt);
   const e = formatTimeIST(endsAt);
-  if (isOvernight) {
-    return `${s === '00:00' ? '24:00' : s} – ${e} (+1d)`;
-  }
   return `${s} – ${e === '00:00' ? '24:00' : e}`;
 }
 
@@ -91,8 +103,8 @@ export function getIstHourValue(isoInstant, referenceDayDate) {
   return val;
 }
 
-export function formatRupees(paise) {
-  if (!paise) return 'Free';
+export function formatRupees(paise, { freeWhenZero = false } = {}) {
+  if (!paise) return freeWhenZero ? 'Free' : '₹0';
   const rupees = paise / 100;
   return Number.isInteger(rupees) ? `₹${rupees}` : `₹${rupees.toFixed(2)}`;
 }

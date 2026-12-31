@@ -4,6 +4,7 @@ import { EmptyState, GreetingBanner } from '../../../../shared/components/Dashbo
 import { DiscoBackdrop } from '../../../../shared/components/DiscoBackdrop.jsx';
 import { QrScanner } from '../../../../shared/components/QrScanner.jsx';
 import { CLUB_TABS, RoleTabs } from '../../../../shared/components/RoleTabs.jsx';
+import { useAuth } from '../../../../shared/hooks/useAuth.jsx';
 import { formatDateIST, formatRupees, formatSessionRange } from '../../../../shared/utils/time.js';
 import './ClubEventsPage.css';
 
@@ -12,6 +13,7 @@ function newPayKey() {
 }
 
 export function ClubEventsPage() {
+  const { user } = useAuth();
   const [events, setEvents] = useState([]);
   const [selectedId, setSelectedId] = useState('');
   const [detail, setDetail] = useState(null);
@@ -177,7 +179,11 @@ export function ClubEventsPage() {
                         <span className="pearl-chip pearl-chip-pink">Closed</span>
                       )}
                       {ev.co_organiser && (
-                        <span className="pearl-chip pearl-chip-yellow">Co-host</span>
+                        <span className="pearl-chip pearl-chip-yellow">
+                          {user?.clubId && ev.co_host_club_id === user.clubId
+                            ? 'Co-host'
+                            : `With ${ev.co_organiser}`}
+                        </span>
                       )}
                       <span className="pearl-chip pearl-chip-violet">
                         {ev.checked_in_count} in

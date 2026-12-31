@@ -61,7 +61,7 @@ async function run() {
     const otherItem = (await query(`SELECT id FROM menu_items WHERE stall_id = $1 LIMIT 1`, [stallB.id])).rows[0];
     assert.ok(otherItem, 'Stall B needs at least 1 seeded menu item');
 
-    const attendeeUser = (await query(`SELECT id, email FROM users WHERE role = 'attendee' LIMIT 1`)).rows[0];
+    const attendeeUser = (await query(`SELECT id, email FROM users WHERE email = 'attendee@pearl.demo' LIMIT 1`)).rows[0];
     const club = (await query(`SELECT id FROM clubs LIMIT 1`)).rows[0];
     const venue = (await query(`SELECT id FROM venues WHERE is_bookable = TRUE AND is_active = TRUE LIMIT 1`)).rows[0];
 
