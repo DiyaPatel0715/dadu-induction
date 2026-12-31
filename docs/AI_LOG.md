@@ -1884,3 +1884,32 @@ Diffed the entire archive against the workspace and applied all **3 added** and 
 - `node server/src/scripts/testRoundChanges.js`: PASS (all 8 checks passed, including `[PASS] Vendor help-requests endpoints return 404 and vendor is still blocked (403) from club help desk`).
 - `node server/src/scripts/testHelpAlertsAndIcc.js`: PASS (all 6 checks passed, zero failures).
 - Pending user OK before `git commit` and `git push`.
+
+## Entry 39 — 2026-12-31 22:39 IST
+
+### User Prompt (verbatim)
+> Vendor checkout – quantity controls
+> Bug found
+>
+> File: client/src/roles/vendor/pages/VendorRedeemPage/index.jsx
+>
+> The + button is disabled once a bill is generated, but the − button isn't.
+>
+> This means a vendor can decrease the displayed cart quantity even while a payment QR is active.
+>
+> Example:
+> - Vendor generates a QR for 2 burgers + 1 drink = ₹250.
+> - Vendor clicks minus on the burger.
+> - The cart now displays 1 burger + 1 drink.
+> - But the existing QR still charges ₹250.
+> This can confuse the vendor and attendee.
+>
+> Fix: Disable the minus button whenever busy || Boolean(bill) and when the quantity is zero.
+>
+> fix this
+
+### What Changed
+- `client/src/roles/vendor/pages/VendorRedeemPage/index.jsx`: added `disabled={busy || Boolean(bill) || (cart[item.id] || 0) <= 0}` on the `−` stepper button so cart quantities cannot be changed while a bill QR is active, while busy, or when quantity is already `0`.
+
+### Verification
+- `npm.cmd --prefix client run build`: PASS (`182 modules transformed`, `dist/assets/index-D8F-7r0q.js 579.88 kB`, `built in 8.47s`).

@@ -208,6 +208,7 @@ export function VendorRedeemPage() {
                       <button
                         type="button"
                         className="pearl-btn pearl-btn-ghost vrd-step-btn"
+                        disabled={busy || Boolean(bill) || (cart[item.id] || 0) <= 0}
                         onClick={() => changeQty(item.id, -1)}
                         aria-label={`Remove one ${item.name}`}
                       >
