@@ -43,15 +43,15 @@ flowchart LR
 
 ## 2. Database Schema Summary
 
-Fourteen idempotent SQL migrations (`server/src/db/migrations/001`–`014`):
+SQL migrations `001`–`016` in `server/src/db/migrations/`:
 
 | Domain | Tables | Key Guarantees |
 |---|---|---|
 | **Config & Identity** | `fest_settings`, `clubs`, `users` | `DATE` columns kept as plain `YYYY-MM-DD` via `pg` type parser (zero IST/UTC shift); roles `attendee`, `club`, `vendor`, `admin`; public signup forces `attendee` |
 | **Venues & Room Bookings** | `venues`, `room_bookings` | `EXCLUDE USING gist (venue_id WITH =, tstzrange(starts_at, ends_at, '[)') WITH &&) WHERE (status = 'approved')`; trigger blocks non-bookable parent `D Block`; `is_active` & nullable `svg_group_id` support off-map rooms |
 | **Events & Schedule** | `events`, `event_sessions` | 1-to-many sessions support multi-day events and Lib Lawns concerts (`starts_at` lawn hold vs. `stage_starts_at` show start); `is_overnight` stores true cross-midnight `TIMESTAMPTZ` |
-| **Registrations & Passes** | `registrations`, `my_schedule_items`, `checkins` | Row-locked capacity + waitlist; duplicate guard; `pass_jti` + `pass_token` signed QR pass; `checkins` unique per `(registration_id, session_id)` or `(guest_id, session_id)` |
-| **Food Stalls & Wallet** | `stalls`, `menu_items`, `wallets`, `casino_chip_balances`, `qr_tokens`, `orders`, `order_items`, `wallet_ledger` | `balance_paise >= 0` CHECK; `wallet_ledger` append-only trigger (`ERRCODE 55000`); `idempotency_key UNIQUE`; `qr_tokens` enforces buyer-approved `max_amount_paise` + expiry + single-use `used_at` |
+| **Registrations & Passes** | `registrations`, `my_schedule_items`, `checkins` | Row-locked capacity and duplicate guard, atomic paid registration, signed attendee pass stored encrypted and valid across schedule delays; `checkins` unique per `(registration_id, session_id)` or `(guest_id, session_id)` |
+| **Food Stalls & Wallet** | `stalls`, `menu_items`, `wallets`, `casino_chip_balances`, `qr_tokens`, `stall_bills`, `orders`, `order_items`, `wallet_ledger` | `balance_paise >= 0` CHECK; `wallet_ledger` append-only trigger (`ERRCODE 55000`); `idempotency_key UNIQUE`; stall bills preserve server-quoted prices and link to one paid order; legacy club payment QR codes have a buyer-approved ceiling and expire |
 | **Guests / Performers** | `guests` | SHA-256 `invite_token_hash` (raw token never persisted), `invite_status` (`pending`/`accepted`/`declined`), `invited_at`/`responded_at`, arrival/departure, accommodation, transport, rider notes, signed `pass_jti` + `pass_token` |
 | **Operations & Help Desk** | `department_help_desk`, `announcements`, `audit_logs` | 13 G Block bodies (DoRA & LSD linked to existing clubs); `contacts JSONB` for multi-contact bodies (SUC, CRC, EC); room-sharing conflict guard |
 

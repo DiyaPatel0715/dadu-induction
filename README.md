@@ -193,6 +193,15 @@ Fest dates default to **22–24 January 2027** (`demo_mode = TRUE` so bookings, 
 
 ---
 
+## Demo payments and event passes
+
+- **Paid event.** Sign in as an attendee and open Basement Rave from the schedule. Select **Register & pay ₹100 from wallet** after filling in the form. Registration and the debit succeed together. The new balance and the debit appear under **Wallet**. An existing unpaid registration can still be paid under **My Passes**.
+- **Event pass.** Open **View saved event passes** from the wallet, or go directly to **My Passes**. The attendee pass has no clock cutoff, so a delay does not require a fresh QR. The door still checks the event, slot, registration and payment status, and previous check-ins. Open **My Passes** online once to save the QR on that device for offline display. Door verification needs the API.
+- **Food stall.** In a separate browser profile, sign in as `vendor@pearl.demo`. Under **Accept Payment**, select items and generate a bill QR. On the attendee side, use **Wallet → Pay a food stall** to scan it or paste the bill code. Review the items and confirm payment. The attendee sees the debit and the vendor sees payment received and the completed sale. Each bill can be paid once or cancelled before payment.
+- **Demo setup.** Use a secure site (HTTPS) to scan from a phone. On localhost, you can test without a camera by copying the bill code between the two browser sessions. Use only the mock balance and seeded accounts.
+
+Run `npm.cmd --prefix server run db:migrate` when updating an existing native setup. If you use the restricted database user, reapply the app-role grants after migrating so it can access the new bill table.
+
 ## Running Tests
 
 ```powershell

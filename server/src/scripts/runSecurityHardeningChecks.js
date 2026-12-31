@@ -165,15 +165,14 @@ async function main() {
     assert.equal(regDb.rows[0].college, "BITS' OR 1=1 --");
     ok('SQLi & script-injection inputs safely parameterized; event pass encrypted at rest');
 
-    // Expire the event pass -> door scan must return 410 PASS_EXPIRED
+    // Previously issued attendee passes remain usable even with an old expiry on file.
     await query(`UPDATE qr_tokens SET expires_at = NOW() - INTERVAL '1 hour' WHERE jti = $1`, [regDb.rows[0].pass_jti]);
     const expiredEvScan = await reqJson(`${base}/admin/checkin`, {
       method: 'POST',
       cookie: admin.cookie,
       body: { qrToken: regPlainPass, sessionId: freeEv.session_id },
     });
-    assert.equal(expiredEvScan.status, 410);
-    assert.equal(expiredEvScan.data?.code, 'PASS_EXPIRED');
+    assert.equal(expiredEvScan.status, 201);
 
     // Guest pass encryption + expiry + invite link expiry
     const gCreate = await reqJson(`${base}/admin/guests`, {

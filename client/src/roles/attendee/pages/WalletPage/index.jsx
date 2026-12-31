@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { apiFetch } from '../../../../shared/api/client.js';
 import {
   DashIcons,
@@ -14,9 +14,8 @@ import {
   formatDateIST,
   formatRupees,
   formatTimeIST,
-  formatWaitEstimate,
-  sortMenuByWait,
 } from '../../../../shared/utils/time.js';
+import { StallPayment } from './StallPayment.jsx';
 import './WalletPage.css';
 
 function newKey(prefix) {
@@ -24,23 +23,15 @@ function newKey(prefix) {
 }
 
 export function WalletPage() {
-  const [searchParams] = useSearchParams();
-  const linkedEventId = searchParams.get('eventId') || '';
   const [wallet, setWallet] = useState(null);
-  const [stalls, setStalls] = useState([]);
   const [paidEvents, setPaidEvents] = useState([]);
 
   const [topupRupees, setTopupRupees] = useState('200');
   const [simulateFailure, setSimulateFailure] = useState(false);
   const topupKeyRef = useRef(newKey('topup'));
 
-  const [mode, setMode] = useState(linkedEventId ? 'event' : 'stall'); // 'stall' | 'event' | 'custom'
-  const [stallId, setStallId] = useState('');
-  const [sortByWait, setSortByWait] = useState(false);
-  const [cart, setCart] = useState({});
-  const [selectedEventId, setSelectedEventId] = useState(linkedEventId);
+  const [selectedEventId, setSelectedEventId] = useState('');
   const [eventQty, setEventQty] = useState(1);
-  const [customMax, setCustomMax] = useState('200');
   const [approved, setApproved] = useState(false);
 
   const [activeQr, setActiveQr] = useState(null);
@@ -48,68 +39,31 @@ export function WalletPage() {
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
 
-  const loadAll = useCallback(async () => {
+  const loadWallet = useCallback(async () => {
     try {
-      const [wRes, sRes, eRes] = await Promise.all([
-        apiFetch('/attendee/wallet'),
-        apiFetch('/stalls'),
-        apiFetch('/attendee/paid-events'),
-      ]);
-      setWallet(wRes);
-      setStalls(sRes.stalls || []);
-      setPaidEvents(eRes.events || []);
-      if (!stallId && sRes.stalls?.[0]) setStallId(sRes.stalls[0].id);
-      if (!selectedEventId && eRes.events?.[0]) setSelectedEventId(eRes.events[0].id);
+      setWallet(await apiFetch('/attendee/wallet'));
     } catch (err) {
       setError(err.message);
     }
-  }, [stallId, selectedEventId]);
-
-  useEffect(() => {
-    loadAll();
-  }, [loadAll]);
-
-  // Live SSE updates when vendors change wait times or availability (no page reload)
-  useEffect(() => {
-    const stream = new EventSource('/api/stalls/stream');
-    stream.addEventListener('updated', () => {
-      apiFetch('/stalls')
-        .then((sRes) => setStalls(sRes.stalls || []))
-        .catch(() => {});
-    });
-    return () => stream.close();
   }, []);
 
-  const activeStall = stalls.find((s) => s.id === stallId);
-  const activeEvent = paidEvents.find((e) => e.id === selectedEventId);
+  useEffect(() => {
+    loadWallet();
+    apiFetch('/attendee/paid-events')
+      .then(({ events }) => {
+        setPaidEvents(events);
+        setSelectedEventId(events[0]?.id || '');
+      })
+      .catch((err) => setError(err.message));
+  }, [loadWallet]);
 
-  const estimatedPaise = useMemo(() => {
-    if (mode === 'stall' && activeStall) {
-      return activeStall.items.reduce(
-        (sum, item) => sum + item.price_paise * (cart[item.id] || 0),
-        0
-      );
-    }
-    if (mode === 'event' && activeEvent) {
-      return activeEvent.entry_fee_paise * eventQty;
-    }
-    return Math.round(Number(customMax || 0) * 100);
-  }, [mode, activeStall, cart, activeEvent, eventQty, customMax]);
+  const activeEvent = paidEvents.find((event) => event.id === selectedEventId);
+  const isCasino = activeEvent?.wallet_mode === 'play_coupons_no_cashout';
+  const estimatedPaise = (activeEvent?.entry_fee_paise || 0) * (isCasino ? eventQty : 1);
 
-  const targetScope = useMemo(() => {
-    if (mode === 'stall') return 'stall';
-    if (mode === 'event' && activeEvent) {
-      return activeEvent.wallet_mode === 'play_coupons_no_cashout' ? 'casino_chips' : 'event';
-    }
-    return 'any';
-  }, [mode, activeEvent]);
-
-  function changeQty(itemId, delta) {
-    setApproved(false);
-    setCart((prev) => {
-      const next = Math.max(0, (prev[itemId] || 0) + delta);
-      return { ...prev, [itemId]: next };
-    });
+  async function refreshAfterPurchase(balancePaise) {
+    setWallet((current) => current && { ...current, balancePaise });
+    await loadWallet();
   }
 
   async function handleTopup(amountRupees) {
@@ -137,7 +91,7 @@ export function WalletPage() {
             : `Payment SUCCESS — added ${formatRupees(paise)} (mock coupons) to your wallet.`
         );
       }
-      await loadAll();
+      await loadWallet();
     } catch (err) {
       setError(err.message);
     } finally {
@@ -149,7 +103,7 @@ export function WalletPage() {
     setError('');
     setSuccess('');
     if (!estimatedPaise || estimatedPaise < 100) {
-      setError('Pick at least one item or enter an amount of ₹1 or more.');
+      setError('Choose a paid event first.');
       return;
     }
     if (!approved) {
@@ -162,7 +116,7 @@ export function WalletPage() {
         method: 'POST',
         body: {
           maxAmountPaise: estimatedPaise,
-          targetScope,
+          targetScope: isCasino ? 'casino_chips' : 'event',
           approved: true,
         },
       });
@@ -182,7 +136,7 @@ export function WalletPage() {
         <GreetingBanner
           kicker="Mock Payments Only"
           title="Coupon Wallet"
-          subtitle="Top up mock coupons and create single-use payment codes."
+          subtitle="Top up mock coupons, pay food stall bills and view your event passes."
           tone="cyan"
         />
         <RoleTabs tabs={ATTENDEE_TABS} label="Attendee sections" />
@@ -204,6 +158,8 @@ export function WalletPage() {
             tone="yellow"
           />
         </section>
+
+        <Link to="/attendee/passes" className="pearl-btn pearl-btn-secondary">View saved event passes</Link>
 
         <div className="dash-cols-equal">
           {/* Mock Top-up */}
@@ -280,175 +236,47 @@ export function WalletPage() {
             )}
           </section>
 
-          {/* Generate single-use payment QR */}
-          <section className="pearl-panel wal-card">
-            <h2 className="dash-section-title">Create Payment QR</h2>
-            <div className="wal-tabs" role="tablist">
-              {[
-                ['stall', 'Food Stall'],
-                ['event', 'Paid Event'],
-                ['custom', 'Custom'],
-              ].map(([key, label]) => (
-                <button
-                  key={key}
-                  type="button"
-                  role="tab"
-                  aria-selected={mode === key}
-                  className={`pearl-btn wal-tab ${mode === key ? 'pearl-btn-primary' : 'pearl-btn-ghost'}`}
-                  onClick={() => {
-                    setMode(key);
-                    setApproved(false);
-                    setActiveQr(null);
-                  }}
-                >
-                  {label}
-                </button>
-              ))}
+          <StallPayment balancePaise={wallet?.balancePaise || 0} onPaid={refreshAfterPurchase} />
+        </div>
+
+        <details className="pearl-panel">
+          <summary className="dash-section-title">Door payments and casino play coupons</summary>
+          <section className="wal-card">
+            <p className="dash-meta">For purchases at a club desk. Event fees paid at registration are already recorded.</p>
+            <div className="wal-picker">
+              <label className="pearl-label" htmlFor="wal-event">Choose event</label>
+              <select
+                id="wal-event"
+                className="pearl-input"
+                value={selectedEventId}
+                disabled={!paidEvents.length || busy}
+                onChange={(e) => {
+                  setSelectedEventId(e.target.value);
+                  setApproved(false);
+                  setActiveQr(null);
+                  setEventQty(1);
+                }}
+              >
+                {!paidEvents.length && <option value="">No paid events</option>}
+                {paidEvents.map((ev) => (
+                  <option key={ev.id} value={ev.id}>
+                    {ev.title} — {formatRupees(ev.entry_fee_paise)}
+                  </option>
+                ))}
+              </select>
+              {isCasino && (
+                <div>
+                  <label className="pearl-label" htmlFor="wal-packs">Play coupon packs (no cash-out)</label>
+                  <input id="wal-packs" type="number" className="pearl-input" min={1} max={20}
+                    disabled={busy} value={eventQty} onChange={(e) => {
+                      setEventQty(Math.min(20, Math.max(1, Number(e.target.value) || 1)));
+                      setApproved(false);
+                      setActiveQr(null);
+                    }}
+                  />
+                </div>
+              )}
             </div>
-
-            {mode === 'stall' && (
-              <div className="wal-picker">
-                <label className="pearl-label" htmlFor="wal-stall">Choose stall</label>
-                <select
-                  id="wal-stall"
-                  className="pearl-input"
-                  value={stallId}
-                  onChange={(e) => {
-                    setStallId(e.target.value);
-                    setCart({});
-                    setApproved(false);
-                  }}
-                >
-                  {stalls.map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {s.name}{s.is_open ? '' : ' (Closed)'}
-                    </option>
-                  ))}
-                </select>
-                {activeStall && (
-                  <>
-                    <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: '0.45rem' }}>
-                      <span className="dash-meta">Wait times are estimates.</span>
-                      <button
-                        type="button"
-                        className={`pearl-btn ${sortByWait ? 'pearl-btn-yellow' : 'pearl-btn-ghost'}`}
-                        style={{ minHeight: 32, padding: '0.2rem 0.7rem', fontSize: '0.76rem' }}
-                        onClick={() => setSortByWait((v) => !v)}
-                        aria-pressed={sortByWait}
-                      >
-                        {sortByWait ? 'Sorted: Shortest wait ✓' : 'Sort by shortest wait'}
-                      </button>
-                    </div>
-                    <ul className="wal-item-list">
-                      {sortMenuByWait(activeStall.items, sortByWait).map((item) => {
-                        const waitText = item.is_available ? formatWaitEstimate(item.estimated_wait_min) : null;
-                        return (
-                          <li key={item.id} className="wal-item-row">
-                            <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.4rem' }}>
-                              <strong>{item.name}</strong>
-                              <span className="wal-item-price">{formatRupees(item.price_paise)}</span>
-                              {!item.is_available ? (
-                                <span className="pearl-chip pearl-chip-pink">Sold out</span>
-                              ) : waitText ? (
-                                <span className="pearl-chip pearl-chip-yellow">{waitText}</span>
-                              ) : null}
-                            </div>
-                            <div className="wal-stepper">
-                              <button
-                                type="button"
-                                className="pearl-btn pearl-btn-ghost wal-step-btn"
-                                onClick={() => changeQty(item.id, -1)}
-                                aria-label={`Remove one ${item.name}`}
-                              >
-                                −
-                              </button>
-                              <span className="wal-qty">{cart[item.id] || 0}</span>
-                              <button
-                                type="button"
-                                className="pearl-btn pearl-btn-secondary wal-step-btn"
-                                disabled={!item.is_available}
-                                onClick={() => changeQty(item.id, 1)}
-                                aria-label={`Add one ${item.name}`}
-                              >
-                                +
-                              </button>
-                            </div>
-                          </li>
-                        );
-                      })}
-                    </ul>
-                  </>
-                )}
-              </div>
-            )}
-
-            {mode === 'event' && (
-              <div className="wal-picker">
-                {paidEvents.length === 0 ? (
-                  <EmptyState title="No paid events" body="All events are free right now." />
-                ) : (
-                  <>
-                    <label className="pearl-label" htmlFor="wal-event">Choose event</label>
-                    <select
-                      id="wal-event"
-                      className="pearl-input"
-                      value={selectedEventId}
-                      onChange={(e) => {
-                        setSelectedEventId(e.target.value);
-                        setApproved(false);
-                      }}
-                    >
-                      {paidEvents.map((ev) => (
-                        <option key={ev.id} value={ev.id}>
-                          {ev.title} — {formatRupees(ev.entry_fee_paise)}
-                        </option>
-                      ))}
-                    </select>
-                    {activeEvent?.wallet_mode === 'play_coupons_no_cashout' && (
-                      <p className="pearl-chip pearl-chip-yellow">
-                        Play coupons only — strictly no cash-out
-                      </p>
-                    )}
-                    <div className="wal-qty-row">
-                      <span className="pearl-label">Quantity</span>
-                      <div className="wal-stepper">
-                        <button
-                          type="button"
-                          className="pearl-btn pearl-btn-ghost wal-step-btn"
-                          onClick={() => { setEventQty((q) => Math.max(1, q - 1)); setApproved(false); }}
-                        >
-                          −
-                        </button>
-                        <span className="wal-qty">{eventQty}</span>
-                        <button
-                          type="button"
-                          className="pearl-btn pearl-btn-secondary wal-step-btn"
-                          onClick={() => { setEventQty((q) => Math.min(20, q + 1)); setApproved(false); }}
-                        >
-                          +
-                        </button>
-                      </div>
-                    </div>
-                  </>
-                )}
-              </div>
-            )}
-
-            {mode === 'custom' && (
-              <div className="wal-picker">
-                <label className="pearl-label" htmlFor="wal-max">Maximum amount (₹)</label>
-                <input
-                  id="wal-max"
-                  type="number"
-                  min={1}
-                  max={10000}
-                  className="pearl-input"
-                  value={customMax}
-                  onChange={(e) => { setCustomMax(e.target.value); setApproved(false); }}
-                />
-              </div>
-            )}
-
             <div className={`wal-approve-box ${estimatedPaise < 100 ? 'is-empty' : ''}`}>
               <div className="wal-total-row">
                 <span>Maximum charge</span>
@@ -466,7 +294,7 @@ export function WalletPage() {
                 <span>
                   {estimatedPaise > 0
                     ? `I approve paying up to ${formatRupees(estimatedPaise)} with this code.`
-                    : 'Select an item or enter an amount to approve payment.'}
+                    : 'Choose a paid event or coupon pack.'}
                 </span>
               </label>
               <button
@@ -481,7 +309,7 @@ export function WalletPage() {
 
             {activeQr && <QrDisplay qr={activeQr} onNewCode={handleGenerateQr} />}
           </section>
-        </div>
+        </details>
 
         {/* Transaction history */}
         <section className="pearl-panel">

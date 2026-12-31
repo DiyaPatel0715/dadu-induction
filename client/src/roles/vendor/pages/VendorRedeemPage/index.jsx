@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { apiFetch } from '../../../../shared/api/client.js';
 import { EmptyState, GreetingBanner } from '../../../../shared/components/DashboardKit.jsx';
 import { DiscoBackdrop } from '../../../../shared/components/DiscoBackdrop.jsx';
-import { QrScanner } from '../../../../shared/components/QrScanner.jsx';
+import { QrDisplay } from '../../../../shared/components/QrDisplay.jsx';
 import { RoleTabs, VENDOR_TABS } from '../../../../shared/components/RoleTabs.jsx';
 import { formatDateIST, formatRupees, formatTimeIST } from '../../../../shared/utils/time.js';
 import './VendorRedeemPage.css';
@@ -16,14 +16,13 @@ export function VendorRedeemPage() {
   const [stallId, setStallId] = useState('');
   const [cart, setCart] = useState({});
   const [quote, setQuote] = useState(null);
-  const [qrToken, setQrToken] = useState('');
+  const [bill, setBill] = useState(null);
   const [sales, setSales] = useState([]);
 
   // Same key is reused on retries after a network drop so an order is never charged twice.
   const checkoutKeyRef = useRef(newCheckoutKey());
 
   const [busy, setBusy] = useState(false);
-  const [receipt, setReceipt] = useState(null);
   const [error, setError] = useState('');
 
   const loadAll = useCallback(async () => {
@@ -53,12 +52,12 @@ export function VendorRedeemPage() {
   }
 
   function changeQty(itemId, delta) {
-    setReceipt(null);
+    setQuote(null);
     setError('');
     checkoutKeyRef.current = newCheckoutKey();
     setCart((prev) => ({
       ...prev,
-      [itemId]: Math.max(0, (prev[itemId] || 0) + delta),
+      [itemId]: Math.min(50, Math.max(0, (prev[itemId] || 0) + delta)),
     }));
   }
 
@@ -88,37 +87,72 @@ export function VendorRedeemPage() {
     return () => { active = false; };
   }, [stallId, cart]);
 
-  async function handleRedeem(e) {
-    e.preventDefault();
+  async function createBill() {
     setError('');
-    setReceipt(null);
-    const items = selectedItemsList();
-    if (items.length === 0) {
-      setError('Add at least one item before redeeming.');
-      return;
-    }
-    if (!qrToken.trim()) {
-      setError('Scan or paste the guest payment code.');
-      return;
-    }
     setBusy(true);
     try {
-      const res = await apiFetch('/vendor/redeem', {
+      const result = await apiFetch('/vendor/bills', {
         method: 'POST',
         headers: { 'Idempotency-Key': checkoutKeyRef.current },
-        body: { stallId, items, qrToken: qrToken.trim() },
+        body: { stallId, items: selectedItemsList() },
       });
-      setReceipt(res);
-      setCart({});
-      setQuote(null);
-      setQrToken('');
-      checkoutKeyRef.current = newCheckoutKey();
-      await loadAll();
+      setBill(result.bill);
     } catch (err) {
       setError(err.message);
     } finally {
       setBusy(false);
     }
+  }
+
+  useEffect(() => {
+    if (bill?.status !== 'pending') return;
+    let active = true;
+    let timer;
+
+    async function refreshBill() {
+      try {
+        const result = await apiFetch(`/vendor/bills/${bill.id}`);
+        if (!active) return;
+        if (result.bill.status !== 'pending') {
+          setBill(result.bill);
+          if (result.bill.status === 'paid') await loadAll();
+          return;
+        }
+      } catch {
+        // Keep waiting when the connection drops.
+      }
+      if (active) timer = window.setTimeout(refreshBill, 2000);
+    }
+
+    timer = window.setTimeout(refreshBill, 2000);
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+    };
+  }, [bill, loadAll]);
+
+  async function cancelBill() {
+    setError('');
+    setBusy(true);
+    try {
+      const result = await apiFetch(`/vendor/bills/${bill.id}`, { method: 'DELETE' });
+      setBill(result.bill);
+      if (result.bill.status === 'paid') await loadAll();
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function resetBill() {
+    if (bill.status === 'paid') {
+      setCart({});
+      setQuote(null);
+    }
+    setBill(null);
+    setError('');
+    checkoutKeyRef.current = newCheckoutKey();
   }
 
   return (
@@ -128,30 +162,12 @@ export function VendorRedeemPage() {
         <GreetingBanner
           kicker="Checkout"
           title="Accept Payment"
-          subtitle="Build an order and scan the guest's payment code."
+          subtitle="Build the order and show its QR to the attendee."
           tone="yellow"
         />
         <RoleTabs tabs={VENDOR_TABS} label="Vendor sections" />
 
         {error && <p className="pearl-error" role="alert">{error}</p>}
-
-        {receipt && (
-          <section className="pearl-panel vrd-receipt" role="status">
-            <p className="pearl-kicker">
-              {receipt.replayed ? 'Payment already recorded' : 'Payment received'}
-            </p>
-            <h2 className="vrd-receipt-total">
-              {formatRupees(receipt.order.total_paise)}
-            </h2>
-            <ul className="vrd-receipt-items">
-              {(receipt.items || []).map((it) => (
-                <li key={it.menuItemId}>
-                  {it.quantity}× {it.name} — {formatRupees(it.unitPricePaise * it.quantity)}
-                </li>
-              ))}
-            </ul>
-          </section>
-        )}
 
         <div className="dash-cols">
           <section className="pearl-panel vrd-card">
@@ -161,10 +177,12 @@ export function VendorRedeemPage() {
                 className="pearl-input"
                 aria-label="Select stall"
                 value={stallId}
+                disabled={busy || Boolean(bill)}
                 onChange={(e) => {
                   setStallId(e.target.value);
                   setCart({});
                   setQuote(null);
+                  checkoutKeyRef.current = newCheckoutKey();
                 }}
               >
                 {stalls.map((s) => (
@@ -199,7 +217,7 @@ export function VendorRedeemPage() {
                       <button
                         type="button"
                         className="pearl-btn pearl-btn-secondary vrd-step-btn"
-                        disabled={!item.is_available}
+                        disabled={busy || Boolean(bill) || !item.is_available || cart[item.id] >= 50}
                         onClick={() => changeQty(item.id, 1)}
                         aria-label={`Add one ${item.name}`}
                       >
@@ -226,21 +244,37 @@ export function VendorRedeemPage() {
             </div>
           </section>
 
-          <form onSubmit={handleRedeem} className="pearl-panel vrd-card">
-            <h2 className="dash-section-title">2. Scan &amp; redeem</h2>
-            <QrScanner value={qrToken} onChange={setQrToken} />
-            <button
-              type="submit"
-              className="pearl-btn pearl-btn-primary"
-              disabled={busy || !quote || quote.totalPaise <= 0}
-            >
-              {busy
-                ? 'Processing…'
-                : quote && quote.totalPaise > 0
-                  ? `Charge ${formatRupees(quote.totalPaise)}`
-                  : 'Charge ₹0'}
-            </button>
-          </form>
+          <section className="pearl-panel vrd-card">
+            <h2 className="dash-section-title">2. Show payment QR</h2>
+            {!bill ? (
+              <button type="button" className="pearl-btn pearl-btn-primary" onClick={createBill}
+                disabled={busy || !quote || quote.totalPaise <= 0}>
+                {busy ? 'Creating bill…' : 'Generate bill QR'}
+              </button>
+            ) : bill.status === 'pending' ? (
+              <>
+                <QrDisplay
+                  qr={{ token: `stall-order:${bill.id}`, maxAmountPaise: bill.totalPaise }}
+                  amountLabel="Order total"
+                />
+                <p className="dash-meta" role="status">Waiting for attendee payment.</p>
+                <button type="button" className="pearl-btn pearl-btn-ghost" onClick={cancelBill} disabled={busy}>
+                  Cancel bill
+                </button>
+              </>
+            ) : (
+              <>
+                <p className={bill.status === 'paid' ? 'pearl-success' : 'dash-meta'} role="status">
+                  {bill.status === 'paid'
+                    ? `Payment received · ${formatRupees(bill.totalPaise)}`
+                    : 'Bill cancelled.'}
+                </p>
+                <button type="button" className="pearl-btn pearl-btn-secondary" onClick={resetBill} disabled={busy}>
+                  {bill.status === 'paid' ? 'New order' : 'Edit order'}
+                </button>
+              </>
+            )}
+          </section>
         </div>
 
         <section className="pearl-panel">

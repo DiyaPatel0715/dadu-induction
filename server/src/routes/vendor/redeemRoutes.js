@@ -1,9 +1,11 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import { redeemRateLimit } from '../../middleware/actionRateLimit.js';
+import { qrCreateRateLimit, redeemRateLimit } from '../../middleware/actionRateLimit.js';
+import { HttpError } from '../../middleware/auth.js';
 import { requireIdempotencyKey } from '../../middleware/idempotency.js';
 import { validate } from '../../middleware/validate.js';
 import { liveBus } from '../../services/eventBus.js';
+import { cancelStallBill, createStallBill, getVendorBill } from '../../services/stallBillService.js';
 import {
   listVendorSales,
   quoteStallOrder,
@@ -11,6 +13,11 @@ import {
 } from '../../services/walletService.js';
 
 const router = Router();
+
+router.param('id', (req, _res, next, id) => {
+  if (!z.uuid().safeParse(id).success) return next(new HttpError(400, 'Invalid bill ID.', 'INVALID_BILL_ID'));
+  next();
+});
 
 const itemSchema = z.object({
   menuItemId: z.string().uuid(),
@@ -41,6 +48,36 @@ router.post('/orders/quote', validate(quoteSchema), async (req, res, next) => {
       items: quote.resolvedItems,
       totalPaise: quote.totalPaise,
     });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post('/bills', qrCreateRateLimit, requireIdempotencyKey,
+  validate(quoteSchema.extend({ items: z.array(itemSchema).min(1).max(50) })),
+  async (req, res, next) => {
+    try {
+      const bill = await createStallBill({ ...req.body, user: req.user, requestKey: req.idempotencyKey });
+      res.status(201).json({ bill });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+router.get('/bills/:id', async (req, res, next) => {
+  try {
+    const bill = await getVendorBill(req.params.id, req.user);
+    res.set('Cache-Control', 'no-store').json({ bill });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.delete('/bills/:id', async (req, res, next) => {
+  try {
+    const bill = await cancelStallBill(req.params.id, req.user);
+    res.json({ bill });
   } catch (err) {
     next(err);
   }

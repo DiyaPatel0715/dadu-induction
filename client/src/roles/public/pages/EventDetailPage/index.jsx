@@ -35,9 +35,8 @@ export function EventDetailPage() {
   });
   const [busy, setBusy] = useState(false);
   const [selectedSlotId, setSelectedSlotId] = useState('');
-  const [payConfirming, setPayConfirming] = useState(false);
-  const [payBusy, setPayBusy] = useState(false);
-  const [payMsg, setPayMsg] = useState('');
+  const [payment, setPayment] = useState(null);
+  const [needsTopUp, setNeedsTopUp] = useState(false);
   const [regResult, setRegResult] = useState(null);
   const [passQrUrl, setPassQrUrl] = useState('');
 
@@ -130,30 +129,13 @@ export function EventDetailPage() {
       : null;
   const isClosed = seatsLeft === 0;
 
-  async function handleDirectPay() {
-    if (!regResult) return;
-    setError('');
-    setPayMsg('');
-    setPayBusy(true);
-    try {
-      const res = await apiFetch('/attendee/wallet/pay-registration', {
-        method: 'POST',
-        headers: { 'Idempotency-Key': `payreg-${regResult.id}` },
-        body: { registrationId: regResult.id },
-      });
-      setRegResult((prev) => ({ ...prev, payment_status: 'paid' }));
-      setPayConfirming(false);
-      setPayMsg(`Paid ${formatRupees(res.totalPaise)} from your wallet.`);
-    } catch (err) {
-      setError(err.message);
-    } finally {
-      setPayBusy(false);
-    }
-  }
+  const ownEvent = user?.clubId && [event?.club_id, event?.co_host_club_id].includes(user.clubId);
+  const entryFee = event?.wallet_mode === 'entry_fee' && !ownEvent ? event.entry_fee_paise : 0;
 
   async function handleRegister(e) {
     e.preventDefault();
     setError('');
+    setNeedsTopUp(false);
     setBusy(true);
     try {
       const res = await apiFetch(`/events/${event.id}/register`, {
@@ -168,9 +150,11 @@ export function EventDetailPage() {
           teamName: event.is_team_event ? form.teamName : '',
           teamNumber: event.is_team_event ? form.teamNumber : '',
           teamMembers: event.is_team_event ? form.members.filter((m) => m.trim()) : [],
+          ...(entryFee > 0 ? { walletAmountPaise: entryFee } : {}),
         },
       });
       setRegResult(res.registration);
+      setPayment(res.payment);
       if (res.registration.pass_token) {
         const url = await QRCode.toDataURL(res.registration.pass_token, {
           margin: 2,
@@ -187,6 +171,7 @@ export function EventDetailPage() {
       if (av) setAvail(av);
     } catch (err) {
       setError(err.message);
+      setNeedsTopUp(err.code === 'INSUFFICIENT_BALANCE');
     } finally {
       setBusy(false);
     }
@@ -257,6 +242,7 @@ export function EventDetailPage() {
                 <section className="pearl-panel ed-card">
                   <h2 className="dash-section-title">Register</h2>
                   {error && <p className="pearl-error" role="alert">{error}</p>}
+                  {needsTopUp && <Link to="/attendee/wallet" className="pearl-btn pearl-btn-secondary">Top up wallet</Link>}
 
                   {regResult ? (
                     <div className="ed-done">
@@ -270,45 +256,20 @@ export function EventDetailPage() {
                         </span>
                       )}
                       <h3 className="ed-done-title">You&apos;re in!</h3>
-                      {payMsg && <p className="pearl-success">{payMsg}</p>}
+                      {payment && (
+                        <p className="pearl-success" role="status">
+                          Paid {formatRupees(payment.totalPaise)}. Wallet balance {formatRupees(payment.balancePaise)}.
+                        </p>
+                      )}
                       <p className="dash-meta">
                         {regResult.payment_status === 'unpaid'
-                          ? 'Pay now from your wallet so your pass can be scanned at the door.'
+                          ? 'Pay from My Passes before checking in.'
                           : 'Show this pass at the venue door to check in.'}
                       </p>
-                      {passQrUrl && (
+                      {regResult.payment_status !== 'unpaid' && passQrUrl && (
                         <div className="ed-qr-wrap">
                           <img src={passQrUrl} alt="Event entry pass QR code" className="ed-qr-img" />
                         </div>
-                      )}
-                      {canUsePersonalSchedule && regResult.payment_status === 'unpaid' && (
-                        payConfirming ? (
-                          <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', alignItems: 'center' }}>
-                            <button
-                              type="button"
-                              className="pearl-btn pearl-btn-yellow"
-                              disabled={payBusy}
-                              onClick={handleDirectPay}
-                            >
-                              {payBusy ? 'Paying…' : `Confirm pay ${formatRupees(event.entry_fee_paise)}`}
-                            </button>
-                            <button
-                              type="button"
-                              className="pearl-btn pearl-btn-ghost"
-                              onClick={() => setPayConfirming(false)}
-                            >
-                              Cancel
-                            </button>
-                          </div>
-                        ) : (
-                          <button
-                            type="button"
-                            className="pearl-btn pearl-btn-yellow"
-                            onClick={() => setPayConfirming(true)}
-                          >
-                            Pay {formatRupees(event.entry_fee_paise)}
-                          </button>
-                        )
                       )}
                       {canUsePersonalSchedule && (
                         <Link to="/attendee/passes" className="pearl-btn pearl-btn-secondary">
@@ -316,6 +277,10 @@ export function EventDetailPage() {
                         </Link>
                       )}
                     </div>
+                  ) : entryFee > 0 && !canUsePersonalSchedule ? (
+                    <Link to="/login" className="pearl-btn pearl-btn-primary">
+                      Sign in to register and pay {formatRupees(entryFee)}
+                    </Link>
                   ) : (
                   <form onSubmit={handleRegister} className="ed-form">
                     {hasSlots && (
@@ -455,7 +420,9 @@ export function EventDetailPage() {
                     )}
 
                     <button type="submit" className="pearl-btn pearl-btn-primary" disabled={busy || isClosed}>
-                      {busy ? 'Submitting…' : isClosed ? 'Registrations closed' : 'Register'}
+                      {busy ? 'Submitting…' : isClosed ? 'Registrations closed' : entryFee > 0
+                        ? `Register & pay ${formatRupees(entryFee)} from wallet`
+                        : 'Register'}
                     </button>
                   </form>
                   )}

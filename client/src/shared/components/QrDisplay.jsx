@@ -5,9 +5,9 @@ import './QrDisplay.css';
 
 /**
  * Displays a scannable payment QR image with a white quiet zone,
- * live expiration countdown bar, and a copyable fallback code.
+ * optional expiration countdown, and a copyable fallback code.
  */
-export function QrDisplay({ qr, onNewCode }) {
+export function QrDisplay({ qr, onNewCode, amountLabel = 'Approved up to' }) {
   const [dataUrl, setDataUrl] = useState('');
   const [secondsLeft, setSecondsLeft] = useState(qr?.ttlSeconds || 60);
   const [copied, setCopied] = useState(false);
@@ -24,6 +24,8 @@ export function QrDisplay({ qr, onNewCode }) {
       if (active) setDataUrl(url);
     });
 
+    if (!qr.expiresAt) return () => { active = false; };
+
     const expMs = new Date(qr.expiresAt).getTime();
     function tick() {
       const rem = Math.max(0, Math.ceil((expMs - Date.now()) / 1000));
@@ -39,7 +41,8 @@ export function QrDisplay({ qr, onNewCode }) {
 
   if (!qr) return null;
 
-  const expired = secondsLeft <= 0;
+  const expires = Boolean(qr.expiresAt);
+  const expired = expires && secondsLeft <= 0;
   const pct = Math.min(100, Math.max(0, (secondsLeft / (qr.ttlSeconds || 60)) * 100));
 
   async function handleCopy() {
@@ -56,11 +59,13 @@ export function QrDisplay({ qr, onNewCode }) {
     <div className={`qr-card ${expired ? 'is-expired' : ''}`}>
       <div className="qr-header">
         <span className="pearl-chip pearl-chip-yellow">
-          Approved up to {formatRupees(qr.maxAmountPaise)}
+          {amountLabel} {formatRupees(qr.maxAmountPaise)}
         </span>
-        <span className={`pearl-chip ${expired ? 'pearl-chip-pink' : 'pearl-chip-cyan'}`}>
-          {expired ? 'Expired' : `${secondsLeft}s left`}
-        </span>
+        {expires && (
+          <span className={`pearl-chip ${expired ? 'pearl-chip-pink' : 'pearl-chip-cyan'}`}>
+            {expired ? 'Expired' : `${secondsLeft}s left`}
+          </span>
+        )}
       </div>
 
       <div className="qr-frame">
@@ -82,24 +87,32 @@ export function QrDisplay({ qr, onNewCode }) {
         )}
       </div>
 
-      <div className="qr-bar-track" aria-hidden="true">
-        <div
-          className={`qr-bar-fill ${secondsLeft <= 15 ? 'is-low' : ''}`}
-          style={{ width: `${pct}%` }}
-        />
-      </div>
+      {expires && (
+        <div className="qr-bar-track" aria-hidden="true">
+          <div
+            className={`qr-bar-fill ${secondsLeft <= 15 ? 'is-low' : ''}`}
+            style={{ width: `${pct}%` }}
+          />
+        </div>
+      )}
 
       <p className="dash-meta qr-note">
-        This code works once and expires automatically.
+        {expires ? 'This code works once and expires automatically.' : 'The attendee reviews the bill before paying.'}
       </p>
 
+      {!expires && (
+        <input className="pearl-input" aria-label="Bill code to copy" readOnly value={qr.token}
+          onFocus={(event) => event.target.select()} />
+      )}
       <div className="qr-actions">
         <button type="button" className="pearl-btn pearl-btn-ghost qr-btn" onClick={handleCopy}>
           {copied ? 'Copied!' : 'Copy code'}
         </button>
-        <button type="button" className="pearl-btn pearl-btn-primary qr-btn" onClick={onNewCode}>
-          New code
-        </button>
+        {onNewCode && (
+          <button type="button" className="pearl-btn pearl-btn-primary qr-btn" onClick={onNewCode}>
+            New code
+          </button>
+        )}
       </div>
     </div>
   );

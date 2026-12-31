@@ -321,23 +321,34 @@ async function debitWalletWithQr(
     );
   }
 
-  // Lock buyer wallet second
+  const debit = await debitWallet(client, {
+    userId: qrRow.user_id, totalPaise, idempotencyKey, actorUserId,
+    entryType, targetType, eventId, clubId, stallId, orderId, note, qrJti: qrRow.jti,
+  });
+  await client.query(
+    'UPDATE qr_tokens SET used_at = NOW(), used_by = $1 WHERE jti = $2',
+    [actorUserId, qrRow.jti]
+  );
+  return { ...debit, buyerUserId: qrRow.user_id, qrJti: qrRow.jti };
+}
+
+/** Locks and debits a wallet and appends its ledger entry in the caller's transaction. */
+export async function debitWallet(client, {
+  userId, totalPaise, idempotencyKey, actorUserId = userId, entryType = 'redeem',
+  targetType, eventId = null, clubId = null, stallId = null, orderId = null, qrJti = null, note,
+}) {
   const walletRes = await client.query(
     'SELECT balance_paise FROM wallets WHERE user_id = $1 FOR UPDATE',
-    [qrRow.user_id]
+    [userId]
   );
   if (walletRes.rowCount === 0 || walletRes.rows[0].balance_paise < totalPaise) {
-    throw new HttpError(409, 'Not enough balance in the wallet.', 'INSUFFICIENT_BALANCE');
+    throw new HttpError(409, 'Not enough balance. Top up your wallet and try again.', 'INSUFFICIENT_BALANCE');
   }
 
   const newBalance = walletRes.rows[0].balance_paise - totalPaise;
   await client.query(
     'UPDATE wallets SET balance_paise = $1, updated_at = NOW() WHERE user_id = $2',
-    [newBalance, qrRow.user_id]
-  );
-  await client.query(
-    'UPDATE qr_tokens SET used_at = NOW(), used_by = $1 WHERE jti = $2',
-    [actorUserId, qrRow.jti]
+    [newBalance, userId]
   );
 
   const ledgerRes = await client.query(
@@ -347,7 +358,7 @@ async function debitWalletWithQr(
      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
      RETURNING *`,
     [
-      qrRow.user_id,
+      userId,
       entryType,
       targetType,
       -totalPaise,
@@ -357,21 +368,39 @@ async function debitWalletWithQr(
       eventId,
       clubId,
       stallId,
-      qrRow.jti,
+      qrJti,
       actorUserId,
       note,
     ]
   );
 
   return {
-    buyerUserId: qrRow.user_id,
-    qrJti: qrRow.jti,
     newBalancePaise: newBalance,
     ledgerEntry: ledgerRes.rows[0],
   };
 }
 
-/** Vendor food stall redemption — server computes total strictly from menu_items.price_paise. */
+export async function recordStallOrder(client, {
+  stallId, buyerUserId, vendorUserId, totalPaise, idempotencyKey, items, qrJti = null,
+}) {
+  const orderRes = await client.query(
+    `INSERT INTO orders (stall_id, buyer_user_id, vendor_user_id, total_paise, idempotency_key, qr_jti, status)
+     VALUES ($1, $2, $3, $4, $5, $6, 'paid')
+     RETURNING *`,
+    [stallId, buyerUserId, vendorUserId, totalPaise, idempotencyKey, qrJti]
+  );
+  const order = orderRes.rows[0];
+  for (const item of items) {
+    await client.query(
+      `INSERT INTO order_items (order_id, menu_item_id, item_name, unit_price_paise, quantity)
+       VALUES ($1, $2, $3, $4, $5)`,
+      [order.id, item.menuItemId, item.name, item.unitPricePaise, item.quantity]
+    );
+  }
+  return order;
+}
+
+/** Legacy vendor redemption for an attendee-generated payment QR. */
 export async function redeemForStallOrder({ vendorUserId, vendorRole = 'vendor', stallId, items, rawQrToken, idempotencyKey }) {
   try {
     return await withTransaction(async (client) => {
@@ -406,21 +435,10 @@ export async function redeemForStallOrder({ vendorUserId, vendorRole = 'vendor',
         note: `Order at ${stall.name}`,
       });
 
-      const orderRes = await client.query(
-        `INSERT INTO orders (stall_id, buyer_user_id, vendor_user_id, total_paise, idempotency_key, qr_jti, status)
-         VALUES ($1, $2, $3, $4, $5, $6, 'paid')
-         RETURNING *`,
-        [stallId, debit.buyerUserId, vendorUserId, totalPaise, idempotencyKey, debit.qrJti]
-      );
-      const order = orderRes.rows[0];
-
-      for (const item of resolvedItems) {
-        await client.query(
-          `INSERT INTO order_items (order_id, menu_item_id, item_name, unit_price_paise, quantity)
-           VALUES ($1, $2, $3, $4, $5)`,
-          [order.id, item.menuItemId, item.name, item.unitPricePaise, item.quantity]
-        );
-      }
+      const order = await recordStallOrder(client, {
+        stallId, buyerUserId: debit.buyerUserId, vendorUserId, totalPaise, idempotencyKey,
+        items: resolvedItems, qrJti: debit.qrJti,
+      });
 
       await logAuditEvent({
         client,
@@ -456,128 +474,93 @@ function isOrganiserClub(ev, clubId) {
  * and refuses to charge a club's own account for its own (or co-hosted) event.
  */
 export async function payRegistrationFromWallet({ userId, registrationId, idempotencyKey }) {
-  return withTransaction(async (client) => {
-    const existing = await client.query(
-      'SELECT * FROM wallet_ledger WHERE idempotency_key = $1',
-      [idempotencyKey]
-    );
-    if (existing.rowCount > 0) {
-      if (existing.rows[0].wallet_user_id !== userId) {
-        throw new HttpError(409, 'This request key was already used.', 'IDEMPOTENCY_CONFLICT');
-      }
-      const w = await client.query('SELECT balance_paise FROM wallets WHERE user_id = $1', [userId]);
-      return {
-        registrationId,
-        paymentStatus: 'paid',
-        totalPaise: Math.abs(existing.rows[0].amount_paise),
-        balancePaise: w.rows[0]?.balance_paise ?? existing.rows[0].balance_after,
-        ledgerEntry: existing.rows[0],
-        replayed: true,
-      };
+  return withTransaction((client) => chargeRegistration(client, { userId, registrationId, idempotencyKey }));
+}
+
+export async function chargeRegistration(client, { userId, registrationId, idempotencyKey }) {
+  const regRes = await client.query(
+    `SELECT r.id, r.event_id, r.user_id, r.status, r.payment_status, r.paid_ledger_id,
+            e.title, e.club_id, e.co_host_club_id, e.wallet_mode, e.entry_fee_paise, e.is_published
+     FROM registrations r
+     JOIN events e ON e.id = r.event_id
+     WHERE r.id = $1
+     FOR UPDATE OF r`,
+    [registrationId]
+  );
+  const reg = regRes.rows[0];
+  if (!reg) throw new HttpError(404, 'Registration not found.', 'REGISTRATION_NOT_FOUND');
+  if (reg.user_id !== userId) {
+    throw new HttpError(403, 'You can only pay for your own registration.', 'FORBIDDEN');
+  }
+  if (reg.status !== 'confirmed' || !reg.is_published) {
+    throw new HttpError(409, 'Only confirmed registrations can be paid.', 'NOT_CONFIRMED');
+  }
+
+  const existing = await client.query('SELECT * FROM wallet_ledger WHERE idempotency_key = $1', [idempotencyKey]);
+  if (existing.rowCount > 0) {
+    const ledger = existing.rows[0];
+    if (ledger.id !== reg.paid_ledger_id || ledger.wallet_user_id !== userId || reg.payment_status !== 'paid') {
+      throw new HttpError(409, 'This request key was already used.', 'IDEMPOTENCY_CONFLICT');
     }
-
-    const regRes = await client.query(
-      `SELECT r.id, r.event_id, r.user_id, r.status, r.payment_status,
-              e.title, e.club_id, e.co_host_club_id, e.wallet_mode, e.entry_fee_paise
-       FROM registrations r
-       JOIN events e ON e.id = r.event_id
-       WHERE r.id = $1
-       FOR UPDATE OF r`,
-      [registrationId]
-    );
-    const reg = regRes.rows[0];
-    if (!reg) throw new HttpError(404, 'Registration not found.', 'REGISTRATION_NOT_FOUND');
-    if (reg.user_id !== userId) {
-      throw new HttpError(403, 'You can only pay for your own registration.', 'FORBIDDEN');
-    }
-    if (reg.status !== 'confirmed') {
-      throw new HttpError(409, 'Only confirmed registrations can be paid.', 'NOT_CONFIRMED');
-    }
-
-    const uRes = await client.query('SELECT club_id FROM users WHERE id = $1', [userId]);
-    if (isOrganiserClub(reg, uRes.rows[0]?.club_id)) {
-      throw new HttpError(400, 'Your club does not need to pay for its own event.', 'OWN_CLUB_EVENT');
-    }
-
-    if (reg.wallet_mode === 'free' || reg.entry_fee_paise <= 0) {
-      throw new HttpError(400, `${reg.title} is free and does not require payment.`, 'EVENT_IS_FREE');
-    }
-    if (reg.payment_status === 'paid') {
-      throw new HttpError(409, 'This registration has already been paid.', 'ALREADY_PAID');
-    }
-
-    await client.query(
-      'INSERT INTO wallets (user_id, balance_paise) VALUES ($1, 0) ON CONFLICT (user_id) DO NOTHING',
-      [userId]
-    );
-    const wRes = await client.query(
-      'SELECT balance_paise FROM wallets WHERE user_id = $1 FOR UPDATE',
-      [userId]
-    );
-    const feePaise = reg.entry_fee_paise;
-    if (wRes.rows[0].balance_paise < feePaise) {
-      throw new HttpError(
-        409,
-        `Not enough balance. Top up your wallet first (need ₹${(feePaise / 100).toFixed(0)}, have ₹${(wRes.rows[0].balance_paise / 100).toFixed(0)}).`,
-        'INSUFFICIENT_BALANCE'
-      );
-    }
-
-    const newBalance = wRes.rows[0].balance_paise - feePaise;
-    await client.query(
-      'UPDATE wallets SET balance_paise = $1, updated_at = NOW() WHERE user_id = $2',
-      [newBalance, userId]
-    );
-
-    const isCasino = reg.wallet_mode === 'play_coupons_no_cashout';
-    const ledgerRes = await client.query(
-      `INSERT INTO wallet_ledger
-         (wallet_user_id, entry_type, target_type, amount_paise, balance_after, idempotency_key,
-          event_id, club_id, actor_user_id, note)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $1, $9)
-       RETURNING *`,
-      [
-        userId,
-        isCasino ? 'play_chip_purchase' : 'redeem',
-        isCasino ? 'casino_chips' : 'event',
-        -feePaise,
-        newBalance,
-        idempotencyKey,
-        reg.event_id,
-        reg.club_id,
-        `Entry fee paid for ${reg.title}`,
-      ]
-    );
-
-    await client.query(
-      `UPDATE registrations
-       SET payment_status = 'paid', fee_paid_paise = $1, paid_ledger_id = $2, paid_at = NOW(), updated_at = NOW()
-       WHERE id = $3`,
-      [feePaise, ledgerRes.rows[0].id, reg.id]
-    );
-
-    await logAuditEvent({
-      client,
-      actorId: userId,
-      action: 'wallet_debit',
-      entityType: 'registration',
-      entityId: reg.id,
-      meta: { eventId: reg.event_id, eventTitle: reg.title, totalPaise: feePaise, walletUserId: userId },
-    });
-
+    const w = await client.query('SELECT balance_paise FROM wallets WHERE user_id = $1', [userId]);
     return {
-      registrationId: reg.id,
-      eventId: reg.event_id,
-      clubId: reg.club_id,
-      coHostClubId: reg.co_host_club_id,
-      eventTitle: reg.title,
-      paymentStatus: 'paid',
-      totalPaise: feePaise,
-      balancePaise: newBalance,
-      ledgerEntry: ledgerRes.rows[0],
-      replayed: false,
+      registrationId, paymentStatus: 'paid', totalPaise: -ledger.amount_paise,
+      balancePaise: w.rows[0].balance_paise, ledgerEntry: ledger, replayed: true,
     };
+  }
+
+  const uRes = await client.query('SELECT club_id FROM users WHERE id = $1', [userId]);
+  if (isOrganiserClub(reg, uRes.rows[0]?.club_id)) {
+    throw new HttpError(400, 'Your club does not need to pay for its own event.', 'OWN_CLUB_EVENT');
+  }
+
+  if (reg.wallet_mode === 'free' || reg.entry_fee_paise <= 0) {
+    throw new HttpError(400, `${reg.title} is free and does not require payment.`, 'EVENT_IS_FREE');
+  }
+  if (reg.payment_status === 'paid') {
+    throw new HttpError(409, 'This registration has already been paid.', 'ALREADY_PAID');
+  }
+  if (reg.payment_status !== 'unpaid') {
+    throw new HttpError(409, 'This registration does not need a payment.', 'PAYMENT_NOT_REQUIRED');
+  }
+  const feePaise = reg.entry_fee_paise;
+
+  const isCasino = reg.wallet_mode === 'play_coupons_no_cashout';
+  const debit = await debitWallet(client, {
+    userId, totalPaise: feePaise, idempotencyKey, eventId: reg.event_id, clubId: reg.club_id,
+    entryType: isCasino ? 'play_chip_purchase' : 'redeem',
+    targetType: isCasino ? 'casino_chips' : 'event',
+    note: `Entry fee paid for ${reg.title}`,
   });
+
+  await client.query(
+    `UPDATE registrations
+     SET payment_status = 'paid', fee_paid_paise = $1, paid_ledger_id = $2, paid_at = NOW(), updated_at = NOW()
+     WHERE id = $3`,
+    [feePaise, debit.ledgerEntry.id, reg.id]
+  );
+
+  await logAuditEvent({
+    client,
+    actorId: userId,
+    action: 'wallet_debit',
+    entityType: 'registration',
+    entityId: reg.id,
+    meta: { eventId: reg.event_id, eventTitle: reg.title, totalPaise: feePaise, walletUserId: userId },
+  });
+
+  return {
+    registrationId: reg.id,
+    eventId: reg.event_id,
+    clubId: reg.club_id,
+    coHostClubId: reg.co_host_club_id,
+    eventTitle: reg.title,
+    paymentStatus: 'paid',
+    totalPaise: feePaise,
+    balancePaise: debit.newBalancePaise,
+    ledgerEntry: debit.ledgerEntry,
+    replayed: false,
+  };
 }
 
 /** Club redemption for its OWN or CO-HOSTED paid event (or casino play chips, no cash-out). */

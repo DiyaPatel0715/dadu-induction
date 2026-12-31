@@ -1,9 +1,11 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import { qrCreateRateLimit, topupRateLimit } from '../../middleware/actionRateLimit.js';
+import { qrCreateRateLimit, redeemRateLimit, topupRateLimit } from '../../middleware/actionRateLimit.js';
+import { requireRole } from '../../middleware/auth.js';
 import { requireIdempotencyKey } from '../../middleware/idempotency.js';
 import { validate } from '../../middleware/validate.js';
 import { liveBus } from '../../services/eventBus.js';
+import { payStallBill, previewStallBill } from '../../services/stallBillService.js';
 import {
   createBuyerPaymentQr,
   getWalletSummary,
@@ -41,6 +43,28 @@ router.get('/paid-events', async (_req, res, next) => {
   try {
     const events = await listPaidEvents();
     res.json({ events });
+  } catch (err) {
+    next(err);
+  }
+});
+
+const stallBillSchema = z.object({ billId: z.uuid() });
+const walletPayer = requireRole('attendee', 'club');
+
+router.post('/wallet/stall-bill/preview', walletPayer, redeemRateLimit, validate(stallBillSchema), async (req, res, next) => {
+  try {
+    const bill = await previewStallBill(req.body.billId);
+    res.set('Cache-Control', 'no-store').json({ bill });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post('/wallet/stall-bill/pay', walletPayer, redeemRateLimit, validate(stallBillSchema), async (req, res, next) => {
+  try {
+    const result = await payStallBill(req.body.billId, req.user.id);
+    if (!result.replayed) liveBus.emit('live', { type: 'sale' });
+    res.json(result);
   } catch (err) {
     next(err);
   }

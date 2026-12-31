@@ -1821,3 +1821,36 @@ ALL MENU WAIT TIME, PERMISSION & LIVE SSE TESTS PASSED.
 - `testSecurityHardening.js`: PASS (`11 passed, 0 failed`)
 - `testBookingPublicEvents.js`: PASS (`5 passed, 0 failed`, demo `public` untouched: `ledger=4, events=26`)
 - `npm.cmd --prefix client run build`: PASS (`181 modules`, `6.19s`).
+
+## Entry 37 — 2026-12-31 20:34 IST
+
+### User Prompt (verbatim)
+> look at this zip file. whatever changes are there, implement these. and list down exactly what you changed
+
+### Changes Applied (from `PEARL-2027-payment-fixes.zip`)
+Diffed the entire archive against the workspace and applied all **3 added** and **14 modified** files, then ran migration `016_stall_bills_and_event_passes.sql`:
+
+**Added (3):**
+- `server/src/db/migrations/016_stall_bills_and_event_passes.sql` — adds `stall_bills` table (server-quoted vendor order QR bills, linked 1:1 to `orders`, cancellable before payment) and clears `qr_tokens.expires_at` on `event_pass` rows so attendee passes don't expire due to schedule delays.
+- `server/src/services/stallBillService.js` — `createStallBill`, `getVendorBill`, `cancelStallBill`, `previewStallBill`, and `payStallBill` (atomic lock, idempotent replay, single payment, stall-open check).
+- `client/src/roles/attendee/pages/WalletPage/StallPayment.jsx` — attendee scanner/paste flow to preview and pay a `stall-order:<uuid>` food stall bill from their wallet.
+
+**Modified (14):**
+- `server/src/services/walletService.js` — extracted reusable `debitWallet`, `recordStallOrder`, and `chargeRegistration` transaction helpers.
+- `server/src/services/registrationService.js` — added atomic paid registration (`walletAmountPaise` with `FEE_CHANGED` & duplicate guards), removed schedule-clock cutoff on `event_pass` QR tokens, tightened `checkInByPassQr` (`r.pass_jti = parsed.jti`, `e.is_published`, not refunded), and omitted `pass_token_enc` from `registerForEvent` response JSON.
+- `server/src/routes/public/catalogRoutes.js` — accepts optional `walletAmountPaise` on `POST /api/events/:id/register`, enforcing `requireAuth` + `redeemRateLimit` when paying.
+- `server/src/routes/attendee/walletRoutes.js` — added `POST /api/attendee/wallet/stall-bill/preview` and `POST /api/attendee/wallet/stall-bill/pay` (`requireRole('attendee', 'club')` + `redeemRateLimit`).
+- `server/src/routes/vendor/redeemRoutes.js` — added UUID validation for `:id` plus `POST /api/vendor/bills`, `GET /api/vendor/bills/:id`, and `DELETE /api/vendor/bills/:id`.
+- `client/src/roles/vendor/pages/VendorRedeemPage/index.jsx` — flipped food-stall checkout so vendors generate a bill QR, poll status until paid, or cancel the bill.
+- `client/src/roles/attendee/pages/WalletPage/index.jsx` — added **Pay a food stall** (`<StallPayment />`), **View saved event passes** link, and moved desk/casino payment QR into a collapsible `<details>` block.
+- `client/src/roles/public/pages/EventDetailPage/index.jsx` — one-step **Register & pay ₹X from wallet** submitting `walletAmountPaise`, **Sign in to register and pay ₹X** for visitors, **Top up wallet** link on `INSUFFICIENT_BALANCE`.
+- `client/src/roles/attendee/pages/MyPassesPage/index.jsx` — shows pay button only for confirmed unpaid passes and hides QR unless `payment_status` is `paid` or `not_required`.
+- `client/src/shared/components/QrDisplay.jsx` — supports non-expiring stall bill QRs (`!qr.expiresAt`), optional `amountLabel`/`onNewCode`, and read-only bill code input.
+- `server/src/scripts/runSecurityHardeningChecks.js` — updated attendee `event_pass` check to expect `201` (guest passes & invites still expire with `410`).
+- `README.md`, `docs/ARCHITECTURE.md`, `docs/SECURITY_AND_FAILURE.md` — documented stall bills, atomic paid registration, non-expiring attendee passes, and `001`–`016` migrations.
+
+### Verification
+- `npm.cmd --prefix server run db:migrate`: applied `016_stall_bills_and_event_passes.sql`.
+- `npm.cmd --prefix client run build`: PASS (`182 modules`, `2.88s`).
+- All **16/16** automated test suites PASS (initial run had `ECONNRESET`/`ECONNREFUSED` on `testStage1` & `testStage3` during `node --watch` reload; re-run immediately passed `EXITS: s1=0 s3=0`).
+- Verified new zip flows end-to-end in isolated schema `pearl_test_zip_pay`: stall bill create/replay/cross-vendor `403`/preview/pay/idempotency, cancelled bill `409 BILL_CANCELLED`, atomic paid registration + `409 FEE_CHANGED` guard + `pass_token_enc` omitted.

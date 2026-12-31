@@ -144,7 +144,7 @@ export function MyPassesPage() {
                 <h2 className="mp-title">{p.event_title}</h2>
                 <p className="dash-meta">{p.club_name} · {p.full_name}</p>
 
-                {p.payment_status === 'unpaid' && !offlineMode && (
+                {p.status === 'confirmed' && p.payment_status === 'unpaid' && !offlineMode && (
                   confirmPayId === p.id ? (
                     <div style={{ display: 'flex', gap: '0.45rem', flexWrap: 'wrap' }}>
                       <button
@@ -174,7 +174,7 @@ export function MyPassesPage() {
                   )
                 )}
 
-                {p.status === 'confirmed' && qrUrls[p.id] && (
+                {p.status === 'confirmed' && ['paid', 'not_required'].includes(p.payment_status) && qrUrls[p.id] && (
                   <div className="mp-qr-frame">
                     <img src={qrUrls[p.id]} alt={`QR pass for ${p.event_title}`} className="mp-qr-img" />
                   </div>

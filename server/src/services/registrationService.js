@@ -3,6 +3,7 @@ import { HttpError } from '../middleware/auth.js';
 import { logAuditEvent } from './auditService.js';
 import { liveBus } from './eventBus.js';
 import { decryptPassToken, issuePassQr, parseAndVerifyQrToken } from './qrService.js';
+import { chargeRegistration } from './walletService.js';
 
 function cleanMembers(members) {
   if (!Array.isArray(members)) return [];
@@ -63,6 +64,7 @@ export async function registerForEvent({
   teamName = null,
   teamNumber = null,
   teamMembers = [],
+  walletAmountPaise = null,
 }) {
   const normEmail = email ? email.trim().toLowerCase() : null;
   const normBitsId = bitsId ? bitsId.trim().toUpperCase() : null;
@@ -85,6 +87,9 @@ export async function registerForEvent({
             : 'Vendor accounts cannot register for events.',
           'ROLE_CANNOT_REGISTER'
         );
+      }
+      if (walletAmountPaise !== null && !['attendee', 'club'].includes(role)) {
+        throw new HttpError(403, 'This account cannot pay for a registration.', 'FORBIDDEN');
       }
     }
 
@@ -169,8 +174,23 @@ export async function registerForEvent({
 
     const status = 'confirmed';
     const isOwnClub = isOrganiserClub(ev, callerClubId);
+    const requiresPayment = ev.wallet_mode === 'entry_fee' && ev.entry_fee_paise > 0 && !isOwnClub;
     const paymentStatus =
-      ev.wallet_mode && ev.wallet_mode !== 'free' && !isOwnClub ? 'unpaid' : 'not_required';
+      requiresPayment ? 'unpaid' : 'not_required';
+
+    if (walletAmountPaise !== null) {
+      if (!userId) throw new HttpError(401, 'Sign in to pay from your wallet.', 'UNAUTHENTICATED');
+      if (!requiresPayment || ev.entry_fee_paise !== walletAmountPaise) {
+        throw new HttpError(409, 'The entry fee has changed. Refresh the event before registering.', 'FEE_CHANGED');
+      }
+      const previous = await client.query(
+        `SELECT 1 FROM registrations WHERE event_id = $1 AND user_id = $2 AND status <> 'cancelled'`,
+        [eventId, userId]
+      );
+      if (previous.rowCount) {
+        throw new HttpError(409, 'You are already registered. Check My Passes for this event.', 'DUPLICATE_REGISTRATION');
+      }
+    }
 
     let created;
     try {
@@ -203,30 +223,27 @@ export async function registerForEvent({
       throw err;
     }
 
-    // Compute pass expiry: selected slot ends_at, or latest session ends_at for this event.
-    let passExpiresAt = null;
-    if (chosenSessionId) {
-      const sExp = await client.query('SELECT ends_at FROM event_sessions WHERE id = $1', [chosenSessionId]);
-      passExpiresAt = sExp.rows[0]?.ends_at || null;
-    } else {
-      const eExp = await client.query('SELECT MAX(ends_at) AS ends_at FROM event_sessions WHERE event_id = $1', [eventId]);
-      passExpiresAt = eExp.rows[0]?.ends_at || null;
-    }
+    const payment = walletAmountPaise === null ? null : await chargeRegistration(client, {
+      userId,
+      registrationId: created.id,
+      idempotencyKey: `payreg-${created.id}`,
+    });
 
     // Issue a signed event-pass QR token; store AES-256-GCM ciphertext only (no plaintext usable token in DB).
     const pass = await issuePassQr(client, {
       purpose: 'event_pass',
       userId,
       subjectId: created.id,
-      expiresAt: passExpiresAt,
     });
     const updatedRes = await client.query(
       'UPDATE registrations SET pass_jti = $1, pass_token = NULL, pass_token_enc = $2 WHERE id = $3 RETURNING *',
       [pass.jti, pass.encryptedToken, created.id]
     );
 
+    const { pass_token_enc: _encrypted, ...registration } = updatedRes.rows[0];
     return {
-      registration: { ...updatedRes.rows[0], pass_token: pass.token },
+      registration: { ...registration, pass_token: pass.token },
+      payment: payment && { totalPaise: payment.totalPaise, balancePaise: payment.balancePaise },
       event: {
         id: ev.id,
         title: ev.title,
@@ -235,6 +252,7 @@ export async function registerForEvent({
       },
     };
   });
+  if (result.payment) liveBus.emit('live', { type: 'sale' });
 
   liveBus.emit('registration', {
     eventId: result.event.id,
@@ -407,7 +425,8 @@ export async function listMyRegistrations(userId) {
 
 /**
  * Verifies an event_pass QR token and records a check-in unique per (registration, session).
- * Allows main club, co-host club, and admin. Rejects expired, unpaid, forged, wrong-slot, or reused passes.
+ * Allows the organising clubs and admin to check in confirmed, eligible passes.
+ * Times in the published schedule do not invalidate attendee passes.
  */
 export async function checkInByPassQr({ rawQrToken, sessionId, actor }) {
   let parsed;
@@ -433,24 +452,21 @@ export async function checkInByPassQr({ rawQrToken, sessionId, actor }) {
       if (!qr || qr.nonce_hash !== parsed.nonceHash || qr.signature !== parsed.signature) {
         throw new HttpError(403, 'This pass code is not valid.', 'INVALID_PASS');
       }
-      if (qr.expires_at && new Date(qr.expires_at).getTime() <= Date.now()) {
-        throw new HttpError(410, 'This pass has expired after the event ended.', 'PASS_EXPIRED');
-      }
-
       const regRes = await client.query(
         `SELECT r.id, r.event_id, r.session_id, r.full_name, r.team_name, r.status, r.payment_status,
-                e.title AS event_title, e.club_id, e.co_host_club_id
+                e.title AS event_title, e.club_id, e.co_host_club_id, e.is_published
          FROM registrations r
          JOIN events e ON e.id = r.event_id
-         WHERE r.id = $1`,
-        [parsed.subjectId]
+         WHERE r.id = $1 AND r.pass_jti = $2
+         FOR SHARE OF r`,
+        [parsed.subjectId, parsed.jti]
       );
       const reg = regRes.rows[0];
       if (!reg) throw new HttpError(404, 'Registration not found.', 'REGISTRATION_NOT_FOUND');
       if (actor.role !== 'admin' && !isOrganiserClub(reg, actor.club_id)) {
         throw new HttpError(403, 'You can only check in attendees for your own or co-hosted club events.', 'FORBIDDEN');
       }
-      if (reg.status !== 'confirmed') {
+      if (reg.status !== 'confirmed' || !reg.is_published || reg.payment_status === 'refunded') {
         throw new HttpError(409, 'Only confirmed registrations can check in.', 'NOT_CONFIRMED');
       }
       if (reg.payment_status === 'unpaid') {
@@ -462,7 +478,7 @@ export async function checkInByPassQr({ rawQrToken, sessionId, actor }) {
       }
 
       const sessRes = await client.query(
-        'SELECT id, event_id, venue_id, display_day, label, ends_at FROM event_sessions WHERE id = $1',
+        'SELECT id, event_id, venue_id, display_day, label FROM event_sessions WHERE id = $1',
         [sessionId]
       );
       const sess = sessRes.rows[0];
@@ -472,9 +488,6 @@ export async function checkInByPassQr({ rawQrToken, sessionId, actor }) {
       }
       if (reg.session_id && reg.session_id !== sess.id) {
         throw new HttpError(400, 'That pass is booked for a different time slot.', 'SLOT_MISMATCH');
-      }
-      if (sess.ends_at && new Date(sess.ends_at).getTime() <= Date.now()) {
-        throw new HttpError(410, 'This session has already ended.', 'PASS_EXPIRED');
       }
 
       try {

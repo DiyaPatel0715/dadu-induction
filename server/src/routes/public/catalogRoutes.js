@@ -3,7 +3,8 @@ import jwt from 'jsonwebtoken';
 import { z } from 'zod';
 import { env } from '../../config/env.js';
 import { query } from '../../db/pool.js';
-import { HttpError } from '../../middleware/auth.js';
+import { HttpError, requireAuth } from '../../middleware/auth.js';
+import { redeemRateLimit } from '../../middleware/actionRateLimit.js';
 import { validate } from '../../middleware/validate.js';
 import { liveBus } from '../../services/eventBus.js';
 import { getHappeningNow } from '../../services/happeningNowService.js';
@@ -22,6 +23,7 @@ const registerSchema = z.object({
   teamName: z.string().trim().max(120).optional().or(z.literal('')),
   teamNumber: z.string().trim().max(40).optional().or(z.literal('')),
   teamMembers: z.array(z.string().trim().max(100)).optional().default([]),
+  walletAmountPaise: z.number().int().positive().optional(),
 });
 
 function optionalUserId(req) {
@@ -376,10 +378,15 @@ router.get('/events/:slug', async (req, res, next) => {
   }
 });
 
-/** POST /api/events/:id/register — public/attendee registration with duplicate block & waitlist. */
-router.post('/events/:id/register', validate(registerSchema), async (req, res, next) => {
+function authorizeRegistrationPayment(req, res, next) {
+  if (req.body.walletAmountPaise === undefined) return next();
+  return requireAuth(req, res, () => redeemRateLimit(req, res, next));
+}
+
+/** POST /api/events/:id/register — registration with optional attendee-approved wallet payment. */
+router.post('/events/:id/register', validate(registerSchema), authorizeRegistrationPayment, async (req, res, next) => {
   try {
-    const userId = optionalUserId(req);
+    const userId = req.user?.id || optionalUserId(req);
     await assertCanRegister(userId);
     const result = await registerForEvent({
       eventId: req.params.id,
@@ -393,6 +400,7 @@ router.post('/events/:id/register', validate(registerSchema), async (req, res, n
       teamName: req.body.teamName || null,
       teamNumber: req.body.teamNumber || null,
       teamMembers: req.body.teamMembers || [],
+      walletAmountPaise: req.body.walletAmountPaise,
     });
     res.status(201).json(result);
   } catch (err) {

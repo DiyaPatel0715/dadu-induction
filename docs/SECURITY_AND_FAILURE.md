@@ -2,11 +2,11 @@
 
 ## 1. Fraud & Unauthorized Access
 - **Server-side session revocation:** `POST /api/auth/logout` increments `users.token_version`, so any copied JWT cookie is immediately rejected by `requireAuth` (`401 REVOKED_SESSION`).
-- **Forged, altered, or expired QR codes:** Every QR token (`wallet_pay`, `event_pass`, `guest_pass`) is signed with HMAC-SHA256 (`crypto.timingSafeEqual`). Server verifies signature, nonce hash, exact `purpose`, expiry, and `qr_tokens` database row. Entry and guest passes expire after their session/event ends (`410 PASS_EXPIRED`), and guest invite links expire (`410 INVITE_EXPIRED`).
+- **Forged, altered, or expired QR codes:** Every QR token (`wallet_pay`, `event_pass`, `guest_pass`) is signed with HMAC-SHA256 (`crypto.timingSafeEqual`). The server verifies the signature, nonce hash, purpose and database record. Door staff can scan a confirmed attendee pass after a schedule delay. Cancelled, unpaid and previously used passes are rejected. Guest passes and invitation links keep their expiry rules.
 - **Encrypted pass storage at rest:** Usable event and guest pass tokens are never stored in plaintext in PostgreSQL (`registrations.pass_token` and `guests.pass_token` are `NULL`); they are stored encrypted with AES-256-GCM in `pass_token_enc` (`enc1:...`). Guest invite tokens are stored only as SHA-256 hashes.
-- **Buyer amount protection:** Payment QRs require an explicit buyer-approved ceiling (`max_amount_paise` + `approved_by_user_at` enforced by DB `CHECK`). Vendors and clubs never supply prices — totals are computed solely from server-side `menu_items` or `events.entry_fee_paise`.
+- **Buyer amount protection:** The server computes each stall bill from its menu and saves the itemized amount. A stall QR identifies that bill. An authenticated attendee reviews and confirms the amount using their own wallet. Club payment QRs continue to use an approved maximum.
 - **Mock payment intent state machine:** Top-ups flow through `mock_payment_intents` (`PENDING` → `SUCCESS` or `FAILED`). The wallet is credited strictly once on `SUCCESS` (with a `simulateFailure` option in the UI and API for testing `FAILED` with `₹0` credited).
-- **Replay, double-spend & double-charge:** Payment QRs are short-lived and single-use (`used_at` marked inside the same DB transaction with `FOR UPDATE`). Paid event registrations lock `registrations` (`FOR UPDATE`), enforce a unique partial index on `paid_ledger_id`, and reject repeat charges with `409 ALREADY_PAID`.
+- **Replay and double charges:** Stall bills lock the bill and wallet while creating the sale and ledger entry. The completed bill points to one order. Club payment QRs retain their short expiry and single-use check. For paid events the registration, debit and pass are committed together.
 - **Campus-NAT-safe rate limiting:**
   - Failed logins: per `(IP, email)` (`5 / 15 min`, cleared on success), per `email` (`15 / 15 min`), and per `IP` (`300 / 15 min` flood valve).
   - Public sign-up: per `(IP, email)` (`5 / 15 min`) plus per `IP` (`60 / 15 min`).
@@ -18,7 +18,7 @@
 
 ## 2. Concurrency & Data Integrity
 - **Room double-booking:** Postgres `EXCLUDE USING gist` constraint on `tstzrange(starts_at, ends_at, '[)')` for approved bookings (`testStage4Bookings.js`: simultaneous overlapping approvals yield 1 winner, 1 conflict).
-- **Wallet overspend & parallel scans:** Debits acquire `FOR UPDATE` row locks on `qr_tokens` and `wallets`, enforce `CHECK (balance_paise >= 0)`, and append to immutable `wallet_ledger` (`ERRCODE 55000` on `UPDATE`/`DELETE`; `TRUNCATE` blocked by trigger/FK).
+- **Wallet overspend & parallel scans:** Debits acquire `FOR UPDATE` row locks on the payment source and wallet, enforce `CHECK (balance_paise >= 0)`, and append to immutable `wallet_ledger` (`ERRCODE 55000` on `UPDATE`/`DELETE`; `TRUNCATE` blocked by trigger/FK).
 - **Immutable audit log:** `audit_logs` has `BEFORE UPDATE OR DELETE` and `BEFORE TRUNCATE` triggers raising `ERRCODE 55000` (even for the table owner).
 - **Last-seat registrations:** `events`/`event_sessions` row lock (`FOR UPDATE`) serializes concurrent sign-ups (1 confirmed, remaining `409 REGISTRATIONS_CLOSED`; `testRoundChanges.js`).
 - **Idempotency:** Top-ups and redemptions require `Idempotency-Key` stored uniquely in `orders`, `wallet_ledger`, and `mock_payment_intents`; retries replay the original receipt safely.
@@ -45,7 +45,7 @@ npm.cmd --prefix server run db:migrate
 - **Verified live (`15/15` automated test suites passing + `vite build` + `npm audit`):**
   - Server-side logout revocation (`401 REVOKED_SESSION`), untrusted `Origin`/`Referer` blocking (`403 UNTRUSTED_ORIGIN`), `8`-char password rule for new accounts (demo logins still work).
   - Encrypted `pass_token_enc` (`enc1:...`) with `pass_token = NULL` across all registrations & guests (both newly created and migrated existing rows: `0` plaintext remaining).
-  - Expired `event_pass`, expired `guest_pass` (`410 PASS_EXPIRED`), and expired guest invite link (`410 INVITE_EXPIRED`).
+  - Guest pass expiry (`410 PASS_EXPIRED`) and guest invite link expiry (`410 INVITE_EXPIRED`). The updated attendee pass and stall bill flows were checked separately against a fresh demo database.
   - Campus-NAT-safe rate limits (`429 RATE_LIMITED`) for sign-up, top-up, QR creation, and redemption without blocking a second user on the same IP.
   - Mock top-up `PENDING → FAILED` (`₹0` credited), `PENDING → SUCCESS` (single credit), idempotent replay safety.
   - `audit_logs` recording + anomaly flagging (`repeated_failed_logins`, `repeated_failed_scans`, `fast_redemptions`) + `sanitizeMeta` secret stripping + `55000`/`0A000` trigger/FK blocks on `UPDATE`, `DELETE`, `TRUNCATE`.
