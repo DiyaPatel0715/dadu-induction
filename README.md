@@ -76,7 +76,7 @@ dadu/
 │           ├── testVendorScope.js         # Vendor stall isolation, Crowd Planner PII check, event block
 │           ├── testHelpAlertsAndIcc.js    # Dept logins, inter-dept requests, live counts, ICC RBAC & isolation
 │           ├── testHappeningNow.js        # Overnight & exact boundaries, admin preview isolation, Featured RBAC
-│           ├── testRoundChanges.js        # Double pay, unpaid/reused pass, Neon Party slots, co-host, closed, sales, vendor help
+│           ├── testRoundChanges.js        # Double pay, unpaid/reused pass, Neon Party slots, co-host, closed, sales, vendor help removed
 │           └── testStage6.js              # Guest invites, QR check-in, live SSE metrics snapshot
 └── client/
     ├── Dockerfile                  # Multi-stage Vite build -> Nginx 1.27 Alpine

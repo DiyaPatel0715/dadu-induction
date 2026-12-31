@@ -44,7 +44,6 @@ async function run() {
   const baseUrl = `http://127.0.0.1:${port}`;
 
   const createdRegIds = [];
-  const createdHelpIds = [];
   let tempEventId = null;
 
   try {
@@ -238,25 +237,23 @@ async function run() {
     assert.equal(typeof sales.json.activity.total_checkins, 'number');
     console.log('[PASS] Admin sales excludes top-ups from total_income_paise and reports registrations & check-ins separately');
 
-    // 7. VENDOR "I need help" works without club help-desk access
+    // 7. VENDOR help-requests endpoints removed (404) and still blocked from club help desk (403)
     const vOpts = await req(baseUrl, '/api/vendor/help-requests/options', { cookie: vendorCookie });
-    assert.equal(vOpts.status, 200);
-    const lsdDept = vOpts.json.departments.find((d) => d.code === 'LSD');
+    assert.equal(vOpts.status, 404);
+    const vList = await req(baseUrl, '/api/vendor/help-requests', { cookie: vendorCookie });
+    assert.equal(vList.status, 404);
     const vHelp = await req(baseUrl, '/api/vendor/help-requests', {
       method: 'POST',
       cookie: vendorCookie,
       body: {
-        targetDepartmentId: lsdDept.id,
+        targetDepartmentId: '00000000-0000-0000-0000-000000000000',
         helpType: 'lights_power',
         message: 'Stall power trip test',
       },
     });
-    assert.equal(vHelp.status, 201);
-    createdHelpIds.push(vHelp.json.request.id);
-    const vSent = await req(baseUrl, '/api/vendor/help-requests', { cookie: vendorCookie });
-    assert.ok(vSent.json.sentRequests.some((r) => r.id === vHelp.json.request.id));
+    assert.equal(vHelp.status, 404);
     assert.equal((await req(baseUrl, '/api/club/help-desk', { cookie: vendorCookie })).status, 403);
-    console.log('[PASS] Vendor can ask departments and see sent status while still blocked (403) from club help desk');
+    console.log('[PASS] Vendor help-requests endpoints return 404 and vendor is still blocked (403) from club help desk');
 
     // 8. DOUBLE PAYMENT test inside isolated schema so public.wallet_ledger stays spotless
     const { withTransaction } = await import('../db/pool.js');
@@ -353,9 +350,6 @@ async function run() {
       await query('DELETE FROM checkins WHERE registration_id = ANY($1::uuid[])', [createdRegIds]);
       await query('DELETE FROM qr_tokens WHERE subject_id = ANY($1::uuid[])', [createdRegIds]);
       await query('DELETE FROM registrations WHERE id = ANY($1::uuid[])', [createdRegIds]);
-    }
-    if (createdHelpIds.length > 0) {
-      await query('DELETE FROM help_requests WHERE id = ANY($1::uuid[])', [createdHelpIds]);
     }
     if (tempEventId) {
       await query('DELETE FROM events WHERE id = $1', [tempEventId]);

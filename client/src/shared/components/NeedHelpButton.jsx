@@ -11,7 +11,7 @@ export const ICC_STATEMENT =
 export function canUseHelpButton(user, offlineSession) {
   if (offlineSession) return false;
   if (!user) return true;
-  return user.role === 'attendee' || user.role === 'club' || user.role === 'vendor';
+  return user.role === 'attendee' || user.role === 'club';
 }
 
 function formatNeededAt(iso) {
@@ -30,11 +30,11 @@ function statusChipClass(status) {
  * Top-bar button:
  * - Attendees & logged-out visitors: "Safety & ICC" (ICC-BPHC info & 4 demo contacts ONLY — no help form)
  * - Clubs & departments: "I need help" (ask another department with type, venue, date/time & details; track sent status)
+ * - Vendors, admins, and offline sessions: hidden (returns null).
  */
 export function NeedHelpButton() {
   const { user, offlineSession } = useAuth();
-  const isStaffRequester = user?.role === 'club' || user?.role === 'vendor';
-  const helpApiPrefix = user?.role === 'vendor' ? '/vendor' : '/club';
+  const isClub = user?.role === 'club';
 
   const [open, setOpen] = useState(false);
   const [clubTab, setClubTab] = useState('send'); // 'send' | 'sent'
@@ -61,8 +61,8 @@ export function NeedHelpButton() {
   const loadClubData = useCallback(async () => {
     try {
       const [opts, list] = await Promise.all([
-        apiFetch(`${helpApiPrefix}/help-requests/options`),
-        apiFetch(`${helpApiPrefix}/help-requests`),
+        apiFetch('/club/help-requests/options'),
+        apiFetch('/club/help-requests'),
       ]);
       const vList = opts.venues || [];
       const dList = (opts.departments || []).filter((d) => !d.is_own);
@@ -77,19 +77,19 @@ export function NeedHelpButton() {
     } catch (err) {
       setError(err.message);
     }
-  }, [helpApiPrefix]);
+  }, []);
 
   useEffect(() => {
     if (!open) return;
     setError('');
-    if (isStaffRequester) {
+    if (isClub) {
       loadClubData();
     } else {
       apiFetch('/help-requests/options')
         .then((res) => setIccMembers(res.iccMembers || []))
         .catch((err) => setError(err.message));
     }
-  }, [open, isStaffRequester, loadClubData]);
+  }, [open, isClub, loadClubData]);
 
   if (!canUseHelpButton(user, offlineSession)) return null;
 
@@ -106,7 +106,7 @@ export function NeedHelpButton() {
     setBusy(true);
     try {
       const neededAt = neededAtLocal ? `${neededAtLocal}:00+05:30` : null;
-      const res = await apiFetch(`${helpApiPrefix}/help-requests`, {
+      const res = await apiFetch('/club/help-requests', {
         method: 'POST',
         body: {
           targetDepartmentId,
@@ -128,7 +128,7 @@ export function NeedHelpButton() {
     }
   }
 
-  const buttonLabel = isStaffRequester ? 'I need help' : 'Safety & ICC';
+  const buttonLabel = isClub ? 'I need help' : 'Safety & ICC';
 
   return (
     <>
@@ -159,12 +159,10 @@ export function NeedHelpButton() {
               ✕
             </button>
 
-            {isStaffRequester ? (
+            {isClub ? (
               <>
                 <p className="pearl-kicker">G Block Help Desk</p>
-                <h2 id="nh-title" className="nh-title">
-                  {user?.role === 'vendor' ? 'Ask a department' : 'Ask another department'}
-                </h2>
+                <h2 id="nh-title" className="nh-title">Ask another department</h2>
 
                 <div className="nh-tabs" role="tablist" aria-label="Department help options">
                   <button

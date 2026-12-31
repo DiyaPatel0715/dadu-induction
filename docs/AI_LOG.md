@@ -1854,3 +1854,33 @@ Diffed the entire archive against the workspace and applied all **3 added** and 
 - `npm.cmd --prefix client run build`: PASS (`182 modules`, `2.88s`).
 - All **16/16** automated test suites PASS (initial run had `ECONNRESET`/`ECONNREFUSED` on `testStage1` & `testStage3` during `node --watch` reload; re-run immediately passed `EXITS: s1=0 s3=0`).
 - Verified new zip flows end-to-end in isolated schema `pearl_test_zip_pay`: stall bill create/replay/cross-vendor `403`/preview/pay/idempotency, cancelled bill `409 BILL_CANCELLED`, atomic paid registration + `409 FEE_CHANGED` guard + `pass_token_enc` omitted.
+
+## Entry 38 — 2026-12-31 21:43 IST
+
+### User Prompt (verbatim)
+> Remove the "I need help" feature for vendors, with no button at all in its place. This is a last-day change, so keep it small: no refactors, migrations or new dependencies.
+>
+> 1. client/src/shared/components/NeedHelpButton.jsx: make canUseHelpButton return false for vendors, so they see neither "I need help" nor "Safety & ICC". Remove vendor-only code in this component that becomes unused, and update the comments. Check NavBar.jsx so no empty space is left.
+>
+> 2. server/src/routes/vendor/index.js: remove the three /help-requests routes (options, list, create) and the imports and schema that become unused.
+>
+> 3. server/src/scripts/testRoundChanges.js, section 7: change the test to assert that a vendor can no longer use those endpoints (404) and is still blocked from /api/club/help-desk (403).
+>
+> 4. Check README.md and docs/ for any mention of vendor help requests and update it, including the test description in README.md.
+>
+> Do not change the button for attendees, visitors or clubs, the club or admin help desk, the help_requests table, or existing data.
+>
+> Add an entry to docs/AI_LOG.md in the existing format with this prompt verbatim. Run the client build, testRoundChanges and testHelpAlertsAndIcc against the local demo database, and report the real results, including failures. Show me the diff and wait for my OK before committing and pushing.
+
+### What Changed
+- `client/src/shared/components/NeedHelpButton.jsx`: updated `canUseHelpButton` to return `true` only for logged-out visitors, `attendee`, and `club` (returns `false` for `vendor`, `admin`, and offline sessions); removed `isStaffRequester`, `helpApiPrefix`, and the vendor heading branch (replaced with `isClub` and `/club/help-requests*`); updated component comments.
+- Verified `client/src/shared/components/NavBar.jsx` & `NavBar.css`: when `showHelp` is `false`, `.has-help` and `.navbar-primary-actions` are not rendered and `.navbar-links` uses `margin-left: auto`, leaving no empty space (no edit needed).
+- `server/src/routes/vendor/index.js`: removed `helpRequestService.js` imports, `vendorHelpCreateSchema`, and `GET /help-requests/options`, `GET /help-requests`, `POST /help-requests`.
+- `server/src/scripts/testRoundChanges.js`: updated section 7 to assert all three `/api/vendor/help-requests*` endpoints return `404` and `/api/club/help-desk` still returns `403`; removed unused `createdHelpIds` array and cleanup block.
+- `README.md`: updated `testRoundChanges.js` description from `vendor help` to `vendor help removed`. Checked `docs/ARCHITECTURE.md` and `docs/SECURITY_AND_FAILURE.md` (neither references vendor help requests).
+
+### Verification (real outputs against local demo DB)
+- `npm.cmd --prefix client run build`: PASS (`182 modules transformed`, `dist/assets/index-C3c8vsK6.js 579.85 kB`, `built in 7.42s`).
+- `node server/src/scripts/testRoundChanges.js`: PASS (all 8 checks passed, including `[PASS] Vendor help-requests endpoints return 404 and vendor is still blocked (403) from club help desk`).
+- `node server/src/scripts/testHelpAlertsAndIcc.js`: PASS (all 6 checks passed, zero failures).
+- Pending user OK before `git commit` and `git push`.
