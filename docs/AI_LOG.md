@@ -1340,3 +1340,31 @@ ALL MENU WAIT TIME, PERMISSION & LIVE SSE TESTS PASSED.
 
 ### Notes
 - Layout widths (`360px` & `1366px`) were verified via responsive CSS math/rules (NavBar `~266px` inside `344px` at `360px`, BookingCalendar `118px` sticky col + unclipped edge ticks, `.app-shell` `4.5rem` bottom clearance). Automated browser screenshots were not captured in this environment.
+
+## Entry 27 — 2026-12-31 15:01 IST
+
+### User Prompt (verbatim)
+> Two fixes only:
+> 1. ATTENDEE wallet (/attendee/wallet, not the vendor page): with nothing selected,
+>    show ₹0, not "Free", and disable the approval box and "Show Payment QR".
+> 2. "I need help": remove the floating button. Put it in the top bar or footer so
+>    it never covers content at 360px, for attendees and logged-out visitors only.
+> Check both in a browser at 360px, commit, push and log it.
+
+### Plan
+1. Update `/attendee/wallet` approval box to render `₹0` (not `"Free"`), disable the approval checkbox when `estimatedPaise < 100`, keep `Show Payment QR` disabled, and show clear empty-state copy.
+2. Remove floating `<NeedHelpButton />` from `App.jsx` (and remove extra `padding-bottom: 4.5rem` from `.app-shell`), placing the inline `"I need help"` button inside `Footer.jsx` (visible to attendees and logged-out visitors only).
+3. Rebuild client and verify both fixes in a real browser at `360x800`.
+4. Commit and push.
+
+### What Changed
+- Updated `client/src/roles/attendee/pages/WalletPage/{index.jsx,WalletPage.css}`.
+- Updated `client/src/shared/components/{NeedHelpButton.jsx,NeedHelpButton.css,Footer.jsx,Footer.css}`, `client/src/App.jsx`, and `client/src/shared/theme/tokens.css`.
+
+### Verification (`360x800` browser + `vite build`)
+- `npm.cmd --prefix client run build`: passed cleanly (`176 modules`, zero errors).
+- Browser check at `360x800` on `http://localhost:5173`:
+  1. `/` (logged out): `"I need help"` renders inside `<footer>`, not floating, no overlap/cutoff.
+  2. `/attendee/wallet` (empty selection): `Maximum charge` displays **`₹0`** (not `"Free"`), approval checkbox is `disabled`, **Show Payment QR** is `disabled`, `"I need help"` sits inside `<footer>`, and top bar **Out** button fits inside the `360px` header without clipping.
+  3. Added 1 `Veg Momos` (`₹80`) on `/attendee/wallet`: `Maximum charge` updated to `₹80`, checkbox enabled, checking it enabled **Show Payment QR**.
+  4. `/admin` (logged in as admin): `"I need help"` is NOT shown in the footer.

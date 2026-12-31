@@ -95,6 +95,17 @@
   gap: 0.6rem;
 }
 
+.wal-approve-box.is-empty {
+  border-color: rgba(255, 255, 255, 0.18);
+  opacity: 0.78;
+}
+
+.wal-approve-box button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+  transform: none;
+}
+
 .wal-total-row {
   display: flex;
   justify-content: space-between;

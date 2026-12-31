@@ -407,18 +407,25 @@ export function WalletPage() {
               </div>
             )}
 
-            <div className="wal-approve-box">
+            <div className={`wal-approve-box ${estimatedPaise < 100 ? 'is-empty' : ''}`}>
               <div className="wal-total-row">
                 <span>Maximum charge</span>
-                <strong className="wal-total">{formatRupees(estimatedPaise)}</strong>
+                <strong className="wal-total">
+                  {estimatedPaise > 0 ? formatRupees(estimatedPaise) : '₹0'}
+                </strong>
               </div>
               <label className="wal-check-label">
                 <input
                   type="checkbox"
-                  checked={approved}
+                  checked={approved && estimatedPaise >= 100}
+                  disabled={estimatedPaise < 100}
                   onChange={(e) => setApproved(e.target.checked)}
                 />
-                <span>I approve paying up to {formatRupees(estimatedPaise)} with this code.</span>
+                <span>
+                  {estimatedPaise > 0
+                    ? `I approve paying up to ${formatRupees(estimatedPaise)} with this code.`
+                    : 'Select an item or enter an amount to approve payment.'}
+                </span>
               </label>
               <button
                 type="button"

@@ -72,7 +72,7 @@ export function NeedHelpButton() {
     <>
       <button
         type="button"
-        className="pearl-btn pearl-btn-yellow need-help-fab"
+        className="pearl-btn pearl-btn-yellow need-help-inline"
         onClick={() => setOpen(true)}
         aria-label="I need help"
       >

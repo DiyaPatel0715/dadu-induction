@@ -26,7 +26,6 @@ import { VendorHomePage } from './roles/vendor/pages/VendorHomePage/index.jsx';
 import { VendorRedeemPage } from './roles/vendor/pages/VendorRedeemPage/index.jsx';
 import { Footer } from './shared/components/Footer.jsx';
 import { NavBar } from './shared/components/NavBar.jsx';
-import { NeedHelpButton } from './shared/components/NeedHelpButton.jsx';
 import { ProtectedRoute } from './shared/components/ProtectedRoute.jsx';
 import { AuthProvider } from './shared/hooks/useAuth.jsx';
 
@@ -193,7 +192,6 @@ export function App() {
             </Routes>
           </div>
           <Footer />
-          <NeedHelpButton />
         </div>
       </BrowserRouter>
     </AuthProvider>
