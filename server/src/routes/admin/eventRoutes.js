@@ -1,5 +1,7 @@
 import { Router } from 'express';
 import { z } from 'zod';
+import { query } from '../../db/pool.js';
+import { HttpError } from '../../middleware/auth.js';
 import { validate } from '../../middleware/validate.js';
 import { liveBus } from '../../services/eventBus.js';
 import {
@@ -14,6 +16,24 @@ const router = Router();
 const checkinSchema = z.object({
   qrToken: z.string().min(10),
   sessionId: z.string().uuid(),
+});
+
+const featuredSchema = z.object({
+  isFeatured: z.boolean(),
+});
+
+router.patch('/events/:eventId/featured', validate(featuredSchema), async (req, res, next) => {
+  try {
+    const upd = await query(
+      `UPDATE events SET is_featured = $1 WHERE id = $2 RETURNING id, slug, title, is_featured`,
+      [req.body.isFeatured, req.params.eventId]
+    );
+    if (upd.rowCount === 0) throw new HttpError(404, 'Event not found.', 'EVENT_NOT_FOUND');
+    liveBus.emit('live', { type: 'event', eventId: req.params.eventId });
+    res.json({ event: upd.rows[0] });
+  } catch (err) {
+    next(err);
+  }
 });
 
 // Admin sees ALL events with live DB counts (0 when none).

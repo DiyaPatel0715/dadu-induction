@@ -38,7 +38,8 @@ dadu/
 │       │       ├── 007_registration_payment.sql
 │       │       ├── 008_help_requests.sql
 │       │       ├── 009_menu_wait_time.sql
-│       │       └── 010_help_requests_and_icc.sql
+│       │       ├── 010_help_requests_and_icc.sql
+│       │       └── 011_events_featured.sql
 │       ├── middleware/             # auth (JWT/RBAC), errorHandler, idempotency, validate
 │       ├── services/               # Core logic written ONCE, shared by all roles:
 │       │   ├── authService.js      # Attendee-only signup, admin provisioning, login
@@ -65,6 +66,7 @@ dadu/
 │           ├── testAdminNoRegister.js     # Admin blocked from registering & personal schedule
 │           ├── testVendorScope.js         # Vendor stall isolation, Crowd Planner PII check, event block
 │           ├── testHelpAlertsAndIcc.js    # Dept logins, inter-dept requests, live counts, ICC RBAC & isolation
+│           ├── testHappeningNow.js        # Overnight & exact boundaries, admin preview isolation, Featured RBAC
 │           └── testStage6.js              # Guest invites, QR check-in, live SSE metrics snapshot
 └── client/
     ├── public/

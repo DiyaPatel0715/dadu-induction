@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { apiFetch } from '../../../../shared/api/client.js';
 import { ConcertLineup } from '../../../../shared/components/ConcertLineup.jsx';
@@ -11,6 +11,7 @@ import {
 } from '../../../../shared/utils/time.js';
 import { useHeroDiscoCanvas } from './DiscoMirrorball.jsx';
 import { FestCountdown } from './FestCountdown.jsx';
+import { HappeningNowSection } from './HappeningNowSection.jsx';
 import { MirrorPearl } from './MirrorPearl.jsx';
 import './HomePage.css';
 
@@ -68,6 +69,9 @@ export function HomePage() {
   const [concerts, setConcerts] = useState([]);
   const [events, setEvents] = useState([]);
   const [announcements, setAnnouncements] = useState([]);
+  const [liveData, setLiveData] = useState(null);
+  const [previewIso, setPreviewIso] = useState('');
+  const [previewInput, setPreviewInput] = useState('2027-01-22T21:30');
 
   const heroRef = useRef(null);
   const ballCanvasRef = useRef(null);
@@ -86,6 +90,18 @@ export function HomePage() {
     tabVisible,
   });
 
+  const loadHomeLive = useCallback(async (isoOverride = previewIso) => {
+    const qs = isoOverride ? `?previewAt=${encodeURIComponent(isoOverride)}` : '';
+    try {
+      const data = await apiFetch(`/home/live${qs}`);
+      setLiveData(data);
+      if (data.fest) setFest(data.fest);
+      if (data.concerts) setConcerts(data.concerts);
+    } catch {
+      // Keep last valid live state on transient errors
+    }
+  }, [previewIso]);
+
   useEffect(() => {
     Promise.all([
       apiFetch('/fest').catch(() => ({ fest: null })),
@@ -95,13 +111,51 @@ export function HomePage() {
     ]).then(([f, c, e, a]) => {
       setFest(f.fest);
       setConcerts(c.concerts || []);
-      setEvents((e.events || []).filter((ev) => !ev.is_concert).slice(0, 6));
+      setEvents((e.events || []).filter((ev) => !ev.is_concert).slice(0, 3));
       setAnnouncements((a.announcements || []).slice(0, 3));
     });
+    loadHomeLive('');
     return () => {
       window.cancelAnimationFrame(pointerRaf.current);
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Re-fetch when admin changes preview time
+  useEffect(() => {
+    loadHomeLive(previewIso);
+  }, [previewIso, loadHomeLive]);
+
+  // Live SSE updates for schedule changes, orders, stalls & featured toggles (no page reload needed)
+  useEffect(() => {
+    const stream = new EventSource('/api/home/stream');
+    stream.addEventListener('updated', () => {
+      loadHomeLive(previewIso);
+      apiFetch('/events')
+        .then((e) => setEvents((e.events || []).filter((ev) => !ev.is_concert).slice(0, 3)))
+        .catch(() => {});
+    });
+    return () => stream.close();
+  }, [loadHomeLive, previewIso]);
+
+  // Periodic minute refresh when live & tab visible so "starts in X min" stays accurate
+  useEffect(() => {
+    if (previewIso || !tabVisible) return undefined;
+    const id = window.setInterval(() => loadHomeLive(''), 30_000);
+    return () => window.clearInterval(id);
+  }, [previewIso, tabVisible, loadHomeLive]);
+
+  function handleSetPreview(localDt) {
+    if (!localDt) return;
+    setPreviewInput(localDt);
+    // Treat admin datetime-local input explicitly as IST (+05:30)
+    const withTz = localDt.length === 16 ? `${localDt}:00+05:30` : localDt;
+    setPreviewIso(withTz);
+  }
+
+  function handleClearPreview() {
+    setPreviewIso('');
+  }
 
   // Track mouse or finger drag to shift light gently on letters and mirrorball (no sudden spins)
   function updateLightPosition(clientX, clientY) {
@@ -223,40 +277,56 @@ export function HomePage() {
 
       <div className="home-below-bg">
         <div className="pearl-shell home-sections">
+          {/* 1. Happening Now (or Coming to PEARL 2027 before fest starts) */}
+          <SectionReveal>
+            <HappeningNowSection
+              liveData={liveData}
+              previewInput={previewInput}
+              onSetPreview={handleSetPreview}
+              onClearPreview={handleClearPreview}
+            />
+          </SectionReveal>
+
+          {/* 2. Announcements (single column, solid background, thin dividers) */}
           {announcements.length > 0 && (
-            <SectionReveal>
-              <section className="pearl-panel home-solid-band ann-strip" aria-label="Announcements">
-                <p className="pearl-kicker">Latest Updates</p>
-                <div className="ann-grid">
-                  {announcements.map((a) => (
-                    <article key={a.id} className={`ann-item ann-${a.severity}`}>
-                      <h2 className="ann-title">{a.title}</h2>
-                      <p className="ann-body">{a.body}</p>
-                    </article>
-                  ))}
-                </div>
-              </section>
-            </SectionReveal>
+            <>
+              <RibbonSwish variant="a" />
+              <SectionReveal>
+                <section className="home-clean-section ann-section" aria-labelledby="ann-heading">
+                  <p className="pearl-kicker">Latest Updates</p>
+                  <h2 id="ann-heading" className="home-section-heading">Announcements</h2>
+                  <ul className="ann-list">
+                    {announcements.map((a) => (
+                      <li key={a.id} className={`ann-row ann-${a.severity}`}>
+                        <h3 className="ann-title">{a.title}</h3>
+                        <p className="ann-body">{a.body}</p>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              </SectionReveal>
+            </>
           )}
 
-          <RibbonSwish variant="a" />
-
+          {/* 3. Concert Lineup (3 cards in a row, stacked on phones, Day 3 highlighted) */}
+          <RibbonSwish variant="b" />
           <SectionReveal>
             <ConcertLineup concerts={concerts} fest={fest} />
           </SectionReveal>
 
+          {/* 4. Event Highlights (fewer cards + See full schedule CTA) */}
           {events.length > 0 && (
             <>
-              <RibbonSwish variant="b" />
+              <RibbonSwish variant="c" />
               <SectionReveal>
-                <section aria-labelledby="spotlight-heading" className="spotlight-section">
-                  <div className="pearl-panel home-solid-band spotlight-head">
+                <section aria-labelledby="spotlight-heading" className="home-clean-section highlights-section">
+                  <div className="highlights-head">
                     <div>
                       <p className="pearl-kicker">Across Campus · 19 Clubs &amp; Depts</p>
-                      <h2 id="spotlight-heading" className="spotlight-title">Event Spotlights</h2>
+                      <h2 id="spotlight-heading" className="home-section-heading">Event Highlights</h2>
                     </div>
-                    <Link to="/schedule" className="pearl-btn pearl-btn-ghost">
-                      Full Schedule →
+                    <Link to="/schedule" className="pearl-btn pearl-btn-yellow">
+                      See full schedule
                     </Link>
                   </div>
                   <div className="spotlight-grid">
@@ -265,7 +335,7 @@ export function HomePage() {
                         key={ev.id}
                         event={ev}
                         reveal
-                        onSelect={() => navigate(`/schedule?club=${ev.club_slug || ''}`)}
+                        onSelect={() => navigate(`/events/${ev.slug}`)}
                       />
                     ))}
                   </div>
@@ -274,19 +344,17 @@ export function HomePage() {
             </>
           )}
 
-          <RibbonSwish variant="c" />
-
           <SectionReveal>
-            <section className="pearl-panel home-solid-band map-teaser">
+            <section className="home-clean-section map-teaser">
               <div>
                 <p className="pearl-kicker">Not to scale · Keyboard &amp; Touch Friendly</p>
                 <h2 className="map-teaser-title">Find every stage, block &amp; food stall</h2>
                 <p className="home-high-contrast-copy map-teaser-copy">
-                  Tap any venue on the interactive PEARL map to see events by day, or tap any of the 6 food stalls for menus and ₹ prices.
+                  Tap any venue for events by day, or tap any of the 6 food stalls for menus and ₹ prices.
                 </p>
               </div>
               <div className="map-teaser-actions">
-                <Link to="/map" className="pearl-btn pearl-btn-yellow">
+                <Link to="/map" className="pearl-btn pearl-btn-secondary">
                   Open Campus Map
                 </Link>
                 <a

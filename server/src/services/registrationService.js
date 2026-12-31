@@ -175,7 +175,7 @@ export async function listEventsWithStats({ clubId = null, day = null, search = 
   const res = await query(
     `SELECT e.id, e.slug, e.title, e.club_id, e.co_organiser, e.poster_url,
             e.is_team_event, e.max_team_size, e.capacity, e.wallet_mode, e.entry_fee_paise,
-            e.is_concert,
+            e.is_concert, e.is_featured,
             c.name AS club_name, c.slug AS club_slug,
             COALESCE(reg.confirmed_count, 0)::int AS confirmed_count,
             COALESCE(reg.waitlisted_count, 0)::int AS waitlisted_count,

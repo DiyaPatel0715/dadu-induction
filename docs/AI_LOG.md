@@ -1460,3 +1460,73 @@ ALL MENU WAIT TIME, PERMISSION & LIVE SSE TESTS PASSED.
   - `/club` & `/club/help-desk`: `I need help` modal shows `Ask another department` (12 other departments, excluding `LSD`) and `Sent (0)` tabs; `/club/help-desk` renders `Incoming Help Requests` & `Requests Sent by Us` cleanly at `360px`.
   - `/admin` & `/admin/help-desk`: `I need help` hidden, **`1` `Out` button** (`x: 273..340`) fitting cleanly on one row at `360px` with zero clipping, and `Internal Complaints Committee (ICC-BPHC)` editor renders all 4 editable members cleanly.
   - Note: live DB had `0` open help requests (`1` resolved LSD request), so the Priority Help Alerts panel and Help Desk tab count badge were correctly hidden at zero during browser check; live counts & scoping were verified by `testHelpAlertsAndIcc.js`.
+
+## Entry 30 — 2026-12-31 15:46 IST
+
+### User Prompt (verbatim)
+> Improve the opening page below "Latest Updates". Don't change the hero or the
+> mirrorball.
+>
+> 1. CLEANER LAYOUT: it looks cluttered and hard to read. Use one column of clearly
+>    separated sections: Happening Now, Announcements, Concert Lineup, Event
+>    Highlights. Short text, larger headings, more space, no boxes inside boxes,
+>    solid backgrounds behind text. Show three concert cards in a row (stacked on
+>    phones) with the Day 3 headliner highlighted, and fewer highlights with a
+>    "See full schedule" button.
+> 2. HAPPENING NOW, from real data and the current IST time:
+>    - "Live now": events in progress, with venue and end time.
+>    - "Up next": events starting soonest, with "starts in 25 min".
+>    - "Trending stalls": up to 3 open stalls with the most orders in the last hour,
+>      with shortest wait time if set. Never show sales figures or buyer details.
+>    - Before the fest, show "Opening day highlights". Hide trending stalls when
+>      there are no orders. No made-up numbers.
+> 3. Update without a page reload, including after schedule changes, new orders and
+>    stall closures. Cache briefly so many visitors don't overload the database.
+> 4. DEMO TIME: let admin preview the page at a chosen fest date and time, clearly
+>    labelled "Preview". It must not change what others see or affect payments,
+>    bookings or check-ins.
+>
+> Test overnight events and the time boundaries, check at 360px and 1366px in a
+> browser, commit, push and log it.
+>
+> Before the fest starts, don't leave "Happening Now" empty. Replace it with
+> "Coming to PEARL 2027":
+> 1. A large featured banner for the three concert nights (22-24 Jan, 9 PM), with
+>    the Day 3 headliner highlighted as "To be announced".
+> 2. A row of attractions from the real schedule: comedy night (Punchline Fever),
+>    Neon Party, Odyssey, Basement Rave, the two overnight events (Cypher and Quiz)
+>    and DoRA's casino and escape rooms. Use their posters, a one-line teaser, day,
+>    time and venue, and "View" / "Register" buttons where allowed.
+> 3. A countdown to opening day. Rotate the cards gently, with manual arrows, and
+>    stop for reduced motion.
+> 4. Once the fest starts, switch automatically to "Live now" and "Up next".
+>    Never label a future event as live.
+> Admin can tick which events are "Featured". Don't invent events or artist names.
+> Check at 360px, commit, push and log it.
+
+### Plan
+1. Add migration `011_events_featured.sql` adding `events.is_featured` and marking the 8 real attractions featured (`punchline-fever`, `neon-party`, `odyssey`, `basement-rave`, `floor-is-lava-cypher`, `mirrorball-mindgames`, `casino-rooms`, `escape-room`).
+2. Create `server/src/services/happeningNowService.js` with pure boundary-safe `classifySessions` & `computeFestPhase`, 15s cached live payload (`readCache.js` invalidating on `stalls`, `registration`, `booking`, `event`, `sale`), real-data-only trending stalls (zero sales figures/buyer details), and stateless admin-only `previewDate`.
+3. Add `GET /api/home/live`, public SSE `GET /api/home/stream`, and admin-only `PATCH /api/admin/events/:eventId/featured`.
+4. Build `HappeningNowSection.{jsx,css}` (admin Demo Time Preview bar, `"Coming to PEARL 2027"` with countdown, 3 concert nights banner highlighting Day 3 as `"To be announced"`, gently auto-rotating Featured Attractions carousel with manual arrows & reduced-motion stop, opening day highlights; switches automatically to `"Happening Now"` once fest starts).
+5. Redesign `HomePage` below the untouched hero/mirrorball as one clean column (`Happening Now` / `Coming to PEARL 2027`, `Announcements`, 3-card-row `Concert Lineup` with Day 3 highlighted, 3-card `Event Highlights` + `"See full schedule"`), with solid backgrounds and no nested boxes.
+6. Add `"Featured on opening page"` checkbox to `AdminEventsPage`.
+7. Add `server/src/scripts/testHappeningNow.js`, rebuild client, verify in browser at `1366x800` and `360x800`, commit, and push.
+
+### What Changed
+- Added `server/src/db/migrations/011_events_featured.sql` (applied) and updated `server/src/db/seed.js`.
+- Added `server/src/services/happeningNowService.js` and updated `server/src/services/readCache.js`, `server/src/services/registrationService.js`.
+- Updated `server/src/routes/public/catalogRoutes.js` and `server/src/routes/admin/eventRoutes.js`.
+- Added `client/src/roles/public/pages/HomePage/HappeningNowSection.{jsx,css}` and updated `HomePage/{index.jsx,HomePage.css}`.
+- Updated `client/src/shared/components/ConcertLineup.{jsx,css}` and `client/src/roles/admin/pages/AdminEventsPage/index.jsx`.
+- Added `server/src/scripts/testHappeningNow.js` and updated `README.md`.
+
+### Verification (automated)
+- `node server/src/scripts/testHappeningNow.js`: ALL PASS (pure boundary & overnight checks, exact start, soundcheck vs live, midnight handover, `02:00` overnight, `06:00` end, after fest, before-fest 8 real featured events, non-admin preview spoof ignored, admin preview isolation, zero sales/buyer data on trending stalls, Featured RBAC & immediate cache invalidation).
+- `npm.cmd --prefix client run build`: passed cleanly (`182 modules`, `3.91s`, zero errors).
+
+### Verification (browser at `1366x800` and `360x800`)
+- Verified `/` logged out at `1366x800`: single-column order below untouched hero — **Coming to PEARL 2027** (countdown, Three Concert Nights banner highlighting Day 3 as `To be announced`, Featured Attractions carousel advancing `1 / 8` → `2 / 8` → `3 / 8` with `View` & `Register` buttons, 4 Opening day highlights), **Announcements** (3 items), **Concert Lineup** (**3 cards in one row**, Day 3 highlighted), and **Event Highlights** (3 cards + `See full schedule`).
+- Verified `/` logged out at `360x800`: zero horizontal overflow (`350.4px` content width inside `360px`), Concert Lineup, Featured Attractions, and Event Highlights stack cleanly in 1 column with strong contrast.
+- Verified Admin (`admin@pearl.demo`) on `/` & `/admin/events`: **Admin Time Preview** switches cleanly to **Happening Now** (`Preview` badge + disclaimer); `Concert Live` shows `DJ Neon Monsoon` live (`4 live`) and hides Trending stalls (0 orders); `Overnight 02:00` shows `Floor Is Lava Cypher` (`Overnight` chip); `Reset to Live` restores `Coming to PEARL 2027`; admin never sees `Register` buttons; `/admin/events` shows the checked `"Featured on opening page"` checkbox for `Basement Rave`.
+- Hardened `.home-sections` (`grid-template-columns: minmax(0, 1fr)`) and `.home-ribbon` (`width: 100%` instead of `100vw` negative-margin hack) after noticing grid width quirk on desktop, then rebuilt client cleanly.

@@ -6,6 +6,7 @@ import { query } from '../../db/pool.js';
 import { HttpError } from '../../middleware/auth.js';
 import { validate } from '../../middleware/validate.js';
 import { liveBus } from '../../services/eventBus.js';
+import { getHappeningNow } from '../../services/happeningNowService.js';
 import { getOrLoad } from '../../services/readCache.js';
 import { registerForEvent } from '../../services/registrationService.js';
 
@@ -32,6 +33,76 @@ function optionalUserId(req) {
     return null;
   }
 }
+
+async function isAdminCookie(req) {
+  const userId = optionalUserId(req);
+  if (!userId) return false;
+  const r = await query('SELECT role FROM users WHERE id = $1 AND is_active = TRUE', [userId]);
+  return r.rows[0]?.role === 'admin';
+}
+
+/**
+ * GET /api/home/live — Live Happening Now / Coming to PEARL 2027 payload.
+ * Admin-only `?previewAt=<ISO/IST timestamp>` lets admins preview without affecting others or DB state.
+ */
+router.get('/home/live', async (req, res, next) => {
+  try {
+    let previewDate = null;
+    if (req.query.previewAt) {
+      const adminOk = await isAdminCookie(req);
+      if (adminOk) {
+        const parsed = new Date(String(req.query.previewAt));
+        if (Number.isNaN(parsed.getTime())) {
+          throw new HttpError(400, 'Please pick a valid preview date and time.', 'INVALID_PREVIEW_TIME');
+        }
+        previewDate = parsed;
+      }
+    }
+    const payload = await getHappeningNow({ previewDate });
+    res.setHeader('Cache-Control', previewDate ? 'no-store' : 'public, max-age=5');
+    res.json(payload);
+  } catch (err) {
+    next(err);
+  }
+});
+
+/** GET /api/home/stream — SSE notifying open opening pages on schedule, event, stall, or order changes. */
+router.get('/home/stream', (req, res) => {
+  res.setHeader('Content-Type', 'text/event-stream');
+  res.setHeader('Cache-Control', 'no-cache');
+  res.setHeader('Connection', 'keep-alive');
+  res.flushHeaders?.();
+
+  let closed = false;
+  let timer = null;
+  const push = (reason) => {
+    if (closed) return;
+    if (timer) clearTimeout(timer);
+    timer = setTimeout(() => {
+      if (!closed) res.write(`event: updated\ndata: ${JSON.stringify({ reason })}\n\n`);
+    }, 150);
+  };
+
+  const onStalls = () => push('stalls');
+  const onLive = (p) => {
+    if (p?.type === 'booking' || p?.type === 'event' || p?.type === 'sale') push(p.type);
+  };
+
+  res.write(': connected\n\n');
+  liveBus.on('stalls', onStalls);
+  liveBus.on('live', onLive);
+  const heartbeat = setInterval(() => {
+    if (!closed) res.write(': keep-alive\n\n');
+  }, 25_000);
+
+  req.on('close', () => {
+    closed = true;
+    if (timer) clearTimeout(timer);
+    clearInterval(heartbeat);
+    liveBus.off('stalls', onStalls);
+    liveBus.off('live', onLive);
+  });
+});
 
 async function assertCanRegister(userId) {
   if (!userId) return;
@@ -259,7 +330,7 @@ router.get('/events', async (_req, res, next) => {
       const r = await query(
         `SELECT e.id, e.slug, e.title, e.description, e.poster_url, e.co_organiser,
                 e.is_team_event, e.max_team_size, e.capacity, e.wallet_mode,
-                e.entry_fee_paise, e.is_concert, e.billing_tier,
+                e.entry_fee_paise, e.is_concert, e.billing_tier, e.is_featured,
                 c.slug AS club_slug, c.name AS club_name, c.category AS club_category
          FROM events e
          LEFT JOIN clubs c ON c.id = e.club_id

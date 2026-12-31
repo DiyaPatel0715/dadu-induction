@@ -15,7 +15,26 @@ export function AdminEventsPage() {
   const [sortDir, setSortDir] = useState('desc'); // sort by registrations ('desc' | 'asc')
   const [selectedId, setSelectedId] = useState('');
   const [detail, setDetail] = useState(null);
+  const [togglingId, setTogglingId] = useState(null);
   const [error, setError] = useState('');
+
+  async function toggleFeatured(ev, nextValue) {
+    setError('');
+    setTogglingId(ev.id);
+    try {
+      await apiFetch(`/admin/events/${ev.id}/featured`, {
+        method: 'PATCH',
+        body: { isFeatured: nextValue },
+      });
+      setEvents((prev) =>
+        prev.map((item) => (item.id === ev.id ? { ...item, is_featured: nextValue } : item))
+      );
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setTogglingId(null);
+    }
+  }
 
   const loadEvents = useCallback(async () => {
     try {
@@ -151,7 +170,12 @@ export function AdminEventsPage() {
                         >
                           <div className="aev-row-top">
                             <strong>{ev.title}</strong>
-                            <span className="pearl-chip pearl-chip-violet">{daysLabel || 'TBA'}</span>
+                            <div style={{ display: 'flex', gap: '0.35rem', flexWrap: 'wrap' }}>
+                              {ev.is_featured && !ev.is_concert && (
+                                <span className="pearl-chip pearl-chip-yellow">Featured</span>
+                              )}
+                              <span className="pearl-chip pearl-chip-violet">{daysLabel || 'TBA'}</span>
+                            </div>
                           </div>
                           <p className="dash-meta">
                             {ev.club_name}
@@ -195,6 +219,27 @@ export function AdminEventsPage() {
                   <div>
                     <h2 className="dash-section-title">{activeEvent.title}</h2>
                     <p className="dash-meta">{activeEvent.club_name}</p>
+                    {!activeEvent.is_concert && (
+                      <label
+                        style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '0.45rem',
+                          marginTop: '0.45rem',
+                          fontSize: '0.86rem',
+                          color: '#ffd84d',
+                          cursor: 'pointer',
+                        }}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={Boolean(activeEvent.is_featured)}
+                          disabled={togglingId === activeEvent.id}
+                          onChange={(e) => toggleFeatured(activeEvent, e.target.checked)}
+                        />
+                        Featured on opening page (&ldquo;Coming to PEARL 2027&rdquo;)
+                      </label>
+                    )}
                   </div>
                   <a
                     href={`/api/admin/events/${activeEvent.id}/registrations?format=csv`}

@@ -533,6 +533,17 @@ async function seed() {
       }
     }
 
+const FEATURED_EVENT_SLUGS = new Set([
+  'punchline-fever',
+  'neon-party',
+  'odyssey',
+  'basement-rave',
+  'floor-is-lava-cypher',
+  'mirrorball-mindgames',
+  'casino-rooms',
+  'escape-room',
+]);
+
     // 6. Events, approved room bookings & sessions (skip duplicating sessions on re-seed)
     const adminId = userIds['admin@pearl.demo'];
     const eventIds = {};
@@ -540,8 +551,8 @@ async function seed() {
       const evRes = await client.query(
         `INSERT INTO events
            (slug, title, club_id, co_organiser, description, poster_url, is_team_event, max_team_size,
-            capacity, wallet_mode, entry_fee_paise, is_concert, billing_tier, is_published)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, TRUE)
+            capacity, wallet_mode, entry_fee_paise, is_concert, billing_tier, is_featured, is_published)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, TRUE)
          ON CONFLICT (slug) DO UPDATE SET
            title = EXCLUDED.title,
            co_organiser = EXCLUDED.co_organiser,
@@ -567,6 +578,7 @@ async function seed() {
           ev.entry_fee_paise || 0,
           Boolean(ev.is_concert),
           ev.billing_tier || 0,
+          FEATURED_EVENT_SLUGS.has(ev.slug),
         ]
       );
       const eventId = evRes.rows[0].id;

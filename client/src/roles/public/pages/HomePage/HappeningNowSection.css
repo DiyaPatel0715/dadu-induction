@@ -1,0 +1,334 @@
+.hn-section {
+  display: grid;
+  gap: 1rem;
+}
+
+.hn-solid-surface {
+  background: #14123a;
+  border-radius: 18px;
+  padding: 1.8rem 1.65rem;
+  border-top: 4px solid var(--cyan);
+  display: grid;
+  gap: 1.75rem;
+}
+
+.hn-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 0.75rem;
+}
+
+.hn-heading {
+  margin: 0;
+  font-size: clamp(1.75rem, 5.2vw, 2.55rem);
+  line-height: 1.08;
+  color: #ffffff;
+}
+
+/* Admin-only preview toolbar */
+.hn-preview-bar {
+  background: #1c1849;
+  border-left: 4px solid var(--yellow);
+  border-radius: 14px;
+  padding: 1rem 1.15rem;
+  display: grid;
+  gap: 0.65rem;
+}
+
+.hn-preview-top {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.hn-preview-label {
+  font-size: 0.78rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--yellow);
+}
+
+.hn-preview-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  align-items: center;
+}
+
+.hn-dt-input {
+  width: auto;
+  min-width: 195px;
+  flex: 1 1 195px;
+}
+
+.hn-mini-btn {
+  min-height: 36px;
+  padding: 0.28rem 0.75rem;
+  font-size: 0.8rem;
+  white-space: nowrap;
+}
+
+.hn-preview-disclaimer {
+  margin: 0;
+  font-size: 0.8rem;
+  color: #ffe99c;
+}
+
+/* Countdown inside Coming to PEARL */
+.hn-countdown-wrap {
+  padding-bottom: 0.25rem;
+}
+
+/* Concert nights featured banner (single clean band, no nested card soup) */
+.hn-concert-banner {
+  background: #211044;
+  border-left: 5px solid var(--pink);
+  border-radius: 14px;
+  padding: 1.45rem 1.4rem;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1.25rem;
+}
+
+.hn-cb-copy {
+  display: grid;
+  gap: 0.5rem;
+  justify-items: start;
+}
+
+.hn-cb-title {
+  margin: 0;
+  font-size: clamp(1.45rem, 4.2vw, 2rem);
+  color: #ffffff;
+}
+
+.hn-cb-meta {
+  margin: 0;
+  font-size: 0.96rem;
+  color: #e8e2ff;
+}
+
+.hn-cb-list {
+  list-style: none;
+  margin: 0.25rem 0 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem 1.4rem;
+}
+
+.hn-cb-list li {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  color: #f3efff;
+  font-size: 0.94rem;
+}
+
+.hn-cb-list li.is-headliner strong {
+  color: var(--yellow);
+}
+
+.hn-cb-day {
+  color: var(--cyan);
+  font-size: 0.82rem;
+  text-transform: uppercase;
+}
+
+/* Featured Attractions rotating showcase */
+.hn-attr-block {
+  display: grid;
+  gap: 0.95rem;
+}
+
+.hn-subhead-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.65rem;
+}
+
+.hn-subhead {
+  margin: 0;
+  font-size: 1.28rem;
+  color: #ffffff;
+}
+
+.hn-carousel-controls {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.hn-arrow-btn {
+  min-height: 36px;
+  min-width: 36px;
+  padding: 0.2rem 0.65rem;
+  font-size: 0.95rem;
+}
+
+.hn-carousel-count {
+  font-size: 0.82rem;
+  color: var(--text-muted);
+  min-width: 3.1rem;
+  text-align: center;
+}
+
+.hn-attr-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 1.1rem;
+}
+
+.hn-attr-card {
+  background: #0d0b28;
+  border-radius: 14px;
+  overflow: hidden;
+  display: grid;
+  grid-template-rows: auto 1fr;
+}
+
+.hn-attr-poster {
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  object-fit: cover;
+}
+
+.hn-attr-body {
+  padding: 1rem;
+  display: grid;
+  gap: 0.45rem;
+  align-content: start;
+}
+
+.hn-attr-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.hn-attr-title {
+  margin: 0;
+  font-size: 1.15rem;
+  color: #ffffff;
+}
+
+.hn-attr-teaser {
+  margin: 0;
+  font-size: 0.86rem;
+  color: #dfd9ff;
+  line-height: 1.45;
+}
+
+.hn-attr-meta {
+  margin: 0;
+  font-size: 0.8rem;
+  color: var(--cyan);
+}
+
+.hn-attr-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  margin-top: 0.25rem;
+}
+
+/* Clean divider rows for Live now, Up next, Trending stalls, Opening day highlights */
+.hn-group {
+  display: grid;
+  gap: 0.65rem;
+}
+
+.hn-rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+}
+
+.hn-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  padding: 0.85rem 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+.hn-row-main {
+  display: grid;
+  gap: 0.18rem;
+}
+
+.hn-row-title-wrap {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.hn-row-title {
+  color: #ffffff;
+  font-size: 1.04rem;
+}
+
+.hn-row-title:hover {
+  color: var(--yellow);
+}
+
+.hn-row-meta {
+  margin: 0;
+  font-size: 0.86rem;
+  color: var(--text-muted);
+}
+
+.hn-row-time {
+  font-size: 0.9rem;
+  color: var(--cyan);
+  white-space: nowrap;
+}
+
+.hn-row-eta {
+  font-size: 0.88rem;
+  color: var(--yellow);
+  white-space: nowrap;
+}
+
+.hn-empty-copy {
+  margin: 0;
+  font-size: 0.92rem;
+  color: var(--text-muted);
+}
+
+.hn-after {
+  display: grid;
+  justify-items: start;
+  gap: 0.85rem;
+}
+
+@media (max-width: 900px) {
+  .hn-attr-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+@media (max-width: 560px) {
+  .hn-solid-surface {
+    padding: 1.25rem 1rem;
+    gap: 1.35rem;
+  }
+  .hn-concert-banner {
+    padding: 1.15rem 1rem;
+  }
+  .hn-attr-grid {
+    grid-template-columns: 1fr;
+  }
+}
