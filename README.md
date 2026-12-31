@@ -241,5 +241,5 @@ All tests clean up their own temporary data; `testStage5Wallet.js` leaves `publi
 - Every prompt submitted, the AI agent's plan, files changed, test output, failures encountered, and fixes applied are recorded verbatim in **[`docs/AI_LOG.md`](docs/AI_LOG.md)**.
 - The user directed product requirements, architecture choices, campus rules, design feedback, manual verification on Windows/PostgreSQL, and security/audit requests.
 - **Chat links:**
-  - *Add any public/shareable AI chat URLs here before final submission.*
-  - *(No external web-chat URLs are currently stored inside this repository; all prompts and changes are tracked in `docs/AI_LOG.md`.)*
+  - **Antigravity conversation ID:** `2eb84a38-367b-4481-8e68-10a59a2a7cf9`
+  - **Claude chat:** https://claude.ai/share/2997bc05-a67d-4379-9a35-671419eb08bc

@@ -1931,3 +1931,13 @@ Diffed the entire archive against the workspace and applied all **3 added** and 
   - Added `015_booking_public_events.sql` and `016_stall_bills_and_event_passes.sql` to the folder map migrations list.
   - Added `stallBillService.js` to the folder map services list.
   - Updated both migration range references (`001`–`014` → `001`–`016`) in the Docker Compose and local setup sections.
+
+## Entry 41 — 2026-12-31 22:42 IST
+
+### User Prompt (verbatim)
+> add thsi conversation id to the readme where i need to attach the chat links. this is conversation id for this antigravity chat 2eb84a38-367b-4481-8e68-10a59a2a7cf9
+> https://claude.ai/share/2997bc05-a67d-4379-9a35-671419eb08bc
+> this is claude link
+
+### What Changed
+- `README.md`: replaced the placeholder under **AI Disclosure & Chat Links → Chat links** with the Antigravity conversation ID (`2eb84a38-367b-4481-8e68-10a59a2a7cf9`) and the Claude share link (`https://claude.ai/share/2997bc05-a67d-4379-9a35-671419eb08bc`).
