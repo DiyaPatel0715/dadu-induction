@@ -678,21 +678,55 @@ async function seed() {
 
     // 10. G Block Department Help Desk (fake contacts only; DoRA & LSD link to existing clubs)
     //     SUC (office bearers), CRC (5 members), and EC (3 members) do NOT have StuCCANs.
+    //     Every Help Desk department without a club login gets a demo department account (role='club', pw: pearl2027).
+    const deptLogins = [
+      ['AnD', 'dept-and', 'Arts & Deco', 'and@pearl.demo', 'AnD Dept Desk'],
+      ['Controlz', 'dept-controlz', 'Controlz', 'controlz@pearl.demo', 'Controlz Dept Desk'],
+      ['CRC', 'dept-crc', 'Corroboration and Review Committee', 'crc@pearl.demo', 'CRC Desk'],
+      ['DePP', 'dept-depp', 'Dept of Publicity & PR', 'depp@pearl.demo', 'DePP Dept Desk'],
+      ['DoPE', 'dept-dope', 'Dept of Professional Events', 'dope@pearl.demo', 'DoPE Dept Desk'],
+      ['DoPY', 'dept-dopy', 'Dept of Photography', 'dopy@pearl.demo', 'DoPY Dept Desk'],
+      ['DoSH', 'dept-dosh', 'Dept of Sponsorship & Hospitality', 'dosh@pearl.demo', 'DoSH Dept Desk'],
+      ['DoTA', 'dept-dota', 'Dept of Technical Arts', 'dota@pearl.demo', 'DoTA Dept Desk'],
+      ['DoVE', 'dept-dove', 'Dept of Visual Effects', 'dove@pearl.demo', 'DoVE Dept Desk'],
+      ['EC', 'dept-ec', 'Election Commission', 'ec@pearl.demo', 'EC Desk'],
+      ['SUC', 'dept-suc', 'Students Union Council', 'suc@pearl.demo', 'SUC Desk'],
+    ];
+
+    const deptClubIds = {};
+    for (const [code, slug, fullName, email, userName] of deptLogins) {
+      const cRes = await client.query(
+        `INSERT INTO clubs (slug, name, category, description)
+         VALUES ($1, $2, 'Department', $3)
+         ON CONFLICT (slug) DO UPDATE SET name = EXCLUDED.name, category = 'Department'
+         RETURNING id`,
+        [slug, code, fullName]
+      );
+      const deptClubId = cRes.rows[0].id;
+      deptClubIds[code] = deptClubId;
+      await client.query(
+        `INSERT INTO users (name, email, password_hash, role, college, club_id)
+         VALUES ($1, $2, $3, 'club', 'BITS Pilani Hyderabad', $4)
+         ON CONFLICT (email) DO UPDATE SET name = EXCLUDED.name, role = 'club', club_id = EXCLUDED.club_id`,
+        [userName, email, demoPasswordHash, deptClubId]
+      );
+    }
+
     const helpDeskSeed = [
-      ['AnD', 'Arts & Deco', null, 'G-101', 'Demo StuCCAN (AnD)', '+91 00000 00101', 'StuCCAN Contact', []],
-      ['DoSH', 'Dept of Sponsorship & Hospitality', null, 'G-102', 'Demo StuCCAN (DoSH)', '+91 00000 00102', 'StuCCAN Contact', []],
-      ['DoTA', 'Dept of Technical Arts', null, 'G-103', 'Demo StuCCAN (DoTA)', '+91 00000 00103', 'StuCCAN Contact', []],
+      ['AnD', 'Arts & Deco', deptClubIds.AnD, 'G-101', 'Demo StuCCAN (AnD)', '+91 00000 00101', 'StuCCAN Contact', []],
+      ['DoSH', 'Dept of Sponsorship & Hospitality', deptClubIds.DoSH, 'G-102', 'Demo StuCCAN (DoSH)', '+91 00000 00102', 'StuCCAN Contact', []],
+      ['DoTA', 'Dept of Technical Arts', deptClubIds.DoTA, 'G-103', 'Demo StuCCAN (DoTA)', '+91 00000 00103', 'StuCCAN Contact', []],
       ['DoRA', 'Dept of Recreational Arts', clubIds.dora, 'G-104', 'Demo StuCCAN (DoRA)', '+91 00000 00104', 'StuCCAN Contact', []],
       ['LSD', 'Light & Sound Dept', clubIds.lsd, 'G-105', 'Demo StuCCAN (LSD)', '+91 00000 00105', 'StuCCAN Contact', []],
-      ['DePP', 'Dept of Publicity & PR', null, 'G-106', 'Demo StuCCAN (DePP)', '+91 00000 00106', 'StuCCAN Contact', []],
-      ['Controlz', 'Controlz', null, 'G-107', 'Demo StuCCAN (Controlz)', '+91 00000 00107', 'StuCCAN Contact', []],
-      ['DoPY', 'Dept of Photography', null, 'G-108', 'Demo StuCCAN (DoPY)', '+91 00000 00108', 'StuCCAN Contact', []],
-      ['DoVE', 'Dept of Visual Effects', null, 'G-109', 'Demo StuCCAN (DoVE)', '+91 00000 00109', 'StuCCAN Contact', []],
-      ['DoPE', 'Dept of Professional Events', null, 'G-110', 'Demo StuCCAN (DoPE)', '+91 00000 00110', 'StuCCAN Contact', []],
+      ['DePP', 'Dept of Publicity & PR', deptClubIds.DePP, 'G-106', 'Demo StuCCAN (DePP)', '+91 00000 00106', 'StuCCAN Contact', []],
+      ['Controlz', 'Controlz', deptClubIds.Controlz, 'G-107', 'Demo StuCCAN (Controlz)', '+91 00000 00107', 'StuCCAN Contact', []],
+      ['DoPY', 'Dept of Photography', deptClubIds.DoPY, 'G-108', 'Demo StuCCAN (DoPY)', '+91 00000 00108', 'StuCCAN Contact', []],
+      ['DoVE', 'Dept of Visual Effects', deptClubIds.DoVE, 'G-109', 'Demo StuCCAN (DoVE)', '+91 00000 00109', 'StuCCAN Contact', []],
+      ['DoPE', 'Dept of Professional Events', deptClubIds.DoPE, 'G-110', 'Demo StuCCAN (DoPE)', '+91 00000 00110', 'StuCCAN Contact', []],
       [
         'CRC',
         'Corroboration and Review Committee',
-        null,
+        deptClubIds.CRC,
         'G-111',
         '',
         '',
@@ -708,7 +742,7 @@ async function seed() {
       [
         'EC',
         'Election Commission',
-        null,
+        deptClubIds.EC,
         'G-112',
         '',
         '',
@@ -722,7 +756,7 @@ async function seed() {
       [
         'SUC',
         'Students Union Council',
-        null,
+        deptClubIds.SUC,
         'G-113',
         '',
         '',
@@ -742,8 +776,25 @@ async function seed() {
            (code, full_name, club_id, g_block_room, stuccan_name, stuccan_phone,
             contact_label, contacts, is_shared_room, updated_by)
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb, FALSE, $9)
-         ON CONFLICT (code) DO NOTHING`,
+         ON CONFLICT (code) DO UPDATE
+           SET club_id = COALESCE(department_help_desks.club_id, EXCLUDED.club_id)`,
         [code, fullName, clubId, room, stuccanName, stuccanPhone, contactLabel, JSON.stringify(contacts), adminId]
+      );
+    }
+
+    // 11. Internal Complaints Committee (ICC-BPHC) demo contacts (plain text only, labelled "Demo contact, not real")
+    const iccSeed = [
+      [1, 'Demo Member One', 'icc.member1@example.com', '+91 00000 00201'],
+      [2, 'Demo Member Two', 'icc.member2@example.com', '+91 00000 00202'],
+      [3, 'Demo Member Three', 'icc.member3@example.com', '+91 00000 00203'],
+      [4, 'Demo Member Four', 'icc.member4@example.com', '+91 00000 00204'],
+    ];
+    for (const [sortOrder, fullName, email, phone] of iccSeed) {
+      await client.query(
+        `INSERT INTO icc_members (sort_order, full_name, email, phone, is_demo, updated_by)
+         VALUES ($1, $2, $3, $4, TRUE, $5)
+         ON CONFLICT (sort_order) DO NOTHING`,
+        [sortOrder, fullName, email, phone, adminId]
       );
     }
   });
@@ -752,6 +803,7 @@ async function seed() {
   console.log('  admin:    admin@pearl.demo');
   console.log('  attendee: attendee@pearl.demo (₹500 mock wallet seeded)');
   console.log('  club:     club@pearl.demo (LSD), dora@pearl.demo (DoRA), cypher@pearl.demo (Cypher)');
+  console.log('  depts:    and/controlz/crc/depp/dope/dopy/dosh/dota/dove/ec/suc@pearl.demo');
   console.log('  vendor:   vendor@pearl.demo … vendor6@pearl.demo (stalls 1–6)');
   await pool.end();
 }

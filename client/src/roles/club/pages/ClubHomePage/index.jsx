@@ -8,6 +8,7 @@ import {
   StatTile,
 } from '../../../../shared/components/DashboardKit.jsx';
 import { DiscoBackdrop } from '../../../../shared/components/DiscoBackdrop.jsx';
+import { HelpPriorityPanel } from '../../../../shared/components/HelpPriorityPanel.jsx';
 import { CLUB_TABS, RoleTabs } from '../../../../shared/components/RoleTabs.jsx';
 import { useAuth } from '../../../../shared/hooks/useAuth.jsx';
 import { formatDateIST, formatSessionRange, formatTimeIST } from '../../../../shared/utils/time.js';
@@ -50,6 +51,8 @@ export function ClubHomePage() {
         <RoleTabs tabs={CLUB_TABS} label="Club sections" />
 
         {error && <p className="pearl-error" role="alert">{error}</p>}
+
+        <HelpPriorityPanel apiPrefix="/club" />
 
         <section className="dash-stats-grid club-stats-3" aria-label="Club summary">
           <StatTile icon={DashIcons.spark} value={events.length} label="Scheduled Slots" tone="pink" />

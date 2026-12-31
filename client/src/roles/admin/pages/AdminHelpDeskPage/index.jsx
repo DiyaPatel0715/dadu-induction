@@ -5,6 +5,7 @@ import { EmptyState, GreetingBanner } from '../../../../shared/components/Dashbo
 import { DiscoBackdrop } from '../../../../shared/components/DiscoBackdrop.jsx';
 import { HelpRequestsQueue } from '../../../../shared/components/HelpRequestsQueue.jsx';
 import { ADMIN_TABS, RoleTabs } from '../../../../shared/components/RoleTabs.jsx';
+import { IccEditorSection } from './IccEditorSection.jsx';
 import './AdminHelpDeskPage.css';
 
 const EMPTY_NEW = {
@@ -203,6 +204,8 @@ export function AdminHelpDeskPage() {
         <RoleTabs tabs={ADMIN_TABS} label="Admin sections" />
 
         <HelpRequestsQueue apiPrefix="/admin" />
+
+        <IccEditorSection />
 
         {error && <p className="pearl-error" role="alert">{error}</p>}
         {success && <p className="pearl-success">{success}</p>}

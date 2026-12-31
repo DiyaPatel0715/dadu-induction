@@ -5,7 +5,13 @@ import { requireAuth, requireRole } from '../../middleware/auth.js';
 import { validate } from '../../middleware/validate.js';
 import { createUserByAdmin, serializeUser } from '../../services/authService.js';
 import { liveBus } from '../../services/eventBus.js';
-import { listHelpRequests, updateHelpRequestStatus } from '../../services/helpRequestService.js';
+import {
+  getHelpRequestCounts,
+  listHelpRequests,
+  listIccMembers,
+  updateHelpRequestStatus,
+  updateIccMember,
+} from '../../services/helpRequestService.js';
 import bookingRoutes from './bookingRoutes.js';
 import eventRoutes from './eventRoutes.js';
 import guestRoutes from './guestRoutes.js';
@@ -127,7 +133,7 @@ router.post('/users', validate(createUserSchema), async (req, res, next) => {
 });
 
 async function getLiveMetrics() {
-  const [bookingsRes, salesRes, footfallRes, guestsRes, regsRes] = await Promise.all([
+  const [bookingsRes, salesRes, footfallRes, guestsRes, regsRes, helpRes] = await Promise.all([
     query(`
       SELECT
         COUNT(*)::int AS total,
@@ -168,6 +174,12 @@ async function getLiveMetrics() {
         COUNT(*) FILTER (WHERE status = 'waitlisted')::int AS waitlisted
       FROM registrations
     `),
+    query(`
+      SELECT
+        COUNT(*) FILTER (WHERE status = 'open')::int AS open,
+        COUNT(*) FILTER (WHERE status IN ('open', 'acknowledged'))::int AS active
+      FROM help_requests
+    `),
   ]);
 
   return {
@@ -176,6 +188,7 @@ async function getLiveMetrics() {
     footfall: footfallRes.rows[0],
     guests: guestsRes.rows[0],
     registrations: regsRes.rows[0],
+    helpRequests: helpRes.rows[0],
     updatedAt: new Date().toISOString(),
   };
 }
@@ -240,9 +253,20 @@ const helpStatusSchema = z.object({
   status: z.enum(['open', 'acknowledged', 'resolved']),
 });
 
+const iccUpdateSchema = z.object({
+  fullName: z.string().trim().min(2).max(120).optional(),
+  email: z.string().trim().email().max(150).optional(),
+  phone: z.string().trim().min(4).max(32).optional(),
+  isDemo: z.boolean().optional(),
+});
+
 router.get('/help-requests', async (req, res, next) => {
   try {
-    res.json({ requests: await listHelpRequests(req.user) });
+    const [requests, counts] = await Promise.all([
+      listHelpRequests(req.user),
+      getHelpRequestCounts(req.user),
+    ]);
+    res.json({ requests, counts });
   } catch (err) {
     next(err);
   }
@@ -252,6 +276,23 @@ router.patch('/help-requests/:id/status', validate(helpStatusSchema), async (req
   try {
     const request = await updateHelpRequestStatus(req.params.id, req.body.status, req.user);
     res.json({ request });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.get('/icc', async (_req, res, next) => {
+  try {
+    res.json({ members: await listIccMembers() });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.patch('/icc/:id', validate(iccUpdateSchema), async (req, res, next) => {
+  try {
+    const member = await updateIccMember(req.params.id, req.body, req.user.id);
+    res.json({ member });
   } catch (err) {
     next(err);
   }

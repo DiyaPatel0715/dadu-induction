@@ -8,6 +8,7 @@ import {
   StatTile,
 } from '../../../../shared/components/DashboardKit.jsx';
 import { DiscoBackdrop } from '../../../../shared/components/DiscoBackdrop.jsx';
+import { HelpPriorityPanel } from '../../../../shared/components/HelpPriorityPanel.jsx';
 import { ADMIN_TABS, RoleTabs } from '../../../../shared/components/RoleTabs.jsx';
 import { useAuth } from '../../../../shared/hooks/useAuth.jsx';
 import { formatCalendarDate, formatDateIST, formatRupees, formatTimeIST } from '../../../../shared/utils/time.js';
@@ -151,6 +152,8 @@ export function AdminHomePage() {
           />
         ) : (
           <>
+            <HelpPriorityPanel apiPrefix="/admin" />
+
             <section className="dash-stats-grid" aria-label="Live fest metrics">
               <StatTile
                 icon={DashIcons.clock}

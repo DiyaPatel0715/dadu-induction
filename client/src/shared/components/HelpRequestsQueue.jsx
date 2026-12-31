@@ -1,68 +1,27 @@
-import { useCallback, useEffect, useState } from 'react';
-import { apiFetch } from '../api/client.js';
+import { HELP_PROBLEM_LABELS, useHelpRequestsLive } from '../hooks/useHelpRequestsLive.js';
 import { formatTimeIST } from '../utils/time.js';
 import { EmptyState } from './DashboardKit.jsx';
 
-const PROBLEM_LABELS = {
-  av_sound: 'Sound / mic / AV issue',
-  lights_power: 'Lights / power issue',
-  crowd_safety: 'Crowd / safety concern',
-  stage_ops: 'Stage / setup help',
-  tickets_entry: 'Entry / pass issue',
-  cleanliness_water: 'Cleanliness / water',
-  lost_found: 'Lost & found / directions',
-  other: 'Something else',
-};
-
-/** Shared live incoming queue of attendee "I need help" reports for Club & Admin Help Desk pages. */
+/** Shared live incoming queue of help requests for Club/Department & Admin Help Desk pages. */
 export function HelpRequestsQueue({ apiPrefix = '/club' }) {
-  const [requests, setRequests] = useState([]);
-  const [error, setError] = useState('');
-  const [busyId, setBusyId] = useState(null);
-
-  const load = useCallback(async () => {
-    try {
-      const res = await apiFetch(`${apiPrefix}/help-requests`);
-      setRequests(res.requests || []);
-    } catch (err) {
-      setError(err.message);
-    }
-  }, [apiPrefix]);
-
-  useEffect(() => {
-    load();
-  }, [load]);
-
-  async function setStatus(id, status) {
-    setError('');
-    setBusyId(id);
-    try {
-      await apiFetch(`${apiPrefix}/help-requests/${id}/status`, {
-        method: 'PATCH',
-        body: { status },
-      });
-      await load();
-    } catch (err) {
-      setError(err.message);
-    } finally {
-      setBusyId(null);
-    }
-  }
-
-  const openCount = requests.filter((r) => r.status === 'open').length;
+  const { requests, openCount, busyId, error, setStatus } = useHelpRequestsLive(apiPrefix);
 
   return (
     <section className="pearl-panel" aria-label="Incoming help requests">
       <div className="dash-section-head">
-        <h2 className="dash-section-title">Incoming Help Requests</h2>
-        <span className={`pearl-chip ${openCount > 0 ? 'pearl-chip-pink' : 'pearl-chip-cyan'}`}>
-          {openCount} open
-        </span>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem', flexWrap: 'wrap' }}>
+          <h2 className="dash-section-title" style={{ margin: 0 }}>Incoming Help Requests</h2>
+          {openCount > 0 && (
+            <span className="pearl-chip pearl-chip-pink" aria-label={`${openCount} open`}>
+              {openCount} open
+            </span>
+          )}
+        </div>
       </div>
       <p className="dash-meta" style={{ margin: '0 0 0.65rem' }}>
         {apiPrefix === '/admin'
-          ? 'Showing all requests, including departments without their own login.'
-          : 'Showing only requests routed to your department. Requests for departments without a login go to fest admins.'}
+          ? 'Live view of all requests across departments. Harassment complaints are routed privately to ICC-BPHC and never appear here.'
+          : 'Live view of requests routed to your department. Requests update automatically without refreshing.'}
       </p>
       {error && <p className="pearl-error" role="alert">{error}</p>}
       {requests.length === 0 ? (
@@ -70,7 +29,7 @@ export function HelpRequestsQueue({ apiPrefix = '/club' }) {
           title="No help requests right now"
           body={
             apiPrefix === '/admin'
-              ? 'Attendee "I need help" reports appear here routed by department.'
+              ? 'Attendee and inter-department help requests appear here live.'
               : 'No requests for your department right now.'
           }
         />
@@ -81,10 +40,13 @@ export function HelpRequestsQueue({ apiPrefix = '/club' }) {
               <li key={r.id} className="dash-list-row">
                 <div className="dash-list-top">
                   <strong>
-                    {PROBLEM_LABELS[r.problem_category] || r.problem_category} · {r.venue_name || 'Campus'}
+                    {HELP_PROBLEM_LABELS[r.problem_category] || r.problem_category} · {r.venue_name || 'Campus'}
                   </strong>
                   <div style={{ display: 'flex', gap: '0.35rem', flexWrap: 'wrap' }}>
                     <span className="pearl-chip pearl-chip-yellow">{r.department_code}</span>
+                    {r.is_inter_department && r.sender_label && (
+                      <span className="pearl-chip pearl-chip-cyan">From {r.sender_label}</span>
+                    )}
                     {r.handled_by_admin && apiPrefix === '/admin' && (
                       <span className="pearl-chip pearl-chip-violet">Admin handles</span>
                     )}
@@ -125,7 +87,7 @@ export function HelpRequestsQueue({ apiPrefix = '/club' }) {
                       disabled={busyId === r.id}
                       onClick={() => setStatus(r.id, 'resolved')}
                     >
-                      Mark resolved
+                      Resolve
                     </button>
                   </div>
                 )}

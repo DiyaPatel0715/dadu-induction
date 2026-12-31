@@ -4,6 +4,8 @@ import { EmptyState, GreetingBanner } from '../../../../shared/components/Dashbo
 import { DiscoBackdrop } from '../../../../shared/components/DiscoBackdrop.jsx';
 import { HelpRequestsQueue } from '../../../../shared/components/HelpRequestsQueue.jsx';
 import { CLUB_TABS, RoleTabs } from '../../../../shared/components/RoleTabs.jsx';
+import { useHelpRequestsLive } from '../../../../shared/hooks/useHelpRequestsLive.js';
+import { formatTimeIST } from '../../../../shared/utils/time.js';
 import './HelpDeskPage.css';
 
 function telHref(phone) {
@@ -16,6 +18,7 @@ export function HelpDeskPage() {
   const [copiedKey, setCopiedKey] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const { sentRequests } = useHelpRequestsLive('/club');
 
   useEffect(() => {
     apiFetch('/club/help-desk')
@@ -61,6 +64,46 @@ export function HelpDeskPage() {
         {error && <p className="pearl-error" role="alert">{error}</p>}
 
         <HelpRequestsQueue apiPrefix="/club" />
+
+        <section className="pearl-panel" aria-label="Requests sent by your club or department">
+          <div className="dash-section-head">
+            <h2 className="dash-section-title" style={{ margin: 0 }}>Requests Sent by Us</h2>
+            <span className="pearl-chip pearl-chip-violet">{sentRequests.length} sent</span>
+          </div>
+          {sentRequests.length === 0 ? (
+            <EmptyState
+              title="No requests sent yet"
+              body='Tap "I need help" in the top bar to ask another department for support.'
+            />
+          ) : (
+            <div className="dash-scroll">
+              <ul className="dash-list">
+                {sentRequests.map((r) => (
+                  <li key={r.id} className="dash-list-row">
+                    <div className="dash-list-top">
+                      <strong>To {r.department_code} · {r.venue_name || 'Campus'}</strong>
+                      <span
+                        className={`pearl-chip ${
+                          r.status === 'resolved'
+                            ? 'pearl-chip-cyan'
+                            : r.status === 'acknowledged'
+                              ? 'pearl-chip-violet'
+                              : 'pearl-chip-pink'
+                        }`}
+                      >
+                        {r.status}
+                      </span>
+                    </div>
+                    <p className="dash-meta">
+                      {formatTimeIST(r.created_at)} IST
+                      {r.description ? ` — ${r.description}` : ''}
+                    </p>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </section>
 
         <section className="pearl-panel hd-toolbar">
           <div className="hd-search-wrap">

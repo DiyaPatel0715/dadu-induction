@@ -1386,3 +1386,77 @@ ALL MENU WAIT TIME, PERMISSION & LIVE SSE TESTS PASSED.
 
 ### Verification
 - `npm.cmd --prefix client run build`: passed cleanly (`176 modules`, `11.64s`, zero errors).
+
+## Entry 29 — 2026-12-31 15:37 IST
+
+### User Prompt (verbatim)
+> 1. NOTIFICATIONS: when there are open help requests, show a priority panel at the
+>    very top of the dashboard at login, for admin (all requests) and for the
+>    department it was sent to (only its own). Include venue, problem, time, and
+>    Acknowledge / Resolve. Add a count badge on the Help Desk tab and card. Update
+>    live; the badge disappears at zero. Leave Today's Bookings as it is.
+> 2. DEPARTMENT LOGINS: create a demo login for every Help Desk department that has
+>    none, and list them in the README.
+> 3. BUTTON: remove the floating "I need help" button. Put it in the top bar, clearly
+>    visible and fitting at 360px, for attendees, logged-out visitors, clubs and
+>    departments.
+> 4. CLUBS AND DEPARTMENTS: they choose which other department to ask, add the venue
+>    and message, and can see the status of what they sent.
+> 5. ICC FOR ATTENDEES AND VISITORS: add a separate, clear section in the help panel
+>    titled "Internal Complaints Committee (ICC-BPHC)" with 4 members, each with name,
+>    phone and email, and this text:
+>    "The Internal Complaints Committee (ICC-BPHC) is a body committed to ensuring
+>    that the institute is a safe working and learning environment for all. The ICC
+>    works towards enforcing the basic human right of gender equality and prevention
+>    of sexual harassment and abuse. Everyone deserves to enjoy fest without fear of
+>    discomfort or harm. We prioritize creating a safe, respectful, and enjoyable
+>    atmosphere for everyone attending the fest. To uphold this, we want to remind
+>    you of our zero-tolerance policy against any form of sexual harassment."
+>    Use placeholders marked "Demo contact, not real", with call and email links
+>    disabled. Admin can edit them. Add "In immediate danger, call 112".
+>    Harassment complaints must never enter the help request queue that clubs see.
+> 6. WALLET: on /attendee/wallet, with nothing selected show ₹0, not "Free", and
+>    disable approval and "Show Payment QR".
+>
+> Add permission tests, check at 360px in a browser, commit, push and log it.
+>
+> Seed these ICC demo contacts, each labelled "Demo contact, not real":
+> 1. Demo Member One, icc.member1@example.com, +91 00000 00201
+> 2. Demo Member Two, icc.member2@example.com, +91 00000 00202
+> 3. Demo Member Three, icc.member3@example.com, +91 00000 00203
+> 4. Demo Member Four, icc.member4@example.com, +91 00000 00204
+> Show the numbers and emails as text, with call and email links disabled.
+
+### Plan
+1. Add migration `010_help_requests_and_icc.sql` (inter-department sender columns on `help_requests` + `icc_members` table seeded with the 4 demo contacts).
+2. Seed demo `role='club'` logins for all 11 unlinked Help Desk departments (`AnD`, `Controlz`, `CRC`, `DePP`, `DoPE`, `DoPY`, `DoSH`, `DoTA`, `DoVE`, `EC`, `SUC`) in `seed.js`, link `department_help_desks.club_id`, and list them in `README.md`.
+3. Extend `helpRequestService.js`, `routes/club/index.js`, and `routes/admin/index.js` with inter-department submission & sent status, live SSE help count streams, harassment/ICC rejection (`400 USE_ICC_CHANNEL`), and admin-only ICC editing (`/api/admin/icc`).
+4. Add `useHelpRequestsLive.js`, `HelpPriorityPanel.{jsx,css}`, and live Help Desk count badges on `RoleTabs` & `HelpRequestsQueue` (auto-hiding at zero); mount priority panel at the top of `AdminHomePage` & `ClubHomePage` without touching Today's Bookings.
+5. Move `NeedHelpButton` into `NavBar` (remove from `Footer`) for logged-out visitors, attendees, clubs, and departments using a crisp responsive two-row bar on `<=560px`; add club/department "Ask another department" + "Sent" tabs and separate plain-text ICC-BPHC section (with disabled call/email links, emergency `112` banner, and verbatim policy statement).
+6. Add `IccEditorSection.jsx` to `AdminHelpDeskPage` and `"Requests Sent by Us"` to `HelpDeskPage`.
+7. Add `testHelpAlertsAndIcc.js`, update `testPolishFixes.js` (Controlz now has its own login), run tests & build, verify at `360x800` in browser, commit, and push.
+
+### What Changed
+- Added `server/src/db/migrations/010_help_requests_and_icc.sql` (applied) and updated `server/src/db/seed.js` (seeded).
+- Updated `server/src/services/helpRequestService.js`, `server/src/routes/club/index.js`, `server/src/routes/admin/index.js`.
+- Added `client/src/shared/hooks/useHelpRequestsLive.js`, `client/src/shared/components/HelpPriorityPanel.{jsx,css}`, `client/src/roles/admin/pages/AdminHelpDeskPage/IccEditorSection.jsx`.
+- Updated `client/src/shared/components/{NavBar.jsx,NavBar.css,Footer.jsx,NeedHelpButton.jsx,NeedHelpButton.css,RoleTabs.jsx,RoleTabs.css,HelpRequestsQueue.jsx}`.
+- Updated `client/src/roles/admin/pages/{AdminHomePage/index.jsx,AdminHelpDeskPage/index.jsx}`, `client/src/roles/club/pages/{ClubHomePage/index.jsx,HelpDeskPage/index.jsx}`.
+- Added `server/src/scripts/testHelpAlertsAndIcc.js`, updated `server/src/scripts/testPolishFixes.js`, updated `README.md`.
+- Kept `/attendee/wallet` empty-state fix (`₹0`, disabled approval & QR button) verified from Entry 27.
+
+### Verification (automated)
+- `node server/src/scripts/testHelpAlertsAndIcc.js`: ALL PASS (13 dept logins, 4 demo ICC contacts, harassment isolation `400 USE_ICC_CHANNEL`, ICC admin-only RBAC, inter-dept scoping/self-send/status tracking, attendee/vendor `403`).
+- `node server/src/scripts/testPolishFixes.js`: ALL PASS (updated Controlz assertion to `handledByAdmin=false` now that Controlz has its own login).
+- `node server/src/scripts/testHelpDesk.js`: ALL PASS.
+- `npm.cmd --prefix client run build`: passed cleanly (`180 modules`, `2.44s`, zero errors).
+
+### Verification (browser at `360x800`) & What Failed / How Fixed
+- Initial `360x800` browser check on `/admin` caught a **duplicate visible `Out` button** overflowing the right edge (`x: 316..383`): `.pearl-btn` set `display: inline-flex`, overriding `.navbar-mobile-auth { display: none }`.
+- Fixed by rendering `.navbar-primary-actions` only when `showHelp` is true (`NavBar.jsx`) and raising specificity to `.pearl-btn.navbar-mobile-auth` / `.pearl-btn.navbar-desktop-auth` (`NavBar.css`).
+- Rebuilt client (`180 modules`, `4.61s`, zero errors) and re-verified at `360x800`:
+  - `/` (logged out): `1` `I need help` button, `1` `Sign in` button, crisp 2-row top bar inside `350.4px` with zero clipping; Help modal displays Help Desk form + separate `Internal Complaints Committee (ICC-BPHC)` section with `In immediate danger, call 112`, verbatim policy text, 4 demo members labelled `Demo contact, not real`, plain-text phone & email (`0` `<a>` / `tel:` / `mailto:` links inside dialog).
+  - `/attendee/wallet`: `I need help` + `Out` + `ATTENDEE` fit inside `350.4px`; empty state shows **`₹0`**, checkbox disabled, **Show Payment QR** disabled.
+  - `/club` & `/club/help-desk`: `I need help` modal shows `Ask another department` (12 other departments, excluding `LSD`) and `Sent (0)` tabs; `/club/help-desk` renders `Incoming Help Requests` & `Requests Sent by Us` cleanly at `360px`.
+  - `/admin` & `/admin/help-desk`: `I need help` hidden, **`1` `Out` button** (`x: 273..340`) fitting cleanly on one row at `360px` with zero clipping, and `Internal Complaints Committee (ICC-BPHC)` editor renders all 4 editable members cleanly.
+  - Note: live DB had `0` open help requests (`1` resolved LSD request), so the Priority Help Alerts panel and Help Desk tab count badge were correctly hidden at zero during browser check; live counts & scoping were verified by `testHelpAlertsAndIcc.js`.

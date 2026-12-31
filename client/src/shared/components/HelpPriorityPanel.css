@@ -1,0 +1,114 @@
+.help-priority {
+  border-color: var(--pink);
+  border-left: 5px solid var(--pink);
+  background: #221039;
+  display: grid;
+  gap: 0.75rem;
+}
+
+.help-priority-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.65rem;
+}
+
+.help-priority-title-wrap {
+  display: grid;
+  gap: 0.12rem;
+}
+
+.help-priority-kicker {
+  font-size: 0.74rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--pink);
+}
+
+.help-priority-title {
+  margin: 0;
+  font-size: 1.15rem;
+  color: #ffffff;
+}
+
+.help-priority-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.help-count-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 24px;
+  height: 24px;
+  padding: 0 0.45rem;
+  border-radius: 999px;
+  background: var(--pink);
+  color: #0b0a26;
+  font-size: 0.78rem;
+  line-height: 1;
+}
+
+.help-priority-scroll {
+  max-height: 260px;
+  overflow-y: auto;
+  padding-right: 0.25rem;
+}
+
+.help-priority-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+}
+
+.help-priority-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 0.65rem;
+  padding: 0.7rem 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+.help-priority-main {
+  flex: 1 1 240px;
+  display: grid;
+  gap: 0.25rem;
+}
+
+.help-priority-top {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.help-priority-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.help-priority-meta {
+  margin: 0;
+  color: #e6e1ff;
+}
+
+.help-priority-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+
+.help-priority-btn {
+  min-height: 36px;
+  padding: 0.28rem 0.75rem;
+  font-size: 0.8rem;
+  white-space: nowrap;
+}

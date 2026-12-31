@@ -34,7 +34,11 @@ dadu/
 │       │       ├── 003_help_desk_contacts.sql
 │       │       ├── 004_venue_active_flag.sql
 │       │       ├── 005_registration_pass_jti.sql
-│       │       └── 006_guest_pass_token.sql
+│       │       ├── 006_guest_pass_token.sql
+│       │       ├── 007_registration_payment.sql
+│       │       ├── 008_help_requests.sql
+│       │       ├── 009_menu_wait_time.sql
+│       │       └── 010_help_requests_and_icc.sql
 │       ├── middleware/             # auth (JWT/RBAC), errorHandler, idempotency, validate
 │       ├── services/               # Core logic written ONCE, shared by all roles:
 │       │   ├── authService.js      # Attendee-only signup, admin provisioning, login
@@ -60,6 +64,7 @@ dadu/
 │           ├── testHelpDesk.js            # Room sharing conflict & server RBAC
 │           ├── testAdminNoRegister.js     # Admin blocked from registering & personal schedule
 │           ├── testVendorScope.js         # Vendor stall isolation, Crowd Planner PII check, event block
+│           ├── testHelpAlertsAndIcc.js    # Dept logins, inter-dept requests, live counts, ICC RBAC & isolation
 │           └── testStage6.js              # Guest invites, QR check-in, live SSE metrics snapshot
 └── client/
     ├── public/
@@ -136,9 +141,20 @@ Every demo account uses fake seed data and password **`pearl2027`**.
 |---|---|---|
 | Admin | `admin@pearl.demo` | Full dashboard, live SSE metrics, bookings, rooms, events, guests, sales, accounts, help desk |
 | Attendee | `attendee@pearl.demo` | Seeded with **₹500** mock wallet balance |
-| Club (LSD) | `club@pearl.demo` | *Basement Rave* (₹100 entry fee), *Odyssey*, *Neon Party* |
-| Club (DoRA) | `dora@pearl.demo` | *Casino Rooms* (play coupons only, no cash-out), *Escape Room*, *Tattoo Stall* |
+| Club (LSD) | `club@pearl.demo` | *Basement Rave* (₹100 entry fee), *Odyssey*, *Neon Party*, G Block `LSD` Help Desk |
+| Club (DoRA) | `dora@pearl.demo` | *Casino Rooms* (play coupons only, no cash-out), *Escape Room*, *Tattoo Stall*, G Block `DoRA` Help Desk |
 | Club (Cypher) | `cypher@pearl.demo` | *Floor Is Lava Cypher* (overnight) |
+| Department (AnD) | `and@pearl.demo` | Arts & Deco Help Desk (`G-101`) |
+| Department (Controlz) | `controlz@pearl.demo` | Controlz Help Desk (`G-107`) |
+| Department (CRC) | `crc@pearl.demo` | Corroboration and Review Committee Help Desk (`G-111`) |
+| Department (DePP) | `depp@pearl.demo` | Dept of Publicity & PR Help Desk (`G-106`) |
+| Department (DoPE) | `dope@pearl.demo` | Dept of Professional Events Help Desk (`G-110`) |
+| Department (DoPY) | `dopy@pearl.demo` | Dept of Photography Help Desk (`G-108`) |
+| Department (DoSH) | `dosh@pearl.demo` | Dept of Sponsorship & Hospitality Help Desk (`G-102`) |
+| Department (DoTA) | `dota@pearl.demo` | Dept of Technical Arts Help Desk (`G-103`) |
+| Department (DoVE) | `dove@pearl.demo` | Dept of Visual Effects Help Desk (`G-109`) |
+| Department (EC) | `ec@pearl.demo` | Election Commission Help Desk (`G-112`) |
+| Department (SUC) | `suc@pearl.demo` | Students Union Council Help Desk (`G-113`) |
 | Vendors (1–6) | `vendor@pearl.demo` … `vendor6@pearl.demo` | `stall-1` *Mirrorball Momos* through `stall-6` *Neon Shakes* (₹ prices) |
 
 Fest dates default to **22–24 January 2027** (`demo_mode = TRUE` so bookings, check-ins, and wallet flows are demoable before those dates). 20 club records are seeded (the 19 listed clubs/departments plus `pearl-core` for the three Lib Lawns concerts).

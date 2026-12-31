@@ -73,7 +73,7 @@ async function run() {
     });
     assert.equal(ctrlReq.status, 201);
     assert.equal(ctrlReq.json.routedTo.code, 'Controlz');
-    assert.equal(ctrlReq.json.routedTo.handledByAdmin, true);
+    assert.equal(ctrlReq.json.routedTo.handledByAdmin, false, 'Controlz now has its own demo login');
     createdIds.push(ctrlReq.json.request.id);
 
     const adminList = await req(baseUrl, '/api/admin/help-requests', { cookie: adminCookie });

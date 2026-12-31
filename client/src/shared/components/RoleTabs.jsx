@@ -1,4 +1,5 @@
 import { NavLink, useLocation } from 'react-router-dom';
+import { useOpenHelpCount } from '../hooks/useHelpRequestsLive.js';
 import './RoleTabs.css';
 
 export const ADMIN_TABS = [
@@ -35,10 +36,15 @@ export const ATTENDEE_TABS = [
 /** Shared horizontal tab navigation synced with the URL so selections persist on refresh. */
 export function RoleTabs({ tabs, label = 'Section navigation' }) {
   const { pathname, search } = useLocation();
+  const helpPrefix =
+    tabs === ADMIN_TABS ? '/admin' : tabs === CLUB_TABS ? '/club' : null;
+  const openHelpCount = useOpenHelpCount(helpPrefix);
+
   return (
     <nav className="role-tabs" aria-label={label}>
       {tabs.map((tab) => {
         const active = tab.match(pathname, search);
+        const showBadge = tab.label === 'Help Desk' && openHelpCount > 0;
         return (
           <NavLink
             key={tab.to}
@@ -47,6 +53,11 @@ export function RoleTabs({ tabs, label = 'Section navigation' }) {
             aria-current={active ? 'page' : undefined}
           >
             {tab.label}
+            {showBadge && (
+              <span className="role-tab-badge" aria-label={`${openHelpCount} open`}>
+                {openHelpCount}
+              </span>
+            )}
           </NavLink>
         );
       })}

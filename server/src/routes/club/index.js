@@ -4,7 +4,15 @@ import { requireAuth, requireRole } from '../../middleware/auth.js';
 import { z } from 'zod';
 import { validate } from '../../middleware/validate.js';
 import { serializeUser } from '../../services/authService.js';
-import { listHelpRequests, updateHelpRequestStatus } from '../../services/helpRequestService.js';
+import { liveBus } from '../../services/eventBus.js';
+import {
+  createInterDepartmentHelpRequest,
+  getClubHelpRequestOptions,
+  getHelpRequestCounts,
+  listHelpRequests,
+  listSentHelpRequests,
+  updateHelpRequestStatus,
+} from '../../services/helpRequestService.js';
 import bookingRoutes from './bookingRoutes.js';
 import eventRoutes from './eventRoutes.js';
 import helpDeskRoutes from './helpDeskRoutes.js';
@@ -78,12 +86,87 @@ const helpStatusSchema = z.object({
   status: z.enum(['open', 'acknowledged', 'resolved']),
 });
 
-router.get('/help-requests', async (req, res, next) => {
+const clubHelpCreateSchema = z.object({
+  targetDepartmentId: z.string().uuid(),
+  venueId: z.string().uuid().optional().nullable().or(z.literal('')),
+  message: z.string().trim().min(1, 'Please add a message.').max(400),
+});
+
+router.get('/help-requests/options', async (req, res, next) => {
   try {
-    res.json({ requests: await listHelpRequests(req.user) });
+    res.json(await getClubHelpRequestOptions(req.user));
   } catch (err) {
     next(err);
   }
+});
+
+router.get('/help-requests', async (req, res, next) => {
+  try {
+    const [requests, sentRequests, counts] = await Promise.all([
+      listHelpRequests(req.user),
+      listSentHelpRequests(req.user),
+      getHelpRequestCounts(req.user),
+    ]);
+    res.json({ requests, sentRequests, counts });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post('/help-requests', validate(clubHelpCreateSchema), async (req, res, next) => {
+  try {
+    const result = await createInterDepartmentHelpRequest({
+      actor: req.user,
+      targetDepartmentId: req.body.targetDepartmentId,
+      venueId: req.body.venueId || null,
+      message: req.body.message,
+    });
+    res.status(201).json(result);
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Live SSE stream for department incoming help request counts & updates
+router.get('/help-requests/stream', async (req, res) => {
+  res.setHeader('Content-Type', 'text/event-stream');
+  res.setHeader('Cache-Control', 'no-cache');
+  res.setHeader('Connection', 'keep-alive');
+  res.flushHeaders?.();
+
+  let timer = null;
+  let closed = false;
+
+  async function pushCounts(trigger = 'initial') {
+    if (closed) return;
+    try {
+      const counts = await getHelpRequestCounts(req.user);
+      if (!closed) {
+        res.write(`event: help\ndata: ${JSON.stringify({ ...counts, trigger })}\n\n`);
+      }
+    } catch {
+      // Keep stream alive across transient errors
+    }
+  }
+
+  function onLive(payload) {
+    if (closed || payload?.type !== 'help_request') return;
+    if (timer) clearTimeout(timer);
+    timer = setTimeout(() => pushCounts('help_request'), 120);
+  }
+
+  await pushCounts('initial');
+  liveBus.on('live', onLive);
+  const heartbeat = setInterval(() => {
+    if (!closed) res.write(': keep-alive\n\n');
+  }, 25000);
+
+  req.on('close', () => {
+    closed = true;
+    if (timer) clearTimeout(timer);
+    clearInterval(heartbeat);
+    liveBus.off('live', onLive);
+  });
 });
 
 router.patch('/help-requests/:id/status', validate(helpStatusSchema), async (req, res, next) => {

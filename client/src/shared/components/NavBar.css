@@ -13,7 +13,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 0.5rem;
+  gap: 0.55rem;
 }
 
 .navbar-brand {
@@ -22,6 +22,7 @@
   color: var(--text-primary);
   white-space: nowrap;
   flex-shrink: 0;
+  order: 1;
 }
 
 .navbar-brand:hover {
@@ -38,6 +39,24 @@
   gap: 0.5rem;
   min-width: 0;
   flex-shrink: 0;
+  order: 2;
+  margin-left: auto;
+}
+
+.navbar-primary-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  order: 3;
+  flex-shrink: 0;
+}
+
+.pearl-btn.navbar-mobile-auth {
+  display: none;
+}
+
+.pearl-btn.navbar-desktop-auth {
+  display: inline-flex;
 }
 
 .navbar-item {
@@ -71,9 +90,9 @@
   flex-shrink: 0;
 }
 
-@media (max-width: 440px) {
+@media (max-width: 560px) {
   .navbar-inner {
-    padding: 0.5rem 0.55rem;
+    padding: 0.48rem 0.6rem;
     gap: 0.35rem;
   }
   .navbar-brand {
@@ -84,19 +103,47 @@
     display: none;
   }
   .navbar-links {
-    gap: 0.28rem;
+    gap: 0.32rem;
   }
   .navbar-item {
-    font-size: 0.76rem;
-    padding: 0.28rem 0.32rem;
+    font-size: 0.78rem;
+    padding: 0.26rem 0.38rem;
   }
   .navbar-role {
-    font-size: 0.64rem;
-    padding: 0.22rem 0.42rem;
+    font-size: 0.66rem;
+    padding: 0.22rem 0.48rem;
   }
   .navbar-btn {
     min-height: 32px;
-    padding: 0.22rem 0.55rem;
-    font-size: 0.74rem;
+    padding: 0.22rem 0.58rem;
+    font-size: 0.76rem;
+  }
+
+  /* When "I need help" is shown, use a crisp two-row mobile bar so nothing ever clips at 360px */
+  .navbar-inner.has-help {
+    flex-wrap: wrap;
+    row-gap: 0.36rem;
+  }
+  .navbar-inner.has-help .navbar-primary-actions {
+    order: 2;
+    margin-left: auto;
+  }
+  .navbar-inner.has-help .pearl-btn.navbar-mobile-auth {
+    display: inline-flex;
+  }
+  .navbar-inner.has-help .pearl-btn.navbar-desktop-auth {
+    display: none;
+  }
+  .navbar-inner.has-help .navbar-links {
+    order: 3;
+    width: 100%;
+    margin-left: 0;
+    padding-top: 0.28rem;
+    border-top: 1px solid rgba(255, 255, 255, 0.1);
+    justify-content: flex-start;
+    gap: 0.55rem;
+  }
+  .navbar-inner.has-help .navbar-role {
+    margin-left: auto;
   }
 }
