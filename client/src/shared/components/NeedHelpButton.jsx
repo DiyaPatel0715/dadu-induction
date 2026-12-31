@@ -11,7 +11,7 @@ export const ICC_STATEMENT =
 export function canUseHelpButton(user, offlineSession) {
   if (offlineSession) return false;
   if (!user) return true;
-  return user.role === 'attendee' || user.role === 'club';
+  return user.role === 'attendee' || user.role === 'club' || user.role === 'vendor';
 }
 
 function formatNeededAt(iso) {
@@ -33,7 +33,8 @@ function statusChipClass(status) {
  */
 export function NeedHelpButton() {
   const { user, offlineSession } = useAuth();
-  const isClub = user?.role === 'club';
+  const isStaffRequester = user?.role === 'club' || user?.role === 'vendor';
+  const helpApiPrefix = user?.role === 'vendor' ? '/vendor' : '/club';
 
   const [open, setOpen] = useState(false);
   const [clubTab, setClubTab] = useState('send'); // 'send' | 'sent'
@@ -60,8 +61,8 @@ export function NeedHelpButton() {
   const loadClubData = useCallback(async () => {
     try {
       const [opts, list] = await Promise.all([
-        apiFetch('/club/help-requests/options'),
-        apiFetch('/club/help-requests'),
+        apiFetch(`${helpApiPrefix}/help-requests/options`),
+        apiFetch(`${helpApiPrefix}/help-requests`),
       ]);
       const vList = opts.venues || [];
       const dList = (opts.departments || []).filter((d) => !d.is_own);
@@ -76,19 +77,19 @@ export function NeedHelpButton() {
     } catch (err) {
       setError(err.message);
     }
-  }, []);
+  }, [helpApiPrefix]);
 
   useEffect(() => {
     if (!open) return;
     setError('');
-    if (isClub) {
+    if (isStaffRequester) {
       loadClubData();
     } else {
       apiFetch('/help-requests/options')
         .then((res) => setIccMembers(res.iccMembers || []))
         .catch((err) => setError(err.message));
     }
-  }, [open, isClub, loadClubData]);
+  }, [open, isStaffRequester, loadClubData]);
 
   if (!canUseHelpButton(user, offlineSession)) return null;
 
@@ -105,7 +106,7 @@ export function NeedHelpButton() {
     setBusy(true);
     try {
       const neededAt = neededAtLocal ? `${neededAtLocal}:00+05:30` : null;
-      const res = await apiFetch('/club/help-requests', {
+      const res = await apiFetch(`${helpApiPrefix}/help-requests`, {
         method: 'POST',
         body: {
           targetDepartmentId,
@@ -127,7 +128,7 @@ export function NeedHelpButton() {
     }
   }
 
-  const buttonLabel = isClub ? 'I need help' : 'Safety & ICC';
+  const buttonLabel = isStaffRequester ? 'I need help' : 'Safety & ICC';
 
   return (
     <>
@@ -158,10 +159,12 @@ export function NeedHelpButton() {
               ✕
             </button>
 
-            {isClub ? (
+            {isStaffRequester ? (
               <>
                 <p className="pearl-kicker">G Block Help Desk</p>
-                <h2 id="nh-title" className="nh-title">Ask another department</h2>
+                <h2 id="nh-title" className="nh-title">
+                  {user?.role === 'vendor' ? 'Ask a department' : 'Ask another department'}
+                </h2>
 
                 <div className="nh-tabs" role="tablist" aria-label="Department help options">
                   <button

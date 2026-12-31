@@ -7,6 +7,7 @@ import {
   createBuyerPaymentQr,
   getWalletSummary,
   listPaidEvents,
+  payRegistrationFromWallet,
   topUpWallet,
 } from '../../services/walletService.js';
 
@@ -52,6 +53,31 @@ router.post('/wallet/topup', requireIdempotencyKey, validate(topupSchema), async
       note: req.body.note || 'Mock wallet top-up',
     });
     if (!result.replayed) liveBus.emit('live', { type: 'sale' });
+    res.status(result.replayed ? 200 : 201).json(result);
+  } catch (err) {
+    next(err);
+  }
+});
+
+const payRegSchema = z.object({
+  registrationId: z.string().uuid(),
+});
+
+router.post('/wallet/pay-registration', requireIdempotencyKey, validate(payRegSchema), async (req, res, next) => {
+  try {
+    const result = await payRegistrationFromWallet({
+      userId: req.user.id,
+      registrationId: req.body.registrationId,
+      idempotencyKey: req.idempotencyKey,
+    });
+    if (!result.replayed) {
+      liveBus.emit('live', { type: 'sale' });
+      liveBus.emit('registration', {
+        eventId: result.eventId,
+        clubId: result.clubId,
+        coHostClubId: result.coHostClubId,
+      });
+    }
     res.status(result.replayed ? 200 : 201).json(result);
   } catch (err) {
     next(err);

@@ -1,3 +1,69 @@
+.asl-pie-layout {
+  display: grid;
+  grid-template-columns: minmax(190px, 240px) 1fr;
+  align-items: center;
+  gap: 1.4rem;
+  margin-top: 0.9rem;
+}
+
+.asl-pie-svg {
+  width: 100%;
+  max-width: 240px;
+  justify-self: center;
+}
+
+.asl-pie-legend {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.4rem;
+}
+
+.asl-legend-btn {
+  width: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.55rem;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid transparent;
+  border-radius: 10px;
+  padding: 0.5rem 0.7rem;
+  color: #ffffff;
+  cursor: pointer;
+  text-align: left;
+  font-size: 0.88rem;
+}
+
+.asl-legend-btn:hover,
+.asl-legend-btn.is-active {
+  border-color: var(--cyan);
+  background: rgba(53, 230, 255, 0.12);
+}
+
+.asl-legend-dot {
+  width: 12px;
+  height: 12px;
+  border-radius: 999px;
+  flex-shrink: 0;
+}
+
+.asl-legend-name {
+  flex: 1 1 140px;
+}
+
+.asl-legend-val {
+  color: var(--yellow);
+  white-space: nowrap;
+}
+
+@media (max-width: 680px) {
+  .asl-pie-layout {
+    grid-template-columns: 1fr;
+  }
+}
+
 .asl-list {
   margin-top: 0.75rem;
 }

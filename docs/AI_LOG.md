@@ -1571,3 +1571,55 @@ ALL MENU WAIT TIME, PERMISSION & LIVE SSE TESTS PASSED.
 - `/` (logged out): top-bar button shows **`Safety & ICC`** (`0` matches for `I need help`), fits cleanly inside `350.4px` with zero clipping. Opening the modal displays **only** `Internal Complaints Committee (ICC-BPHC)`, `In immediate danger, call 112`, the verbatim policy paragraph, and 4 demo contacts (`Demo Member One`–`Four`, `Demo contact, not real`, plain-text phone & email, `0` `tel:`/`mailto:` links, `0` inputs/selects/textareas/submit buttons, no Help Desk disclaimer).
 - `/attendee` (`attendee@pearl.demo`): top-bar button shows **`Safety & ICC`**, fits cleanly at `360px` alongside `Out`.
 - `/club` (`cypher@pearl.demo`): top-bar button shows **`I need help`**, fits cleanly at `360px` alongside `Out`. Opening the modal shows tabs `Ask a department` and `Sent (0)` and all 5 fields: **Department**, **Type of help** (`Photography / video` included), **Venue**, **Date and time needed (IST)**, and **Details**.
+
+## Entry 32 — 2026-12-31 16:30 IST
+
+### User Prompt (verbatim)
+> Make only these changes, with as little new UI as possible. Do not weaken any
+> mandatory requirement in the problem statement.
+>
+> 1. PAYING FOR EVENTS: after registering, show one "Pay ₹X" step that debits the
+>    wallet after confirmation and marks the registration Paid. Never charge twice.
+>    A club's own account never pays for its own event.
+> 2. DOOR SCAN: replace the club "Payments" tab with one "Door scan" in Events.
+>    Scanning a pass QR verifies it, admits a paid or free registration once per
+>    session, and rejects unpaid, forged or reused passes. It also still accepts an
+>    attendee's payment QR for someone paying at the door, with the fixed fee and
+>    no quantity selector (keep quantity only for casino chips).
+> 3. STALLS: keep the current QR flow.
+> 4. ADMIN SALES page: add a pie chart of income by stall and event, with exact ₹
+>    and percentages, total income, and registrations and check-ins shown
+>    separately. Top-ups are not income. Clicking a slice or legend item filters
+>    the existing transaction list on that page.
+> 5. CO-HOSTS: a co-hosting club (e.g. DoRA on Neon Party) sees the same
+>    registration counts and list as the main club, and can run its door scan.
+> 6. NEON PARTY: move to Day 3 with four slots: 12-1, 1-2, 2-3 and 3-4 AM after the
+>    concert (calendar date 25 January), 150 places each. Attendee picks one;
+>    organisers and admin see each count.
+> 7. FULL EVENTS OR SLOTS: show "Registrations closed" and block it on the server,
+>    instead of adding to a waitlist.
+> 8. VENDORS: give them "I need help" to ask departments, with no ICC section.
+>
+> Check what already works first. Add tests (double payment, unpaid and reused
+> pass, last seat, co-host access), rerun all existing tests, check at 360px in a
+> browser, commit, push and log it.
+
+### Plan
+1. Add migration `013_cohosts_slots_neon_party.sql` (`events.co_host_club_id`, `event_sessions.slot_capacity`, `registrations.session_id`, link `DoRA` as co-host on `Neon Party`, move `Neon Party` to 4 Day 3 overnight slots on `2027-01-25` — `12–1`, `1–2`, `2–3`, `3–4 AM`, `150` places each) and mirror in `seed.js`.
+2. Update `registrationService.js`: replace waitlist with `409 REGISTRATIONS_CLOSED`, enforce per-slot capacity with `FOR UPDATE` row locks, exempt own/co-host club accounts from paying, grant co-hosts equal read/CSV/check-in access, reject `UNPAID_PASS` and `SLOT_MISMATCH` in `checkInByPassQr`.
+3. Update `walletService.js` & routes: add `payRegistrationFromWallet` (`POST /api/attendee/wallet/pay-registration` with row locks + idempotency key + own-club block), co-host access on paid event redemptions, fixed fee (no quantity except casino chips), `total_income_paise` (excl. top-ups) + separate `activity` counts on `/api/admin/sales`, and `/api/vendor/help-requests*` reusing `helpRequestService.js`.
+4. Minimal UI updates: one-step `Pay ₹X` + confirmation on `EventDetailPage` & `MyPassesPage`; Neon Party slot picker & `Registrations closed`; remove `Payments` tab from `CLUB_TABS` (redirect `/club/redeem` → `/club/events`) and combine into one `Door scan` panel inside `ClubEventsPage`; SVG income pie chart with clickable slice/legend filtering on `AdminSalesPage`; enable `I need help` (no ICC) for vendors.
+5. Add `testRoundChanges.js`, update `testStage3Registrations.js`, rerun all 13 test suites, rebuild client, verify at `360x800`, commit, and push.
+
+### What Changed
+- Added `server/src/db/migrations/013_cohosts_slots_neon_party.sql` (applied) and updated `server/src/db/seed.js`.
+- Updated `server/src/services/{registrationService.js,walletService.js,helpRequestService.js}`.
+- Updated `server/src/routes/{public/catalogRoutes.js,attendee/walletRoutes.js,club/eventRoutes.js,club/redeemRoutes.js,vendor/index.js}`.
+- Updated `client/src/App.jsx`, `client/src/shared/components/{RoleTabs.jsx,NeedHelpButton.jsx}`, `client/src/roles/public/pages/EventDetailPage/index.jsx`, `client/src/roles/attendee/pages/MyPassesPage/index.jsx`, `client/src/roles/club/pages/ClubEventsPage/index.jsx`, `client/src/roles/admin/pages/{AdminEventsPage/index.jsx,AdminSalesPage/index.jsx,AdminSalesPage/AdminSalesPage.css}`.
+- Added `server/src/scripts/testRoundChanges.js`, updated `server/src/scripts/testStage3Registrations.js` and `README.md`.
+
+### Verification (all 13 automated suites + build)
+- `testRoundChanges.js`: ALL PASS (Neon Party 4 slots on 25 Jan, co-host DoRA read/CSV/check-in, wrong-slot/reused/forged rejected, club own event free, unpaid pass `409 UNPAID_PASS`, last-seat slot race `409 REGISTRATIONS_CLOSED`, admin sales excl. top-ups, vendor `I need help`, parallel double-payment blocked in isolated schema).
+- All 12 existing suites PASS: `testStage1 --live`, `testStage3Registrations`, `testStage4Bookings`, `testStage5Wallet` (13 migrations + seed from scratch in `pearl_test_s5`, `public.wallet_ledger` unchanged `4=4`), `testHelpDesk`, `testAdminNoRegister`, `testVendorScope`, `testStage6`, `testWaitTimes`, `testPolishFixes`, `testHelpAlertsAndIcc`, `testHappeningNow`.
+- `npm.cmd --prefix client run build`: passed cleanly (`180 modules`, `2.79s`, zero errors).
+- Browser check at `360x800`: blocked in this session after server restart (`conversation is not open in any Hub window`). Please verify manually at `360px` on `/events/neon-party`, `/club/events`, `/vendor`, and `/admin/sales` once open.

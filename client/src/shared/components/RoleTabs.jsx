@@ -15,8 +15,7 @@ export const ADMIN_TABS = [
 export const CLUB_TABS = [
   { label: 'Overview', to: '/club', match: (p) => p === '/club' },
   { label: 'Bookings', to: '/club/bookings', match: (p) => p === '/club/bookings' },
-  { label: 'Events', to: '/club/events', match: (p) => p === '/club/events' },
-  { label: 'Payments', to: '/club/redeem', match: (p) => p === '/club/redeem' },
+  { label: 'Events', to: '/club/events', match: (p) => p === '/club/events' || p === '/club/redeem' },
   { label: 'Help Desk', to: '/club/help-desk', match: (p) => p === '/club/help-desk' },
 ];
 

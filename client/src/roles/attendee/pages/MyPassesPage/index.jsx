@@ -1,6 +1,5 @@
 import QRCode from 'qrcode';
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
 import { apiFetch } from '../../../../shared/api/client.js';
 import { EmptyState, GreetingBanner } from '../../../../shared/components/DashboardKit.jsx';
 import { DiscoBackdrop } from '../../../../shared/components/DiscoBackdrop.jsx';
@@ -15,6 +14,27 @@ export function MyPassesPage() {
   const [qrUrls, setQrUrls] = useState({});
   const [offlineMode, setOfflineMode] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [payError, setPayError] = useState('');
+  const [payBusyId, setPayBusyId] = useState(null);
+  const [confirmPayId, setConfirmPayId] = useState(null);
+
+  async function handlePayNow(p) {
+    setPayError('');
+    setPayBusyId(p.id);
+    try {
+      await apiFetch('/attendee/wallet/pay-registration', {
+        method: 'POST',
+        headers: { 'Idempotency-Key': `payreg-${p.id}` },
+        body: { registrationId: p.id },
+      });
+      setPasses((prev) => prev.map((x) => (x.id === p.id ? { ...x, payment_status: 'paid' } : x)));
+      setConfirmPayId(null);
+    } catch (err) {
+      setPayError(err.message);
+    } finally {
+      setPayBusyId(null);
+    }
+  }
 
   useEffect(() => {
     async function buildQrs(list) {
@@ -77,6 +97,7 @@ export function MyPassesPage() {
             Showing saved passes from this device while offline.
           </p>
         )}
+        {payError && <p className="pearl-error" role="alert">{payError}</p>}
 
         {loading ? (
           <div className="pearl-panel">Loading your passes…</div>
@@ -113,12 +134,33 @@ export function MyPassesPage() {
                 <p className="dash-meta">{p.club_name} · {p.full_name}</p>
 
                 {p.payment_status === 'unpaid' && !offlineMode && (
-                  <Link
-                    to={`/attendee/wallet?eventId=${p.event_id}&regId=${p.id}`}
-                    className="pearl-btn pearl-btn-yellow"
-                  >
-                    Pay {p.entry_fee_paise ? formatRupees(p.entry_fee_paise) : 'Fee'} with Wallet QR
-                  </Link>
+                  confirmPayId === p.id ? (
+                    <div style={{ display: 'flex', gap: '0.45rem', flexWrap: 'wrap' }}>
+                      <button
+                        type="button"
+                        className="pearl-btn pearl-btn-yellow"
+                        disabled={payBusyId === p.id}
+                        onClick={() => handlePayNow(p)}
+                      >
+                        {payBusyId === p.id ? 'Paying…' : `Confirm pay ${formatRupees(p.entry_fee_paise)}`}
+                      </button>
+                      <button
+                        type="button"
+                        className="pearl-btn pearl-btn-ghost"
+                        onClick={() => setConfirmPayId(null)}
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      className="pearl-btn pearl-btn-yellow"
+                      onClick={() => setConfirmPayId(p.id)}
+                    >
+                      Pay {formatRupees(p.entry_fee_paise)}
+                    </button>
+                  )
                 )}
 
                 {p.status === 'confirmed' && qrUrls[p.id] && (

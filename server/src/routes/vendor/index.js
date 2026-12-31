@@ -5,6 +5,11 @@ import { HttpError, requireAuth, requireRole } from '../../middleware/auth.js';
 import { validate } from '../../middleware/validate.js';
 import { serializeUser } from '../../services/authService.js';
 import { liveBus } from '../../services/eventBus.js';
+import {
+  createInterDepartmentHelpRequest,
+  getClubHelpRequestOptions,
+  listSentHelpRequests,
+} from '../../services/helpRequestService.js';
 import redeemRoutes from './redeemRoutes.js';
 
 const router = Router();
@@ -387,6 +392,47 @@ router.patch('/menu/:itemId/availability', validate(itemAvailSchema), async (req
     );
     liveBus.emit('stalls', { stallId: check.rows[0].stall_id });
     res.json({ item: updated.rows[0] });
+  } catch (err) {
+    next(err);
+  }
+});
+
+const vendorHelpCreateSchema = z.object({
+  targetDepartmentId: z.string().uuid(),
+  helpType: z.string().trim().min(2).max(40).optional().default('other'),
+  venueId: z.string().uuid().optional().nullable().or(z.literal('')),
+  neededAt: z.string().trim().optional().nullable().or(z.literal('')),
+  message: z.string().trim().min(1, 'Please add details.').max(400),
+});
+
+router.get('/help-requests/options', async (req, res, next) => {
+  try {
+    res.json(await getClubHelpRequestOptions(req.user));
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.get('/help-requests', async (req, res, next) => {
+  try {
+    const sentRequests = await listSentHelpRequests(req.user);
+    res.json({ sentRequests });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post('/help-requests', validate(vendorHelpCreateSchema), async (req, res, next) => {
+  try {
+    const result = await createInterDepartmentHelpRequest({
+      actor: req.user,
+      targetDepartmentId: req.body.targetDepartmentId,
+      helpType: req.body.helpType,
+      venueId: req.body.venueId || null,
+      neededAt: req.body.neededAt || null,
+      message: req.body.message,
+    });
+    res.status(201).json(result);
   } catch (err) {
     next(err);
   }

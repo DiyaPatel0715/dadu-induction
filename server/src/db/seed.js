@@ -327,9 +327,15 @@ const EVENTS = [
     title: 'Neon Party',
     club: 'lsd',
     co_organiser: 'DoRA',
-    description: 'Pre-finale UV paint, confetti cannons, and glow-stick dance party.',
-    capacity: 750,
-    sessions: [{ venue: 'amphitheatre', day: 3, start: '18:00', end: '20:45' }],
+    co_host_club: 'dora',
+    description: 'UV glow party at the Amphitheatre after the Day 3 concert — four 1-hour slots.',
+    capacity: 600,
+    sessions: [
+      { venue: 'amphitheatre', day: 3, start: '24:00', end: '25:00', is_overnight: true, label: '12–1 AM', slot_capacity: 150 },
+      { venue: 'amphitheatre', day: 3, start: '25:00', end: '26:00', is_overnight: true, label: '1–2 AM', slot_capacity: 150 },
+      { venue: 'amphitheatre', day: 3, start: '26:00', end: '27:00', is_overnight: true, label: '2–3 AM', slot_capacity: 150 },
+      { venue: 'amphitheatre', day: 3, start: '27:00', end: '28:00', is_overnight: true, label: '3–4 AM', slot_capacity: 150 },
+    ],
   },
 
   // All days (Days 1, 2, 3)
@@ -550,12 +556,13 @@ const FEATURED_EVENT_SLUGS = new Set([
     for (const ev of EVENTS) {
       const evRes = await client.query(
         `INSERT INTO events
-           (slug, title, club_id, co_organiser, description, poster_url, is_team_event, max_team_size,
+           (slug, title, club_id, co_organiser, co_host_club_id, description, poster_url, is_team_event, max_team_size,
             capacity, wallet_mode, entry_fee_paise, is_concert, billing_tier, is_featured, is_published)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, TRUE)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, TRUE)
          ON CONFLICT (slug) DO UPDATE SET
            title = EXCLUDED.title,
            co_organiser = EXCLUDED.co_organiser,
+           co_host_club_id = EXCLUDED.co_host_club_id,
            description = EXCLUDED.description,
            poster_url = EXCLUDED.poster_url,
            capacity = EXCLUDED.capacity,
@@ -569,6 +576,7 @@ const FEATURED_EVENT_SLUGS = new Set([
           ev.title,
           clubIds[ev.club],
           ev.co_organiser || null,
+          ev.co_host_club ? clubIds[ev.co_host_club] : null,
           ev.description,
           `/posters/${ev.slug}.svg`,
           Boolean(ev.is_team_event),
@@ -617,8 +625,8 @@ const FEATURED_EVENT_SLUGS = new Set([
 
         await client.query(
           `INSERT INTO event_sessions
-             (event_id, venue_id, booking_id, display_day, starts_at, ends_at, stage_starts_at, is_overnight, label)
-           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+             (event_id, venue_id, booking_id, display_day, starts_at, ends_at, stage_starts_at, is_overnight, label, slot_capacity)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
           [
             eventId,
             venueId,
@@ -629,6 +637,7 @@ const FEATURED_EVENT_SLUGS = new Set([
             stageStartsAt,
             Boolean(sess.is_overnight),
             sess.label || '',
+            sess.slot_capacity || null,
           ]
         );
       }

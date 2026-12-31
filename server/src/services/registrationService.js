@@ -34,12 +34,18 @@ export function formatRegistrationsCsv(rows, isTeamEvent = false) {
   return lines.join('\r\n');
 }
 
+function isOrganiserClub(ev, clubId) {
+  return Boolean(clubId && (ev.club_id === clubId || ev.co_host_club_id === clubId));
+}
+
 /**
- * Registers an attendee (or team) for an event with duplicate prevention,
- * row-locked capacity enforcement, waitlist, and signed event-pass QR issuance.
+ * Registers an attendee (or team) for an event or slot with duplicate prevention,
+ * row-locked capacity enforcement (closing registrations when full — no waitlist),
+ * and signed event-pass QR issuance. A club's own account never pays for its own event.
  */
 export async function registerForEvent({
   eventId,
+  sessionId = null,
   userId = null,
   fullName,
   bitsId = null,
@@ -58,9 +64,11 @@ export async function registerForEvent({
   const membersList = cleanMembers(teamMembers);
 
   const result = await withTransaction(async (client) => {
+    let callerClubId = null;
     if (userId) {
-      const roleRes = await client.query('SELECT role FROM users WHERE id = $1', [userId]);
+      const roleRes = await client.query('SELECT role, club_id FROM users WHERE id = $1', [userId]);
       const role = roleRes.rows[0]?.role;
+      callerClubId = roleRes.rows[0]?.club_id || null;
       if (role === 'admin' || role === 'vendor') {
         throw new HttpError(
           403,
@@ -74,7 +82,9 @@ export async function registerForEvent({
 
     // Lock the event row so simultaneous last-seat registrations serialize strictly.
     const evRes = await client.query(
-      'SELECT id, slug, title, club_id, capacity, is_team_event, max_team_size, wallet_mode, entry_fee_paise FROM events WHERE id = $1 FOR UPDATE',
+      `SELECT id, slug, title, club_id, co_host_club_id, capacity, is_team_event, max_team_size,
+              wallet_mode, entry_fee_paise
+       FROM events WHERE id = $1 FOR UPDATE`,
       [eventId]
     );
     const ev = evRes.rows[0];
@@ -96,22 +106,67 @@ export async function registerForEvent({
       }
     }
 
-    const confirmedRes = await client.query(
-      `SELECT COUNT(*)::int AS cnt FROM registrations WHERE event_id = $1 AND status = 'confirmed'`,
+    // Check if this event uses per-slot capacities (e.g. Neon Party 4 slots x 150)
+    const slottedCheck = await client.query(
+      'SELECT COUNT(*)::int AS cnt FROM event_sessions WHERE event_id = $1 AND slot_capacity IS NOT NULL',
       [eventId]
     );
-    const status = confirmedRes.rows[0].cnt < ev.capacity ? 'confirmed' : 'waitlisted';
-    const paymentStatus = ev.wallet_mode && ev.wallet_mode !== 'free' ? 'unpaid' : 'not_required';
+    const hasSlottedCapacity = slottedCheck.rows[0].cnt > 0;
+    let chosenSessionId = null;
+
+    if (hasSlottedCapacity) {
+      if (!sessionId) {
+        throw new HttpError(400, 'Please pick a time slot to register.', 'SLOT_REQUIRED');
+      }
+      const sessRes = await client.query(
+        'SELECT id, event_id, label, slot_capacity FROM event_sessions WHERE id = $1 FOR UPDATE',
+        [sessionId]
+      );
+      const sess = sessRes.rows[0];
+      if (!sess || sess.event_id !== eventId) {
+        throw new HttpError(404, 'Selected slot was not found for this event.', 'SLOT_NOT_FOUND');
+      }
+      const cap = sess.slot_capacity || ev.capacity;
+      const confirmedSlotRes = await client.query(
+        `SELECT COUNT(*)::int AS cnt FROM registrations WHERE session_id = $1 AND status = 'confirmed'`,
+        [sess.id]
+      );
+      if (confirmedSlotRes.rows[0].cnt >= cap) {
+        throw new HttpError(409, 'Registrations closed — this slot is full.', 'REGISTRATIONS_CLOSED');
+      }
+      chosenSessionId = sess.id;
+    } else {
+      const confirmedRes = await client.query(
+        `SELECT COUNT(*)::int AS cnt FROM registrations WHERE event_id = $1 AND status = 'confirmed'`,
+        [eventId]
+      );
+      if (confirmedRes.rows[0].cnt >= ev.capacity) {
+        throw new HttpError(409, 'Registrations closed — this event is full.', 'REGISTRATIONS_CLOSED');
+      }
+      if (sessionId) {
+        const sessCheck = await client.query(
+          'SELECT id FROM event_sessions WHERE id = $1 AND event_id = $2',
+          [sessionId, eventId]
+        );
+        if (sessCheck.rowCount > 0) chosenSessionId = sessionId;
+      }
+    }
+
+    const status = 'confirmed';
+    const isOwnClub = isOrganiserClub(ev, callerClubId);
+    const paymentStatus =
+      ev.wallet_mode && ev.wallet_mode !== 'free' && !isOwnClub ? 'unpaid' : 'not_required';
 
     let created;
     try {
       const insertRes = await client.query(
         `INSERT INTO registrations
-           (event_id, user_id, full_name, bits_id, email, phone, college, team_name, team_number, team_members, status, payment_status)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10::jsonb, $11, $12)
+           (event_id, session_id, user_id, full_name, bits_id, email, phone, college, team_name, team_number, team_members, status, payment_status)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11::jsonb, $12, $13)
          RETURNING *`,
         [
           eventId,
+          chosenSessionId,
           userId,
           fullName.trim(),
           normBitsId,
@@ -146,11 +201,20 @@ export async function registerForEvent({
 
     return {
       registration: updatedRes.rows[0],
-      event: { id: ev.id, title: ev.title, club_id: ev.club_id },
+      event: {
+        id: ev.id,
+        title: ev.title,
+        club_id: ev.club_id,
+        co_host_club_id: ev.co_host_club_id,
+      },
     };
   });
 
-  liveBus.emit('registration', { eventId: result.event.id, clubId: result.event.club_id });
+  liveBus.emit('registration', {
+    eventId: result.event.id,
+    clubId: result.event.club_id,
+    coHostClubId: result.event.co_host_club_id,
+  });
   return result;
 }
 
@@ -161,7 +225,7 @@ export async function listEventsWithStats({ clubId = null, day = null, search = 
 
   if (clubId) {
     params.push(clubId);
-    where.push(`e.club_id = $${params.length}`);
+    where.push(`(e.club_id = $${params.length} OR e.co_host_club_id = $${params.length})`);
   }
   if (day) {
     params.push(Number(day));
@@ -173,7 +237,7 @@ export async function listEventsWithStats({ clubId = null, day = null, search = 
   }
 
   const res = await query(
-    `SELECT e.id, e.slug, e.title, e.club_id, e.co_organiser, e.poster_url,
+    `SELECT e.id, e.slug, e.title, e.club_id, e.co_host_club_id, e.co_organiser, e.poster_url,
             e.is_team_event, e.max_team_size, e.capacity, e.wallet_mode, e.entry_fee_paise,
             e.is_concert, e.is_featured,
             c.name AS club_name, c.slug AS club_slug,
@@ -215,8 +279,12 @@ export async function listEventsWithStats({ clubId = null, day = null, search = 
                   'starts_at', s.starts_at,
                   'ends_at', s.ends_at,
                   'is_overnight', s.is_overnight,
+                  'label', s.label,
+                  'slot_capacity', s.slot_capacity,
                   'venue_name', v.name,
-                  'svg_group_id', v.svg_group_id
+                  'svg_group_id', v.svg_group_id,
+                  'confirmed_count', (SELECT COUNT(*)::int FROM registrations r2 WHERE r2.session_id = s.id AND r2.status = 'confirmed'),
+                  'checked_in_count', (SELECT COUNT(DISTINCT ch2.registration_id)::int FROM checkins ch2 WHERE ch2.session_id = s.id AND ch2.registration_id IS NOT NULL)
                 ) ORDER BY s.display_day, s.starts_at
               ) AS sessions_json
        FROM event_sessions s
@@ -231,25 +299,28 @@ export async function listEventsWithStats({ clubId = null, day = null, search = 
   return res.rows;
 }
 
-/** Lists registrations for an event, enforcing club ownership unless actor is admin. */
+/** Lists registrations for an event, allowing main club, co-host club, and admin. */
 export async function getEventRegistrations({ eventId, actor }) {
   const evRes = await query(
-    `SELECT e.id, e.title, e.club_id, e.is_team_event, e.capacity, e.wallet_mode, e.entry_fee_paise, c.name AS club_name
+    `SELECT e.id, e.title, e.club_id, e.co_host_club_id, e.co_organiser,
+            e.is_team_event, e.capacity, e.wallet_mode, e.entry_fee_paise, c.name AS club_name
      FROM events e LEFT JOIN clubs c ON c.id = e.club_id WHERE e.id = $1`,
     [eventId]
   );
   const ev = evRes.rows[0];
   if (!ev) throw new HttpError(404, 'Event not found.', 'EVENT_NOT_FOUND');
-  if (actor.role !== 'admin' && ev.club_id !== actor.club_id) {
-    throw new HttpError(403, 'You can only view registrations for your own club events.', 'FORBIDDEN');
+  if (actor.role !== 'admin' && !isOrganiserClub(ev, actor.club_id)) {
+    throw new HttpError(403, 'You can only view registrations for your own or co-hosted club events.', 'FORBIDDEN');
   }
 
   const regsRes = await query(
-    `SELECT r.id, r.full_name, r.bits_id, r.email, r.phone, r.college,
+    `SELECT r.id, r.session_id, r.full_name, r.bits_id, r.email, r.phone, r.college,
             r.team_name, r.team_number, r.team_members, r.status,
             r.payment_status, r.paid_at, r.created_at,
+            s.label AS slot_label, s.starts_at AS slot_starts_at, s.ends_at AS slot_ends_at,
             (SELECT COUNT(*)::int FROM checkins ch WHERE ch.registration_id = r.id) AS checkin_count
      FROM registrations r
+     LEFT JOIN event_sessions s ON s.id = r.session_id
      WHERE r.event_id = $1
      ORDER BY r.status ASC, r.created_at ASC`,
     [eventId]
@@ -260,8 +331,9 @@ export async function getEventRegistrations({ eventId, actor }) {
 /** Lists an attendee's own registrations with signed QR passes and per-session check-ins. */
 export async function listMyRegistrations(userId) {
   const res = await query(
-    `SELECT r.id, r.event_id, r.full_name, r.bits_id, r.email, r.team_name, r.team_number,
+    `SELECT r.id, r.event_id, r.session_id, r.full_name, r.bits_id, r.email, r.team_name, r.team_number,
             r.team_members, r.status, r.payment_status, r.paid_at, r.pass_token, r.created_at,
+            s_chosen.label AS slot_label, s_chosen.starts_at AS slot_starts_at, s_chosen.ends_at AS slot_ends_at,
             e.slug AS event_slug, e.title AS event_title, e.poster_url, e.is_team_event,
             e.wallet_mode, e.entry_fee_paise,
             c.name AS club_name,
@@ -269,6 +341,7 @@ export async function listMyRegistrations(userId) {
             COALESCE(chk.checked_sessions, '[]'::jsonb) AS checked_in_session_ids
      FROM registrations r
      JOIN events e ON e.id = r.event_id
+     LEFT JOIN event_sessions s_chosen ON s_chosen.id = r.session_id
      LEFT JOIN clubs c ON c.id = e.club_id
      LEFT JOIN (
        SELECT s.event_id,
@@ -279,6 +352,7 @@ export async function listMyRegistrations(userId) {
                   'starts_at', s.starts_at,
                   'ends_at', s.ends_at,
                   'is_overnight', s.is_overnight,
+                  'label', s.label,
                   'venue_name', v.name,
                   'svg_group_id', v.svg_group_id
                 ) ORDER BY s.display_day, s.starts_at
@@ -300,7 +374,10 @@ export async function listMyRegistrations(userId) {
   return res.rows;
 }
 
-/** Verifies an event_pass QR token and records a check-in unique per (registration, session). */
+/**
+ * Verifies an event_pass QR token and records a check-in unique per (registration, session).
+ * Allows main club, co-host club, and admin. Rejects unpaid, forged, wrong-slot, or reused passes.
+ */
 export async function checkInByPassQr({ rawQrToken, sessionId, actor }) {
   const parsed = parseAndVerifyQrToken(rawQrToken, 'event_pass');
 
@@ -312,8 +389,8 @@ export async function checkInByPassQr({ rawQrToken, sessionId, actor }) {
     }
 
     const regRes = await client.query(
-      `SELECT r.id, r.event_id, r.full_name, r.team_name, r.status,
-              e.title AS event_title, e.club_id
+      `SELECT r.id, r.event_id, r.session_id, r.full_name, r.team_name, r.status, r.payment_status,
+              e.title AS event_title, e.club_id, e.co_host_club_id
        FROM registrations r
        JOIN events e ON e.id = r.event_id
        WHERE r.id = $1`,
@@ -321,21 +398,31 @@ export async function checkInByPassQr({ rawQrToken, sessionId, actor }) {
     );
     const reg = regRes.rows[0];
     if (!reg) throw new HttpError(404, 'Registration not found.', 'REGISTRATION_NOT_FOUND');
-    if (actor.role !== 'admin' && reg.club_id !== actor.club_id) {
-      throw new HttpError(403, 'You can only check in attendees for your own club events.', 'FORBIDDEN');
+    if (actor.role !== 'admin' && !isOrganiserClub(reg, actor.club_id)) {
+      throw new HttpError(403, 'You can only check in attendees for your own or co-hosted club events.', 'FORBIDDEN');
     }
     if (reg.status !== 'confirmed') {
-      throw new HttpError(409, 'Only confirmed registrations can check in. This person is waitlisted or cancelled.', 'NOT_CONFIRMED');
+      throw new HttpError(409, 'Only confirmed registrations can check in.', 'NOT_CONFIRMED');
+    }
+    if (reg.payment_status === 'unpaid') {
+      throw new HttpError(
+        409,
+        'This pass is unpaid. Ask the guest to pay before checking in.',
+        'UNPAID_PASS'
+      );
     }
 
     const sessRes = await client.query(
-      'SELECT id, event_id, venue_id, display_day FROM event_sessions WHERE id = $1',
+      'SELECT id, event_id, venue_id, display_day, label FROM event_sessions WHERE id = $1',
       [sessionId]
     );
     const sess = sessRes.rows[0];
     if (!sess) throw new HttpError(404, 'Session not found.', 'SESSION_NOT_FOUND');
     if (sess.event_id !== reg.event_id) {
       throw new HttpError(400, 'That pass is for a different event.', 'SESSION_MISMATCH');
+    }
+    if (reg.session_id && reg.session_id !== sess.id) {
+      throw new HttpError(400, 'That pass is booked for a different time slot.', 'SLOT_MISMATCH');
     }
 
     try {
@@ -352,7 +439,9 @@ export async function checkInByPassQr({ rawQrToken, sessionId, actor }) {
         eventTitle: reg.event_title,
         eventId: reg.event_id,
         clubId: reg.club_id,
+        coHostClubId: reg.co_host_club_id,
         day: sess.display_day,
+        slotLabel: sess.label || '',
       };
     } catch (err) {
       if (err?.code === '23505') {
@@ -362,7 +451,11 @@ export async function checkInByPassQr({ rawQrToken, sessionId, actor }) {
     }
   });
 
-  liveBus.emit('registration', { eventId: result.eventId, clubId: result.clubId });
+  liveBus.emit('registration', {
+    eventId: result.eventId,
+    clubId: result.clubId,
+    coHostClubId: result.coHostClubId,
+  });
   return result;
 }
 

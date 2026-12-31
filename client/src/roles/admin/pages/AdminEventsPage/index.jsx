@@ -99,7 +99,7 @@ export function AdminEventsPage() {
         <GreetingBanner
           kicker="Events"
           title="Events & Registrations"
-          subtitle="Live registration, waitlist, and check-in counts across campus."
+          subtitle="Live registration and check-in counts across campus."
           tone="cyan"
         />
         <RoleTabs tabs={ADMIN_TABS} label="Admin sections" />
@@ -185,10 +185,10 @@ export function AdminEventsPage() {
                             <span className="pearl-chip pearl-chip-cyan">
                               {ev.confirmed_count} / {ev.capacity}
                             </span>
+                            {ev.confirmed_count >= ev.capacity && (
+                              <span className="pearl-chip pearl-chip-pink">Closed</span>
+                            )}
                             <span className="pearl-chip pearl-chip-yellow">
-                              {ev.waitlisted_count} waitlist
-                            </span>
-                            <span className="pearl-chip pearl-chip-pink">
                               {ev.checked_in_count} checked in
                             </span>
                             {ev.is_team_event && (
@@ -249,6 +249,16 @@ export function AdminEventsPage() {
                   </a>
                 </div>
 
+                {(activeEvent.sessions || []).some((s) => s.slot_capacity != null) && (
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.45rem', marginBottom: '0.75rem' }}>
+                    {activeEvent.sessions.map((s) => (
+                      <span key={s.id} className="pearl-chip pearl-chip-violet">
+                        {s.label}: {s.confirmed_count || 0}/{s.slot_capacity} ({s.checked_in_count || 0} in)
+                      </span>
+                    ))}
+                  </div>
+                )}
+
                 {!detail || detail.registrations.length === 0 ? (
                   <EmptyState title="No registrations yet" body="New sign-ups will appear here live." />
                 ) : (
@@ -262,9 +272,10 @@ export function AdminEventsPage() {
                               {r.team_name ? ` — ${r.team_name}` : ''}
                             </strong>
                             <div style={{ display: 'flex', gap: '0.35rem', flexWrap: 'wrap' }}>
-                              <span className={`pearl-chip ${r.status === 'confirmed' ? 'pearl-chip-cyan' : 'pearl-chip-yellow'}`}>
-                                {r.status}
-                              </span>
+                              {r.slot_label && (
+                                <span className="pearl-chip pearl-chip-violet">{r.slot_label}</span>
+                              )}
+                              <span className="pearl-chip pearl-chip-cyan">{r.status}</span>
                               {r.payment_status === 'paid' && (
                                 <span className="pearl-chip pearl-chip-cyan">Paid</span>
                               )}

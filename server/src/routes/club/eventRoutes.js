@@ -36,7 +36,11 @@ router.get('/events/stream', (req, res) => {
   res.flushHeaders?.();
 
   const onUpdate = (payload) => {
-    if (req.user.role === 'admin' || payload.clubId === req.user.club_id) {
+    if (
+      req.user.role === 'admin' ||
+      payload.clubId === req.user.club_id ||
+      payload.coHostClubId === req.user.club_id
+    ) {
       res.write(`event: update\ndata: ${JSON.stringify(payload)}\n\n`);
     }
   };

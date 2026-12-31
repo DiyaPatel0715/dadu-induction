@@ -13,6 +13,7 @@ import { registerForEvent } from '../../services/registrationService.js';
 const router = Router();
 
 const registerSchema = z.object({
+  sessionId: z.string().uuid().optional().nullable().or(z.literal('')),
   fullName: z.string().trim().min(2).max(120),
   bitsId: z.string().trim().max(32).optional().or(z.literal('')),
   email: z.string().trim().email().max(150).optional().or(z.literal('')),
@@ -361,7 +362,8 @@ router.get('/events/:slug', async (req, res, next) => {
     }
     const sessRes = await query(
       `SELECT s.id, s.display_day, s.starts_at, s.ends_at, s.stage_starts_at,
-              s.is_overnight, s.label, v.name AS venue_name, v.svg_group_id
+              s.is_overnight, s.label, s.slot_capacity, v.name AS venue_name, v.svg_group_id,
+              (SELECT COUNT(*)::int FROM registrations r2 WHERE r2.session_id = s.id AND r2.status = 'confirmed') AS confirmed_count
        FROM event_sessions s
        JOIN venues v ON v.id = s.venue_id
        WHERE s.event_id = $1
@@ -381,6 +383,7 @@ router.post('/events/:id/register', validate(registerSchema), async (req, res, n
     await assertCanRegister(userId);
     const result = await registerForEvent({
       eventId: req.params.id,
+      sessionId: req.body.sessionId || null,
       userId,
       fullName: req.body.fullName,
       bitsId: req.body.bitsId || null,

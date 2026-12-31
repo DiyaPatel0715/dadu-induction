@@ -34,6 +34,10 @@ export function EventDetailPage() {
     members: [''],
   });
   const [busy, setBusy] = useState(false);
+  const [selectedSlotId, setSelectedSlotId] = useState('');
+  const [payConfirming, setPayConfirming] = useState(false);
+  const [payBusy, setPayBusy] = useState(false);
+  const [payMsg, setPayMsg] = useState('');
   const [regResult, setRegResult] = useState(null);
   const [passQrUrl, setPassQrUrl] = useState('');
 
@@ -43,7 +47,12 @@ export function EventDetailPage() {
     apiFetch(`/events/${slug}`)
       .then(async (res) => {
         setEvent(res.event);
-        setSessions(res.sessions || []);
+        const sessList = res.sessions || [];
+        setSessions(sessList);
+        const firstOpen = sessList.find(
+          (s) => s.slot_capacity != null && (s.confirmed_count || 0) < s.slot_capacity
+        );
+        setSelectedSlotId((firstOpen || sessList[0])?.id || '');
         const av = await apiFetch(`/events/${res.event.id}/availability`).catch(() => null);
         setAvail(av);
       })
@@ -110,6 +119,38 @@ export function EventDetailPage() {
     }
   }
 
+  const hasSlots = sessions.some((s) => s.slot_capacity != null);
+  const activeSlot = hasSlots ? sessions.find((s) => s.id === selectedSlotId) : null;
+  const seatsLeft = hasSlots
+    ? activeSlot
+      ? Math.max(0, activeSlot.slot_capacity - (activeSlot.confirmed_count || 0))
+      : 0
+    : avail
+      ? Math.max(0, avail.capacity - avail.confirmed_count)
+      : null;
+  const isClosed = seatsLeft === 0;
+
+  async function handleDirectPay() {
+    if (!regResult) return;
+    setError('');
+    setPayMsg('');
+    setPayBusy(true);
+    try {
+      const res = await apiFetch('/attendee/wallet/pay-registration', {
+        method: 'POST',
+        headers: { 'Idempotency-Key': `payreg-${regResult.id}` },
+        body: { registrationId: regResult.id },
+      });
+      setRegResult((prev) => ({ ...prev, payment_status: 'paid' }));
+      setPayConfirming(false);
+      setPayMsg(`Paid ${formatRupees(res.totalPaise)} from your wallet.`);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setPayBusy(false);
+    }
+  }
+
   async function handleRegister(e) {
     e.preventDefault();
     setError('');
@@ -118,6 +159,7 @@ export function EventDetailPage() {
       const res = await apiFetch(`/events/${event.id}/register`, {
         method: 'POST',
         body: {
+          sessionId: hasSlots ? selectedSlotId : null,
           fullName: form.fullName,
           bitsId: form.bitsId,
           email: form.email,
@@ -137,7 +179,11 @@ export function EventDetailPage() {
         });
         setPassQrUrl(url);
       }
-      const av = await apiFetch(`/events/${event.id}/availability`).catch(() => null);
+      const [evRes, av] = await Promise.all([
+        apiFetch(`/events/${slug}`).catch(() => null),
+        apiFetch(`/events/${event.id}/availability`).catch(() => null),
+      ]);
+      if (evRes?.sessions) setSessions(evRes.sessions);
       if (av) setAvail(av);
     } catch (err) {
       setError(err.message);
@@ -145,8 +191,6 @@ export function EventDetailPage() {
       setBusy(false);
     }
   }
-
-  const seatsLeft = avail ? Math.max(0, avail.capacity - avail.confirmed_count) : null;
 
   return (
     <>
@@ -189,7 +233,7 @@ export function EventDetailPage() {
                   )}
                   {seatsLeft !== null && (
                     <span className={`pearl-chip ${seatsLeft > 0 ? 'pearl-chip-cyan' : 'pearl-chip-pink'}`}>
-                      {seatsLeft > 0 ? `${seatsLeft} spots left` : 'Waitlist open'}
+                      {seatsLeft > 0 ? `${seatsLeft} spots left` : 'Registrations closed'}
                     </span>
                   )}
                 </div>
@@ -211,9 +255,7 @@ export function EventDetailPage() {
 
                   {regResult ? (
                     <div className="ed-done">
-                      <span className={`pearl-chip ${regResult.status === 'confirmed' ? 'pearl-chip-cyan' : 'pearl-chip-yellow'}`}>
-                        {regResult.status === 'confirmed' ? 'Confirmed' : 'Waitlisted'}
-                      </span>
+                      <span className="pearl-chip pearl-chip-cyan">Confirmed</span>
                       {regResult.payment_status === 'paid' && (
                         <span className="pearl-chip pearl-chip-cyan">Paid</span>
                       )}
@@ -222,28 +264,46 @@ export function EventDetailPage() {
                           Unpaid{event.entry_fee_paise ? ` · ${formatRupees(event.entry_fee_paise)}` : ''}
                         </span>
                       )}
-                      <h3 className="ed-done-title">
-                        {regResult.status === 'confirmed'
-                          ? "You're in!"
-                          : "You're on the waitlist"}
-                      </h3>
+                      <h3 className="ed-done-title">You&apos;re in!</h3>
+                      {payMsg && <p className="pearl-success">{payMsg}</p>}
                       <p className="dash-meta">
-                        {regResult.status === 'confirmed'
-                          ? 'Show this pass at the venue door to check in.'
-                          : 'If a spot opens up, the club can confirm you from the list.'}
+                        {regResult.payment_status === 'unpaid'
+                          ? 'Pay now from your wallet so your pass can be scanned at the door.'
+                          : 'Show this pass at the venue door to check in.'}
                       </p>
-                      {passQrUrl && regResult.status === 'confirmed' && (
+                      {passQrUrl && (
                         <div className="ed-qr-wrap">
                           <img src={passQrUrl} alt="Event entry pass QR code" className="ed-qr-img" />
                         </div>
                       )}
                       {canUsePersonalSchedule && regResult.payment_status === 'unpaid' && (
-                        <Link
-                          to={`/attendee/wallet?eventId=${event.id}&regId=${regResult.id}`}
-                          className="pearl-btn pearl-btn-yellow"
-                        >
-                          Pay {event.entry_fee_paise ? formatRupees(event.entry_fee_paise) : 'Fee'} with Wallet QR
-                        </Link>
+                        payConfirming ? (
+                          <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', alignItems: 'center' }}>
+                            <button
+                              type="button"
+                              className="pearl-btn pearl-btn-yellow"
+                              disabled={payBusy}
+                              onClick={handleDirectPay}
+                            >
+                              {payBusy ? 'Paying…' : `Confirm pay ${formatRupees(event.entry_fee_paise)}`}
+                            </button>
+                            <button
+                              type="button"
+                              className="pearl-btn pearl-btn-ghost"
+                              onClick={() => setPayConfirming(false)}
+                            >
+                              Cancel
+                            </button>
+                          </div>
+                        ) : (
+                          <button
+                            type="button"
+                            className="pearl-btn pearl-btn-yellow"
+                            onClick={() => setPayConfirming(true)}
+                          >
+                            Pay {formatRupees(event.entry_fee_paise)}
+                          </button>
+                        )
                       )}
                       {canUsePersonalSchedule && (
                         <Link to="/attendee/passes" className="pearl-btn pearl-btn-secondary">
@@ -253,6 +313,27 @@ export function EventDetailPage() {
                     </div>
                   ) : (
                   <form onSubmit={handleRegister} className="ed-form">
+                    {hasSlots && (
+                      <div>
+                        <label className="pearl-label" htmlFor="rg-slot">Choose time slot</label>
+                        <select
+                          id="rg-slot"
+                          className="pearl-input"
+                          required
+                          value={selectedSlotId}
+                          onChange={(e) => setSelectedSlotId(e.target.value)}
+                        >
+                          {sessions.map((s) => {
+                            const left = Math.max(0, s.slot_capacity - (s.confirmed_count || 0));
+                            return (
+                              <option key={s.id} value={s.id} disabled={left === 0}>
+                                {formatDateIST(s.starts_at)} · {s.label || formatSessionRange(s.starts_at, s.ends_at, s.is_overnight)} — {left > 0 ? `${left} left` : 'Registrations closed'}
+                              </option>
+                            );
+                          })}
+                        </select>
+                      </div>
+                    )}
                     <div>
                       <label className="pearl-label" htmlFor="rg-name">Full name</label>
                       <input
@@ -368,8 +449,8 @@ export function EventDetailPage() {
                       </div>
                     )}
 
-                    <button type="submit" className="pearl-btn pearl-btn-primary" disabled={busy}>
-                      {busy ? 'Submitting…' : seatsLeft === 0 ? 'Join waitlist' : 'Register'}
+                    <button type="submit" className="pearl-btn pearl-btn-primary" disabled={busy || isClosed}>
+                      {busy ? 'Submitting…' : isClosed ? 'Registrations closed' : 'Register'}
                     </button>
                   </form>
                   )}

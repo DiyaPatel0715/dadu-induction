@@ -1,4 +1,4 @@
-import { BrowserRouter, Route, Routes } from 'react-router-dom';
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AdminBookingsPage } from './roles/admin/pages/AdminBookingsPage/index.jsx';
 import { AdminEventsPage } from './roles/admin/pages/AdminEventsPage/index.jsx';
 import { AdminGuestsPage } from './roles/admin/pages/AdminGuestsPage/index.jsx';
@@ -12,7 +12,6 @@ import { WalletPage } from './roles/attendee/pages/WalletPage/index.jsx';
 import { ClubBookingsPage } from './roles/club/pages/ClubBookingsPage/index.jsx';
 import { ClubEventsPage } from './roles/club/pages/ClubEventsPage/index.jsx';
 import { ClubHomePage } from './roles/club/pages/ClubHomePage/index.jsx';
-import { ClubRedeemPage } from './roles/club/pages/ClubRedeemPage/index.jsx';
 import { HelpDeskPage } from './roles/club/pages/HelpDeskPage/index.jsx';
 import { GuestHomePage } from './roles/guest/pages/GuestHomePage/index.jsx';
 import { EventDetailPage } from './roles/public/pages/EventDetailPage/index.jsx';
@@ -102,11 +101,7 @@ export function App() {
               />
               <Route
                 path="/club/redeem"
-                element={
-                  <ProtectedRoute allowedRoles={['club', 'admin']}>
-                    <ClubRedeemPage />
-                  </ProtectedRoute>
-                }
+                element={<Navigate to="/club/events" replace />}
               />
               <Route
                 path="/club/events"

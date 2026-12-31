@@ -48,7 +48,13 @@ router.post('/redeem', requireIdempotencyKey, validate(redeemEventSchema), async
     });
     if (!result.replayed) {
       liveBus.emit('live', { type: 'sale' });
-      if (result.registrationId) liveBus.emit('registration', { eventId: result.eventId });
+      if (result.registrationId) {
+        liveBus.emit('registration', {
+          eventId: result.eventId,
+          clubId: req.user.club_id,
+          coHostClubId: result.coHostClubId || null,
+        });
+      }
     }
     res.status(result.replayed ? 200 : 201).json(result);
   } catch (err) {

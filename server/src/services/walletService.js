@@ -305,7 +305,132 @@ export async function redeemForStallOrder({ vendorUserId, vendorRole = 'vendor',
   });
 }
 
-/** Club redemption for its OWN paid event (or casino play chips, no cash-out). */
+function isOrganiserClub(ev, clubId) {
+  return Boolean(clubId && (ev.club_id === clubId || ev.co_host_club_id === clubId));
+}
+
+/**
+ * Direct one-step wallet payment for an attendee's own paid-event registration.
+ * Locks registration + wallet rows, checks idempotency key, blocks double payment,
+ * and refuses to charge a club's own account for its own (or co-hosted) event.
+ */
+export async function payRegistrationFromWallet({ userId, registrationId, idempotencyKey }) {
+  return withTransaction(async (client) => {
+    const existing = await client.query(
+      'SELECT * FROM wallet_ledger WHERE idempotency_key = $1',
+      [idempotencyKey]
+    );
+    if (existing.rowCount > 0) {
+      if (existing.rows[0].wallet_user_id !== userId) {
+        throw new HttpError(409, 'This request key was already used.', 'IDEMPOTENCY_CONFLICT');
+      }
+      const w = await client.query('SELECT balance_paise FROM wallets WHERE user_id = $1', [userId]);
+      return {
+        registrationId,
+        paymentStatus: 'paid',
+        totalPaise: Math.abs(existing.rows[0].amount_paise),
+        balancePaise: w.rows[0]?.balance_paise ?? existing.rows[0].balance_after,
+        ledgerEntry: existing.rows[0],
+        replayed: true,
+      };
+    }
+
+    const regRes = await client.query(
+      `SELECT r.id, r.event_id, r.user_id, r.status, r.payment_status,
+              e.title, e.club_id, e.co_host_club_id, e.wallet_mode, e.entry_fee_paise
+       FROM registrations r
+       JOIN events e ON e.id = r.event_id
+       WHERE r.id = $1
+       FOR UPDATE OF r`,
+      [registrationId]
+    );
+    const reg = regRes.rows[0];
+    if (!reg) throw new HttpError(404, 'Registration not found.', 'REGISTRATION_NOT_FOUND');
+    if (reg.user_id !== userId) {
+      throw new HttpError(403, 'You can only pay for your own registration.', 'FORBIDDEN');
+    }
+    if (reg.status !== 'confirmed') {
+      throw new HttpError(409, 'Only confirmed registrations can be paid.', 'NOT_CONFIRMED');
+    }
+
+    const uRes = await client.query('SELECT club_id FROM users WHERE id = $1', [userId]);
+    if (isOrganiserClub(reg, uRes.rows[0]?.club_id)) {
+      throw new HttpError(400, 'Your club does not need to pay for its own event.', 'OWN_CLUB_EVENT');
+    }
+
+    if (reg.wallet_mode === 'free' || reg.entry_fee_paise <= 0) {
+      throw new HttpError(400, `${reg.title} is free and does not require payment.`, 'EVENT_IS_FREE');
+    }
+    if (reg.payment_status === 'paid') {
+      throw new HttpError(409, 'This registration has already been paid.', 'ALREADY_PAID');
+    }
+
+    await client.query(
+      'INSERT INTO wallets (user_id, balance_paise) VALUES ($1, 0) ON CONFLICT (user_id) DO NOTHING',
+      [userId]
+    );
+    const wRes = await client.query(
+      'SELECT balance_paise FROM wallets WHERE user_id = $1 FOR UPDATE',
+      [userId]
+    );
+    const feePaise = reg.entry_fee_paise;
+    if (wRes.rows[0].balance_paise < feePaise) {
+      throw new HttpError(
+        409,
+        `Not enough balance. Top up your wallet first (need ₹${(feePaise / 100).toFixed(0)}, have ₹${(wRes.rows[0].balance_paise / 100).toFixed(0)}).`,
+        'INSUFFICIENT_BALANCE'
+      );
+    }
+
+    const newBalance = wRes.rows[0].balance_paise - feePaise;
+    await client.query(
+      'UPDATE wallets SET balance_paise = $1, updated_at = NOW() WHERE user_id = $2',
+      [newBalance, userId]
+    );
+
+    const isCasino = reg.wallet_mode === 'play_coupons_no_cashout';
+    const ledgerRes = await client.query(
+      `INSERT INTO wallet_ledger
+         (wallet_user_id, entry_type, target_type, amount_paise, balance_after, idempotency_key,
+          event_id, club_id, actor_user_id, note)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $1, $9)
+       RETURNING *`,
+      [
+        userId,
+        isCasino ? 'play_chip_purchase' : 'redeem',
+        isCasino ? 'casino_chips' : 'event',
+        -feePaise,
+        newBalance,
+        idempotencyKey,
+        reg.event_id,
+        reg.club_id,
+        `Entry fee paid for ${reg.title}`,
+      ]
+    );
+
+    await client.query(
+      `UPDATE registrations
+       SET payment_status = 'paid', fee_paid_paise = $1, paid_ledger_id = $2, paid_at = NOW(), updated_at = NOW()
+       WHERE id = $3`,
+      [feePaise, ledgerRes.rows[0].id, reg.id]
+    );
+
+    return {
+      registrationId: reg.id,
+      eventId: reg.event_id,
+      clubId: reg.club_id,
+      coHostClubId: reg.co_host_club_id,
+      eventTitle: reg.title,
+      paymentStatus: 'paid',
+      totalPaise: feePaise,
+      balancePaise: newBalance,
+      ledgerEntry: ledgerRes.rows[0],
+      replayed: false,
+    };
+  });
+}
+
+/** Club redemption for its OWN or CO-HOSTED paid event (or casino play chips, no cash-out). */
 export async function redeemForClubEvent({
   clubUser,
   eventId,
@@ -325,13 +450,13 @@ export async function redeemForClubEvent({
     }
 
     const evRes = await client.query(
-      'SELECT id, title, club_id, wallet_mode, entry_fee_paise FROM events WHERE id = $1',
+      'SELECT id, title, club_id, co_host_club_id, wallet_mode, entry_fee_paise FROM events WHERE id = $1',
       [eventId]
     );
     const ev = evRes.rows[0];
     if (!ev) throw new HttpError(404, 'Event not found.', 'EVENT_NOT_FOUND');
-    if (clubUser.role !== 'admin' && ev.club_id !== clubUser.club_id) {
-      throw new HttpError(403, 'You can only accept payments for your own club events.', 'NOT_EVENT_CLUB');
+    if (clubUser.role !== 'admin' && !isOrganiserClub(ev, clubUser.club_id)) {
+      throw new HttpError(403, 'You can only accept payments for your own or co-hosted club events.', 'NOT_EVENT_CLUB');
     }
     if (ev.wallet_mode === 'free' || ev.entry_fee_paise <= 0) {
       throw new HttpError(400, `${ev.title} is free and does not require payment.`, 'EVENT_IS_FREE');
@@ -354,8 +479,10 @@ export async function redeemForClubEvent({
       }
     }
 
-    const totalPaise = ev.entry_fee_paise * (reg ? 1 : quantity);
     const isCasino = ev.wallet_mode === 'play_coupons_no_cashout';
+    // Fixed entry fee (no quantity selector) for regular paid events; quantity allowed ONLY for casino chips
+    const effQuantity = isCasino && !reg ? quantity : 1;
+    const totalPaise = ev.entry_fee_paise * effQuantity;
 
     const debit = await debitWalletWithQr(client, {
       rawQrToken,
@@ -380,14 +507,14 @@ export async function redeemForClubEvent({
       }
       await client.query(
         `UPDATE registrations
-         SET payment_status = 'paid', paid_ledger_id = $1, paid_at = NOW()
-         WHERE id = $2`,
-        [debit.ledgerEntry.id, reg.id]
+         SET payment_status = 'paid', fee_paid_paise = $1, paid_ledger_id = $2, paid_at = NOW(), updated_at = NOW()
+         WHERE id = $3`,
+        [totalPaise, debit.ledgerEntry.id, reg.id]
       );
     }
 
     if (isCasino) {
-      const chipsGranted = quantity * 100;
+      const chipsGranted = effQuantity * 100;
       await client.query(
         'INSERT INTO casino_chip_balances (user_id, chip_balance) VALUES ($1, 0) ON CONFLICT (user_id) DO NOTHING',
         [debit.buyerUserId]
@@ -403,10 +530,10 @@ export async function redeemForClubEvent({
       eventTitle: ev.title,
       registrationId: reg?.id || null,
       paymentStatus: reg ? 'paid' : null,
-      quantity: reg ? 1 : quantity,
+      quantity: effQuantity,
       totalPaise,
       walletMode: ev.wallet_mode,
-      chipsGranted: isCasino ? quantity * 100 : 0,
+      chipsGranted: isCasino ? effQuantity * 100 : 0,
       ledgerEntry: debit.ledgerEntry,
       replayed: false,
     };
@@ -442,7 +569,10 @@ export async function listClubPaidEvents(clubId, isAdmin = false) {
          FROM events WHERE wallet_mode <> 'free' AND entry_fee_paise > 0 ORDER BY title`)
     : await query(
         `SELECT id, title, wallet_mode, entry_fee_paise, poster_url
-         FROM events WHERE club_id = $1 AND wallet_mode <> 'free' AND entry_fee_paise > 0 ORDER BY title`,
+         FROM events
+         WHERE (club_id = $1 OR co_host_club_id = $1)
+           AND wallet_mode <> 'free' AND entry_fee_paise > 0
+         ORDER BY title`,
         [clubId]
       );
   return res.rows;
@@ -464,7 +594,8 @@ export async function listClubEventRedemptions(clubId, isAdmin = false) {
          FROM wallet_ledger l
          JOIN events e ON e.id = l.event_id
          JOIN users u ON u.id = l.wallet_user_id
-         WHERE l.club_id = $1 AND l.target_type IN ('event', 'casino_chips')
+         WHERE (e.club_id = $1 OR e.co_host_club_id = $1)
+           AND l.target_type IN ('event', 'casino_chips')
          ORDER BY l.created_at DESC LIMIT 50`,
         [clubId]
       );
@@ -472,12 +603,13 @@ export async function listClubEventRedemptions(clubId, isAdmin = false) {
 }
 
 export async function getAdminSalesOverview() {
-  const [totalsRes, stallSalesRes, eventSalesRes, txRes] = await Promise.all([
+  const [totalsRes, stallSalesRes, eventSalesRes, txRes, countsRes] = await Promise.all([
     query(`
       SELECT
         COALESCE(SUM(CASE WHEN entry_type = 'topup' THEN amount_paise ELSE 0 END), 0)::int AS total_topups_paise,
         COALESCE(SUM(CASE WHEN target_type = 'stall' THEN ABS(amount_paise) ELSE 0 END), 0)::int AS stall_sales_paise,
         COALESCE(SUM(CASE WHEN target_type IN ('event', 'casino_chips') THEN ABS(amount_paise) ELSE 0 END), 0)::int AS event_sales_paise,
+        COALESCE(SUM(CASE WHEN target_type IN ('stall', 'event', 'casino_chips') THEN ABS(amount_paise) ELSE 0 END), 0)::int AS total_income_paise,
         COUNT(*)::int AS total_transactions
       FROM wallet_ledger
     `),
@@ -501,7 +633,7 @@ export async function getAdminSalesOverview() {
     `),
     query(`
       SELECT l.id, l.entry_type, l.target_type, l.amount_paise, l.balance_after,
-             l.note, l.created_at,
+             l.note, l.created_at, l.stall_id, l.event_id,
              buyer.name AS buyer_name,
              s.name AS stall_name,
              e.title AS event_title
@@ -512,10 +644,16 @@ export async function getAdminSalesOverview() {
       ORDER BY l.created_at DESC
       LIMIT 150
     `),
+    query(`
+      SELECT
+        (SELECT COUNT(*)::int FROM registrations WHERE status = 'confirmed') AS confirmed_registrations,
+        (SELECT COUNT(*)::int FROM checkins) AS total_checkins
+    `),
   ]);
 
   return {
     totals: totalsRes.rows[0],
+    activity: countsRes.rows[0],
     byStall: stallSalesRes.rows,
     byEvent: eventSalesRes.rows,
     transactions: txRes.rows,

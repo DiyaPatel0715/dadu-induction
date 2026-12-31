@@ -40,7 +40,8 @@ dadu/
 │       │       ├── 009_menu_wait_time.sql
 │       │       ├── 010_help_requests_and_icc.sql
 │       │       ├── 011_events_featured.sql
-│       │       └── 012_club_help_requests.sql
+│       │       ├── 012_club_help_requests.sql
+│       │       └── 013_cohosts_slots_neon_party.sql
 │       ├── middleware/             # auth (JWT/RBAC), errorHandler, idempotency, validate
 │       ├── services/               # Core logic written ONCE, shared by all roles:
 │       │   ├── authService.js      # Attendee-only signup, admin provisioning, login
@@ -68,6 +69,7 @@ dadu/
 │           ├── testVendorScope.js         # Vendor stall isolation, Crowd Planner PII check, event block
 │           ├── testHelpAlertsAndIcc.js    # Dept logins, inter-dept requests, live counts, ICC RBAC & isolation
 │           ├── testHappeningNow.js        # Overnight & exact boundaries, admin preview isolation, Featured RBAC
+│           ├── testRoundChanges.js        # Double pay, unpaid/reused pass, Neon Party slots, co-host, closed, sales, vendor help
 │           └── testStage6.js              # Guest invites, QR check-in, live SSE metrics snapshot
 └── client/
     ├── public/

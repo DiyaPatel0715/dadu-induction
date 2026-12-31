@@ -76,7 +76,7 @@ async function run() {
     );
     tempSessionId = tempSessRes.rows[0].id;
 
-    // 2. Simultaneous last-seat registrations -> exactly 1 confirmed, 1 waitlisted
+    // 2. Simultaneous last-seat registrations -> exactly 1 confirmed, 1 rejected (REGISTRATIONS_CLOSED, no waitlist)
     const emailA = `t3-a-${Date.now()}@example.invalid`;
     const emailB = `t3-b-${Date.now()}@example.invalid`;
     cleanupRegEmails.push(emailA, emailB);
@@ -103,18 +103,23 @@ async function run() {
         teamMembers: ['B1', 'B2'],
       }),
     ]);
-    assert.equal(race.filter((r) => r.status === 'fulfilled').length, 1 + 1);
-    const statuses = race.map((r) => r.value.registration.status).sort();
-    assert.deepEqual(statuses, ['confirmed', 'waitlisted']);
-    console.log('[PASS] Simultaneous last-seat registrations: 1 confirmed, 1 waitlisted');
+    const won = race.filter((r) => r.status === 'fulfilled');
+    const lost = race.filter((r) => r.status === 'rejected');
+    assert.equal(won.length, 1, 'Expected exactly 1 confirmed seat');
+    assert.equal(lost.length, 1, 'Expected exactly 1 rejected when full');
+    assert.equal(won[0].value.registration.status, 'confirmed');
+    assert.equal(lost[0].reason.code, 'REGISTRATIONS_CLOSED');
+    console.log('[PASS] Simultaneous last-seat registrations: 1 confirmed, 1 REGISTRATIONS_CLOSED (no waitlist)');
 
     // 3. Duplicate registration blocked (same email different case)
+    const winnerEmail = won[0].value.registration.email;
+    await query('UPDATE events SET capacity = 2 WHERE id = $1', [tempEventId]);
     await assert.rejects(
       () =>
         registerForEvent({
           eventId: tempEventId,
           fullName: `${PREFIX} Dup`,
-          email: emailA.toUpperCase(),
+          email: winnerEmail.toUpperCase(),
           phone: '9000033333',
           college: 'BITS Hyderabad',
           teamName: 'Dup Team',
@@ -122,17 +127,18 @@ async function run() {
         }),
       (err) => err.code === 'DUPLICATE_REGISTRATION'
     );
+    await query('UPDATE events SET capacity = 1 WHERE id = $1', [tempEventId]);
     console.log('[PASS] Duplicate registration blocked (DUPLICATE_REGISTRATION)');
 
     // 4. Live DB stats: team event reports both teams and total people; empty event reports 0
     const stats = await listEventsWithStats({ clubId: lsdClub.club_id });
     const tempStat = stats.find((e) => e.id === tempEventId);
     assert.equal(tempStat.confirmed_count, 1);
-    assert.equal(tempStat.waitlisted_count, 1);
+    assert.equal(tempStat.waitlisted_count, 0);
     assert.equal(tempStat.teams_count, 1);
     assert.ok(tempStat.total_people_count === 2 || tempStat.total_people_count === 3);
     assert.equal(tempStat.checked_in_count, 0);
-    console.log(`[PASS] Team event live counts: ${tempStat.teams_count} team, ${tempStat.total_people_count} people, ${tempStat.waitlisted_count} waitlisted`);
+    console.log(`[PASS] Team event live counts: ${tempStat.teams_count} team, ${tempStat.total_people_count} people, 0 waitlisted`);
 
     // 5. Multi-day per-session check-in on The Chill Room (Day 1 allowed, repeat Day 1 blocked, Day 2 allowed!)
     const multiEmail = `t3-multi-${Date.now()}@example.invalid`;

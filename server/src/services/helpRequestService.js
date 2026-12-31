@@ -247,9 +247,26 @@ export async function listHelpRequests(actor = null) {
   return res.rows;
 }
 
-/** Requests sent BY this club/department to other departments, with live status & decline reason. */
+/** Requests sent BY this club/department (or vendor) to departments, with live status & decline reason. */
 export async function listSentHelpRequests(actor) {
-  if (!actor?.club_id) return [];
+  if (!actor) return [];
+  if (actor.club_id) {
+    const res = await query(
+      `SELECT h.id, h.problem_category, h.help_type, h.needed_at, h.department_code, h.description,
+              h.status, h.response_note, h.created_at, h.updated_at,
+              v.name AS venue_name,
+              d.full_name AS department_name, d.g_block_room,
+              (d.club_id IS NULL) AS handled_by_admin
+       FROM help_requests h
+       LEFT JOIN venues v ON v.id = h.venue_id
+       LEFT JOIN department_help_desks d ON d.id = h.department_id
+       WHERE h.sender_club_id = $1
+       ORDER BY h.created_at DESC
+       LIMIT 40`,
+      [actor.club_id]
+    );
+    return res.rows;
+  }
   const res = await query(
     `SELECT h.id, h.problem_category, h.help_type, h.needed_at, h.department_code, h.description,
             h.status, h.response_note, h.created_at, h.updated_at,
@@ -259,10 +276,10 @@ export async function listSentHelpRequests(actor) {
      FROM help_requests h
      LEFT JOIN venues v ON v.id = h.venue_id
      LEFT JOIN department_help_desks d ON d.id = h.department_id
-     WHERE h.sender_club_id = $1
+     WHERE h.reporter_user_id = $1 AND h.is_inter_department = TRUE
      ORDER BY h.created_at DESC
      LIMIT 40`,
-    [actor.club_id]
+    [actor.id]
   );
   return res.rows;
 }
