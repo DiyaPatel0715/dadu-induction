@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { query } from '../../db/pool.js';
 import { HttpError } from '../../middleware/auth.js';
 import { validate } from '../../middleware/validate.js';
+import { decideEventFeeChange } from '../../services/bookingService.js';
 import { liveBus } from '../../services/eventBus.js';
 import {
   checkInByPassQr,
@@ -20,6 +21,25 @@ const checkinSchema = z.object({
 
 const featuredSchema = z.object({
   isFeatured: z.boolean(),
+});
+
+const feeDecisionSchema = z.object({
+  decision: z.enum(['approved', 'rejected']),
+});
+
+router.patch('/events/:eventId/fee-change-decision', validate(feeDecisionSchema), async (req, res, next) => {
+  try {
+    const event = await decideEventFeeChange({
+      eventId: req.params.eventId,
+      decision: req.body.decision,
+      adminUserId: req.user.id,
+    });
+    liveBus.emit('live', { type: 'event', eventId: event.id });
+    liveBus.emit('registration', { eventId: event.id, clubId: event.club_id, coHostClubId: event.co_host_club_id });
+    res.json({ event });
+  } catch (err) {
+    next(err);
+  }
 });
 
 router.patch('/events/:eventId/featured', validate(featuredSchema), async (req, res, next) => {

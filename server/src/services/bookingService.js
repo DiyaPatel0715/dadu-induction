@@ -33,6 +33,9 @@ export async function listBookings({ venueId, status, from, to, clubId } = {}) {
   const res = await query(
     `SELECT b.id, b.venue_id, b.requested_by, b.club_id, b.purpose,
             b.starts_at, b.ends_at, b.headcount, b.requirements,
+            b.is_public_event, b.event_title, b.event_description, b.event_fee_paise,
+            b.event_capacity, b.event_is_team, b.event_max_team_size, b.published_event_id,
+            pe.slug AS published_event_slug,
             b.status, b.reviewed_by, b.review_note, b.reviewed_at, b.created_at,
             v.name AS venue_name, v.slug AS venue_slug, v.svg_group_id, v.capacity AS venue_capacity,
             c.name AS club_name, c.slug AS club_slug,
@@ -47,6 +50,7 @@ export async function listBookings({ venueId, status, from, to, clubId } = {}) {
             ) AS has_approved_clash
      FROM room_bookings b
      JOIN venues v ON v.id = b.venue_id
+     LEFT JOIN events pe ON pe.id = b.published_event_id
      LEFT JOIN clubs c ON c.id = b.club_id
      LEFT JOIN users req_u ON req_u.id = b.requested_by
      LEFT JOIN users rev_u ON rev_u.id = b.reviewed_by
@@ -208,8 +212,31 @@ async function validateBookingSlot(client, { venueId, startsAt, endsAt, headcoun
   return venue;
 }
 
+function makeEventSlug(title) {
+  const base = String(title || 'event')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 48) || 'event';
+  return `${base}-${crypto.randomBytes(2).toString('hex')}`;
+}
+
+function istDateString(ts) {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date(ts));
+}
+
+function istHour(ts) {
+  const str = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Asia/Kolkata',
+    hour: '2-digit',
+    hour12: false,
+  }).format(new Date(ts));
+  return Number(str);
+}
+
 /**
  * Club booking request — ALWAYS inserted as 'pending' for admin approval.
+ * Optionally carries a public event proposal (created ONLY when admin approves).
  */
 export async function requestBooking({
   venueId,
@@ -220,9 +247,59 @@ export async function requestBooking({
   endsAt,
   headcount,
   requirements,
+  isPublicEvent = false,
+  eventTitle = '',
+  eventDescription = '',
+  eventFeeRupees = 0,
+  eventCapacity = null,
+  eventIsTeam = false,
+  eventMaxTeamSize = null,
 }) {
   return withTransaction(async (client) => {
-    await validateBookingSlot(client, { venueId, startsAt, endsAt, headcount });
+    const venue = await validateBookingSlot(client, { venueId, startsAt, endsAt, headcount });
+
+    let cleanTitle = null;
+    let cleanDesc = '';
+    let feePaise = 0;
+    let cap = null;
+    let isTeam = false;
+    let maxTeam = null;
+
+    if (isPublicEvent) {
+      cleanTitle = String(eventTitle || '').trim();
+      if (cleanTitle.length < 3 || cleanTitle.length > 120) {
+        throw new HttpError(400, 'Please enter an event title (3–120 characters).', 'INVALID_EVENT_TITLE');
+      }
+      cleanDesc = String(eventDescription || '').trim().slice(0, 800);
+
+      const feeNum = Number(eventFeeRupees ?? 0);
+      if (!Number.isInteger(feeNum) || feeNum < 0 || feeNum > 5000) {
+        throw new HttpError(400, 'Registration fee must be a whole number between ₹0 and ₹5,000.', 'INVALID_FEE');
+      }
+      feePaise = feeNum * 100;
+
+      const capNum = eventCapacity !== null && eventCapacity !== '' ? Number(eventCapacity) : Number(headcount);
+      if (!Number.isInteger(capNum) || capNum < 1) {
+        throw new HttpError(400, 'Event capacity must be at least 1.', 'INVALID_CAPACITY');
+      }
+      if (capNum > venue.capacity) {
+        throw new HttpError(
+          400,
+          `Event capacity (${capNum}) cannot exceed "${venue.name}" capacity (${venue.capacity}).`,
+          'CAPACITY_EXCEEDS_ROOM'
+        );
+      }
+      cap = capNum;
+
+      isTeam = Boolean(eventIsTeam);
+      if (isTeam) {
+        const teamNum = Number(eventMaxTeamSize);
+        if (!Number.isInteger(teamNum) || teamNum < 2 || teamNum > 20) {
+          throw new HttpError(400, 'Team size must be a whole number between 2 and 20.', 'INVALID_TEAM_SIZE');
+        }
+        maxTeam = teamNum;
+      }
+    }
 
     const clashRes = await client.query(
       `SELECT purpose FROM room_bookings
@@ -234,10 +311,28 @@ export async function requestBooking({
 
     const res = await client.query(
       `INSERT INTO room_bookings
-         (venue_id, requested_by, club_id, purpose, starts_at, ends_at, headcount, requirements, status)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'pending')
+         (venue_id, requested_by, club_id, purpose, starts_at, ends_at, headcount, requirements,
+          is_public_event, event_title, event_description, event_fee_paise, event_capacity,
+          event_is_team, event_max_team_size, status)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, 'pending')
        RETURNING *`,
-      [venueId, requestedBy, clubId || null, purpose.trim(), startsAt, endsAt, headcount, (requirements || '').trim()]
+      [
+        venueId,
+        requestedBy,
+        clubId || null,
+        purpose.trim(),
+        startsAt,
+        endsAt,
+        headcount,
+        (requirements || '').trim(),
+        Boolean(isPublicEvent),
+        cleanTitle,
+        cleanDesc,
+        feePaise,
+        cap,
+        isTeam,
+        maxTeam,
+      ]
     );
 
     await logAuditEvent({
@@ -246,7 +341,13 @@ export async function requestBooking({
       action: 'booking_requested',
       entityType: 'room_booking',
       entityId: res.rows[0].id,
-      meta: { venueId, purpose: purpose.trim(), headcount },
+      meta: {
+        venueId,
+        purpose: purpose.trim(),
+        headcount,
+        isPublicEvent: Boolean(isPublicEvent),
+        eventFeePaise: feePaise,
+      },
     });
 
     return {
@@ -301,7 +402,11 @@ export async function bookRoomByAdmin({
   });
 }
 
-/** Admin approves or rejects a pending club request. */
+/**
+ * Admin approves or rejects a pending club request.
+ * If approved and `is_public_event` is TRUE, creates the published event and its
+ * session atomically inside the SAME DB transaction (default disco poster).
+ */
 export async function decideBooking({ bookingId, decision, reviewNote = '', adminUserId }) {
   if (!['approved', 'rejected'].includes(decision)) {
     throw new HttpError(400, 'Please choose approve or reject.', 'INVALID_DECISION');
@@ -330,19 +435,79 @@ export async function decideBooking({ bookingId, decision, reviewNote = '', admi
          RETURNING *`,
         [decision, adminUserId, cleanNote || (decision === 'approved' ? 'Approved' : ''), bookingId]
       );
+      let finalRow = res.rows[0];
 
-      await client.query(
-        `INSERT INTO audit_logs (actor_id, action, entity_type, entity_id, meta)
-         VALUES ($1, $2, 'room_booking', $3, $4::jsonb)`,
-        [
-          adminUserId,
-          `booking_${decision}`,
-          bookingId,
-          JSON.stringify({ venueId: booking.venue_id, purpose: booking.purpose, note: cleanNote }),
-        ]
-      );
+      // Create the public event + session strictly in the same transaction on approval.
+      if (decision === 'approved' && booking.is_public_event && !booking.published_event_id) {
+        const festRes = await client.query(
+          'SELECT day1_date, day2_date, day3_date FROM fest_settings WHERE id = 1'
+        );
+        const fest = festRes.rows[0];
+        const startDateStr = istDateString(booking.starts_at);
+        const endDateStr = istDateString(booking.ends_at);
+        let displayDay = 1;
+        if (fest?.day3_date && startDateStr >= fest.day3_date) displayDay = 3;
+        else if (fest?.day2_date && startDateStr >= fest.day2_date) displayDay = 2;
+        const isOvernight = endDateStr > startDateStr || istHour(booking.starts_at) >= 23;
 
-      return res.rows[0];
+        const slug = makeEventSlug(booking.event_title || booking.purpose);
+        const feePaise = booking.event_fee_paise || 0;
+        const walletMode = feePaise > 0 ? 'entry_fee' : 'free';
+        const cap = booking.event_capacity || booking.headcount;
+
+        const evIns = await client.query(
+          `INSERT INTO events
+             (slug, title, club_id, description, poster_url, is_team_event, max_team_size,
+              capacity, wallet_mode, entry_fee_paise, is_published)
+           VALUES ($1, $2, $3, $4, '/posters/default-disco.svg', $5, $6, $7, $8, $9, TRUE)
+           RETURNING *`,
+          [
+            slug,
+            (booking.event_title || booking.purpose).trim(),
+            booking.club_id,
+            booking.event_description || '',
+            Boolean(booking.event_is_team),
+            booking.event_is_team ? booking.event_max_team_size : null,
+            cap,
+            walletMode,
+            feePaise,
+          ]
+        );
+        const createdEv = evIns.rows[0];
+
+        await client.query(
+          `INSERT INTO event_sessions
+             (event_id, venue_id, booking_id, display_day, starts_at, ends_at, is_overnight, label)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, '')`,
+          [createdEv.id, booking.venue_id, booking.id, displayDay, booking.starts_at, booking.ends_at, isOvernight]
+        );
+
+        const linkRes = await client.query(
+          `UPDATE room_bookings SET published_event_id = $1 WHERE id = $2 RETURNING *`,
+          [createdEv.id, booking.id]
+        );
+        finalRow = { ...linkRes.rows[0], published_event_slug: createdEv.slug };
+
+        await logAuditEvent({
+          client,
+          actorId: adminUserId,
+          action: 'booking_event_published',
+          entityType: 'event',
+          entityId: createdEv.id,
+          meta: { bookingId, title: createdEv.title, feePaise, walletMode },
+        });
+      }
+
+      await logAuditEvent({
+        client,
+        actorId: adminUserId,
+        action: `booking_${decision}`,
+        entityType: 'room_booking',
+        entityId: bookingId,
+        meta: { venueId: booking.venue_id, purpose: booking.purpose, note: cleanNote },
+      });
+
+      return finalRow;
     } catch (err) {
       if (err?.code === '23P01') {
         throw new HttpError(409, 'That room is already booked for this time.', 'BOOKING_CONFLICT');
@@ -352,7 +517,11 @@ export async function decideBooking({ bookingId, decision, reviewNote = '', admi
   });
 }
 
-/** Cancels a booking (club may cancel its own pending request; admin may cancel pending/approved). */
+/**
+ * Cancels a booking (club may cancel its own pending request; admin may cancel pending/approved).
+ * If the booking published a public event, unpublishes it immediately, cancels registrations,
+ * and refunds every paid registration ONCE ONLY through the append-only wallet_ledger.
+ */
 export async function cancelBooking({ bookingId, actor, reason = '' }) {
   return withTransaction(async (client) => {
     const existing = await client.query('SELECT * FROM room_bookings WHERE id = $1 FOR UPDATE', [bookingId]);
@@ -379,14 +548,239 @@ export async function cancelBooking({ bookingId, actor, reason = '' }) {
        RETURNING *`,
       [reason.trim(), bookingId]
     );
+
+    let eventId = booking.published_event_id;
+    if (!eventId) {
+      const linkedSess = await client.query(
+        'SELECT event_id FROM event_sessions WHERE booking_id = $1 LIMIT 1',
+        [bookingId]
+      );
+      eventId = linkedSess.rows[0]?.event_id || null;
+    }
+
+    let refundedCount = 0;
+    let refundedTotalPaise = 0;
+
+    if (eventId) {
+      const evRes = await client.query(
+        `UPDATE events SET is_published = FALSE, pending_fee_paise = NULL, updated_at = NOW()
+         WHERE id = $1 RETURNING id, title, club_id, co_host_club_id`,
+        [eventId]
+      );
+      const ev = evRes.rows[0];
+
+      // Lock all registrations for this event so concurrent actions cannot double-refund.
+      const regsRes = await client.query(
+        `SELECT r.id, r.user_id, r.status, r.payment_status, r.fee_paid_paise, r.paid_ledger_id, r.refund_ledger_id
+         FROM registrations r
+         WHERE r.event_id = $1
+         FOR UPDATE`,
+        [eventId]
+      );
+
+      for (const r of regsRes.rows) {
+        if (r.payment_status === 'paid' && !r.refund_ledger_id && r.user_id) {
+          let refundPaise = r.fee_paid_paise || 0;
+          if (!refundPaise && r.paid_ledger_id) {
+            const lRes = await client.query('SELECT amount_paise FROM wallet_ledger WHERE id = $1', [r.paid_ledger_id]);
+            refundPaise = Math.abs(lRes.rows[0]?.amount_paise || 0);
+          }
+
+          if (refundPaise > 0) {
+            const idemKey = `refund:reg:${r.id}`;
+            const dupCheck = await client.query(
+              'SELECT id FROM wallet_ledger WHERE idempotency_key = $1',
+              [idemKey]
+            );
+            if (dupCheck.rowCount === 0) {
+              await client.query(
+                'INSERT INTO wallets (user_id, balance_paise) VALUES ($1, 0) ON CONFLICT (user_id) DO NOTHING',
+                [r.user_id]
+              );
+              const wRes = await client.query(
+                'SELECT balance_paise FROM wallets WHERE user_id = $1 FOR UPDATE',
+                [r.user_id]
+              );
+              const newBal = wRes.rows[0].balance_paise + refundPaise;
+              await client.query(
+                'UPDATE wallets SET balance_paise = $1, updated_at = NOW() WHERE user_id = $2',
+                [newBal, r.user_id]
+              );
+              const refLedger = await client.query(
+                `INSERT INTO wallet_ledger
+                   (wallet_user_id, entry_type, target_type, amount_paise, balance_after, idempotency_key,
+                    event_id, club_id, actor_user_id, note)
+                 VALUES ($1, 'refund', 'refund', $2, $3, $4, $5, $6, $7, $8)
+                 RETURNING id`,
+                [
+                  r.user_id,
+                  refundPaise,
+                  newBal,
+                  idemKey,
+                  eventId,
+                  ev?.club_id || null,
+                  actor.id,
+                  `Refund for cancelled event: ${ev?.title || booking.purpose}`,
+                ]
+              );
+              await client.query(
+                `UPDATE registrations
+                 SET status = 'cancelled', payment_status = 'refunded',
+                     refund_ledger_id = $1, refunded_at = NOW(), updated_at = NOW()
+                 WHERE id = $2`,
+                [refLedger.rows[0].id, r.id]
+              );
+              refundedCount += 1;
+              refundedTotalPaise += refundPaise;
+              await logAuditEvent({
+                client,
+                actorId: actor.id,
+                action: 'event_refund',
+                entityType: 'registration',
+                entityId: r.id,
+                meta: { eventId, refundPaise, walletUserId: r.user_id },
+              });
+            }
+          }
+        } else if (r.status !== 'cancelled') {
+          await client.query(
+            `UPDATE registrations SET status = 'cancelled', updated_at = NOW() WHERE id = $1`,
+            [r.id]
+          );
+        }
+      }
+
+      await logAuditEvent({
+        client,
+        actorId: actor.id,
+        action: 'event_cancelled',
+        entityType: 'event',
+        entityId: eventId,
+        meta: { bookingId, refundedCount, refundedTotalPaise },
+      });
+    }
+
     await logAuditEvent({
       client,
       actorId: actor.id,
       action: 'booking_cancelled',
       entityType: 'room_booking',
       entityId: bookingId,
-      meta: { venueId: booking.venue_id, purpose: booking.purpose, reason: reason.trim() },
+      meta: { venueId: booking.venue_id, purpose: booking.purpose, reason: reason.trim(), refundedCount },
     });
-    return res.rows[0];
+    return {
+      ...res.rows[0],
+      unpublished_event_id: eventId || null,
+      refunded_count: refundedCount,
+      refunded_total_paise: refundedTotalPaise,
+    };
+  });
+}
+
+/**
+ * Club requests a fee change for one of its own published events.
+ * Does NOT alter the active fee or any past payments until an admin approves.
+ */
+export async function requestEventFeeChange({ eventId, newFeeRupees, note = '', actor }) {
+  const feeNum = Number(newFeeRupees);
+  if (!Number.isInteger(feeNum) || feeNum < 0 || feeNum > 5000) {
+    throw new HttpError(400, 'Fee must be a whole number between ₹0 and ₹5,000.', 'INVALID_FEE');
+  }
+  const newFeePaise = feeNum * 100;
+
+  return withTransaction(async (client) => {
+    const evRes = await client.query(
+      'SELECT id, title, club_id, co_host_club_id, entry_fee_paise FROM events WHERE id = $1 FOR UPDATE',
+      [eventId]
+    );
+    const ev = evRes.rows[0];
+    if (!ev) throw new HttpError(404, 'Event not found.', 'EVENT_NOT_FOUND');
+    if (actor.role !== 'admin' && ev.club_id !== actor.club_id && ev.co_host_club_id !== actor.club_id) {
+      throw new HttpError(403, 'You can only request fee changes for your own club events.', 'FORBIDDEN');
+    }
+
+    const upd = await client.query(
+      `UPDATE events
+       SET pending_fee_paise = $1,
+           pending_fee_requested_by = $2,
+           pending_fee_requested_at = NOW(),
+           pending_fee_note = $3,
+           updated_at = NOW()
+       WHERE id = $4
+       RETURNING id, title, entry_fee_paise, wallet_mode, pending_fee_paise, pending_fee_note, pending_fee_requested_at`,
+      [newFeePaise, actor.id, String(note || '').trim().slice(0, 240), eventId]
+    );
+
+    await logAuditEvent({
+      client,
+      actorId: actor.id,
+      action: 'event_fee_change_requested',
+      entityType: 'event',
+      entityId: eventId,
+      meta: { oldFeePaise: ev.entry_fee_paise, requestedFeePaise: newFeePaise },
+    });
+    return upd.rows[0];
+  });
+}
+
+/**
+ * Admin approves or rejects a pending event fee change.
+ * Never alters past payments (`registrations.fee_paid_paise` or `wallet_ledger`).
+ */
+export async function decideEventFeeChange({ eventId, decision, adminUserId }) {
+  if (!['approved', 'rejected'].includes(decision)) {
+    throw new HttpError(400, 'Please choose approve or reject.', 'INVALID_DECISION');
+  }
+
+  return withTransaction(async (client) => {
+    const evRes = await client.query(
+      'SELECT id, title, entry_fee_paise, pending_fee_paise FROM events WHERE id = $1 FOR UPDATE',
+      [eventId]
+    );
+    const ev = evRes.rows[0];
+    if (!ev) throw new HttpError(404, 'Event not found.', 'EVENT_NOT_FOUND');
+    if (ev.pending_fee_paise === null) {
+      throw new HttpError(409, 'No fee change request is pending for this event.', 'NO_PENDING_FEE_CHANGE');
+    }
+
+    let upd;
+    if (decision === 'approved') {
+      const nextMode = ev.pending_fee_paise > 0 ? 'entry_fee' : 'free';
+      upd = await client.query(
+        `UPDATE events
+         SET entry_fee_paise = $1,
+             wallet_mode = $2,
+             pending_fee_paise = NULL,
+             pending_fee_requested_by = NULL,
+             pending_fee_requested_at = NULL,
+             pending_fee_note = '',
+             updated_at = NOW()
+         WHERE id = $3
+         RETURNING id, title, club_id, co_host_club_id, entry_fee_paise, wallet_mode, pending_fee_paise`,
+        [ev.pending_fee_paise, nextMode, eventId]
+      );
+    } else {
+      upd = await client.query(
+        `UPDATE events
+         SET pending_fee_paise = NULL,
+             pending_fee_requested_by = NULL,
+             pending_fee_requested_at = NULL,
+             pending_fee_note = '',
+             updated_at = NOW()
+         WHERE id = $1
+         RETURNING id, title, club_id, co_host_club_id, entry_fee_paise, wallet_mode, pending_fee_paise`,
+        [eventId]
+      );
+    }
+
+    await logAuditEvent({
+      client,
+      actorId: adminUserId,
+      action: `event_fee_change_${decision}`,
+      entityType: 'event',
+      entityId: eventId,
+      meta: { oldFeePaise: ev.entry_fee_paise, requestedFeePaise: ev.pending_fee_paise },
+    });
+    return upd.rows[0];
   });
 }

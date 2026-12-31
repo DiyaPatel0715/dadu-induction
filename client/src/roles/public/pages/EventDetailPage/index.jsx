@@ -221,6 +221,11 @@ export function EventDetailPage() {
                       Team event{event.max_team_size ? ` · max ${event.max_team_size}` : ''}
                     </span>
                   )}
+                  {event.wallet_mode === 'free' && (
+                    <span className="pearl-chip pearl-chip-cyan">
+                      Free registration
+                    </span>
+                  )}
                   {event.wallet_mode === 'entry_fee' && (
                     <span className="pearl-chip pearl-chip-cyan">
                       {formatRupees(event.entry_fee_paise)} wallet entry

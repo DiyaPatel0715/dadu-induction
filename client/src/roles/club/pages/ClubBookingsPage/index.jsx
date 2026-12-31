@@ -30,6 +30,13 @@ export function ClubBookingsPage() {
     endLocal: '2027-01-22T16:00',
     headcount: 40,
     requirements: '',
+    isPublicEvent: false,
+    eventTitle: '',
+    eventDescription: '',
+    eventFeeRupees: 0,
+    eventCapacity: 40,
+    eventIsTeam: false,
+    eventMaxTeamSize: 4,
   });
   const [error, setError] = useState('');
   const [warning, setWarning] = useState('');
@@ -82,11 +89,28 @@ export function ClubBookingsPage() {
           endsAt: toIstIso(form.endLocal),
           headcount: Number(form.headcount),
           requirements: form.requirements,
+          isPublicEvent: form.isPublicEvent,
+          eventTitle: form.isPublicEvent ? form.eventTitle : '',
+          eventDescription: form.isPublicEvent ? form.eventDescription : '',
+          eventFeeRupees: form.isPublicEvent ? Number(form.eventFeeRupees || 0) : 0,
+          eventCapacity: form.isPublicEvent ? Number(form.eventCapacity || form.headcount) : null,
+          eventIsTeam: form.isPublicEvent ? Boolean(form.eventIsTeam) : false,
+          eventMaxTeamSize:
+            form.isPublicEvent && form.eventIsTeam ? Number(form.eventMaxTeamSize || 4) : null,
         },
       });
       setSuccess(`Booking request submitted: "${res.booking.purpose}"`);
       if (res.warning) setWarning(res.warning);
-      setForm((prev) => ({ ...prev, purpose: '', requirements: '' }));
+      setForm((prev) => ({
+        ...prev,
+        purpose: '',
+        requirements: '',
+        isPublicEvent: false,
+        eventTitle: '',
+        eventDescription: '',
+        eventFeeRupees: 0,
+        eventIsTeam: false,
+      }));
       await loadAll(date);
     } catch (err) {
       setError(err.message);
@@ -220,6 +244,108 @@ export function ClubBookingsPage() {
                   onChange={(e) => setForm({ ...form, requirements: e.target.value })}
                 />
               </div>
+
+              <label className="wal-check-label" style={{ display: 'flex', gap: '0.55rem', alignItems: 'center', marginTop: '0.25rem' }}>
+                <input
+                  type="checkbox"
+                  checked={form.isPublicEvent}
+                  onChange={(e) =>
+                    setForm((prev) => ({
+                      ...prev,
+                      isPublicEvent: e.target.checked,
+                      eventTitle: prev.eventTitle || prev.purpose,
+                      eventCapacity: prev.headcount,
+                    }))
+                  }
+                />
+                <span>This is a public event (shows on schedule &amp; map once approved)</span>
+              </label>
+
+              {form.isPublicEvent && (
+                <div style={{ display: 'grid', gap: '0.7rem', paddingTop: '0.5rem', borderTop: '1px solid rgba(255,255,255,0.14)' }}>
+                  <div>
+                    <label className="pearl-label" htmlFor="bk-ev-title">Event Title</label>
+                    <input
+                      id="bk-ev-title"
+                      className="pearl-input"
+                      required
+                      minLength={3}
+                      maxLength={120}
+                      placeholder="e.g. Acoustic Open Mic"
+                      value={form.eventTitle}
+                      onChange={(e) => setForm({ ...form, eventTitle: e.target.value })}
+                    />
+                  </div>
+                  <div>
+                    <label className="pearl-label" htmlFor="bk-ev-desc">Description</label>
+                    <textarea
+                      id="bk-ev-desc"
+                      rows={2}
+                      className="pearl-input"
+                      maxLength={800}
+                      placeholder="Short teaser shown to attendees…"
+                      value={form.eventDescription}
+                      onChange={(e) => setForm({ ...form, eventDescription: e.target.value })}
+                    />
+                  </div>
+                  <div className="cbook-row">
+                    <div>
+                      <label className="pearl-label" htmlFor="bk-ev-fee">Registration Fee (₹, 0–5000)</label>
+                      <input
+                        id="bk-ev-fee"
+                        type="number"
+                        min={0}
+                        max={5000}
+                        step={1}
+                        className="pearl-input"
+                        required
+                        value={form.eventFeeRupees}
+                        onChange={(e) => setForm({ ...form, eventFeeRupees: e.target.value })}
+                      />
+                    </div>
+                    <div>
+                      <label className="pearl-label" htmlFor="bk-ev-cap">
+                        Event Capacity {selectedVenue ? `(max ${selectedVenue.capacity})` : ''}
+                      </label>
+                      <input
+                        id="bk-ev-cap"
+                        type="number"
+                        min={1}
+                        max={selectedVenue ? selectedVenue.capacity : undefined}
+                        className="pearl-input"
+                        required
+                        value={form.eventCapacity}
+                        onChange={(e) => setForm({ ...form, eventCapacity: e.target.value })}
+                      />
+                    </div>
+                  </div>
+                  <label className="wal-check-label" style={{ display: 'flex', gap: '0.55rem', alignItems: 'center' }}>
+                    <input
+                      type="checkbox"
+                      checked={form.eventIsTeam}
+                      onChange={(e) => setForm({ ...form, eventIsTeam: e.target.checked })}
+                    />
+                    <span>Team event</span>
+                  </label>
+                  {form.eventIsTeam && (
+                    <div>
+                      <label className="pearl-label" htmlFor="bk-ev-team-size">Max Team Size (2–20)</label>
+                      <input
+                        id="bk-ev-team-size"
+                        type="number"
+                        min={2}
+                        max={20}
+                        step={1}
+                        className="pearl-input"
+                        required
+                        value={form.eventMaxTeamSize}
+                        onChange={(e) => setForm({ ...form, eventMaxTeamSize: e.target.value })}
+                      />
+                    </div>
+                  )}
+                </div>
+              )}
+
               <button type="submit" className="pearl-btn pearl-btn-primary" disabled={busy}>
                 {busy ? 'Submitting…' : 'Request a room'}
               </button>

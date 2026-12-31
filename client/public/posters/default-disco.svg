@@ -1,0 +1,98 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" role="img" aria-label="PEARL Disco Event Poster">
+  <defs>
+    <radialGradient id="bgGlow" cx="50%" cy="46%" r="65%">
+      <stop offset="0%" stop-color="#2B1C6E"/>
+      <stop offset="55%" stop-color="#130E3A"/>
+      <stop offset="100%" stop-color="#0B0A26"/>
+    </radialGradient>
+    <radialGradient id="ballGrad" cx="38%" cy="32%" r="62%">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="28%" stop-color="#C8F7FF"/>
+      <stop offset="58%" stop-color="#9A7BFF"/>
+      <stop offset="86%" stop-color="#3E2A8A"/>
+      <stop offset="100%" stop-color="#1A134A"/>
+    </radialGradient>
+    <linearGradient id="beamPink" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#FF4FB8" stop-opacity="0.38"/>
+      <stop offset="100%" stop-color="#FF4FB8" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="beamCyan" x1="1" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#35E6FF" stop-opacity="0.34"/>
+      <stop offset="100%" stop-color="#35E6FF" stop-opacity="0"/>
+    </linearGradient>
+    <clipPath id="ballClip">
+      <circle cx="400" cy="235" r="108"/>
+    </clipPath>
+  </defs>
+
+  <!-- Deep navy background -->
+  <rect width="800" height="500" fill="url(#bgGlow)"/>
+
+  <!-- Subtle diagonal disco beams -->
+  <polygon points="400,235 0,40 0,210" fill="url(#beamPink)"/>
+  <polygon points="400,235 800,30 800,200" fill="url(#beamCyan)"/>
+  <polygon points="400,235 120,500 320,500" fill="url(#beamCyan)" opacity="0.5"/>
+  <polygon points="400,235 480,500 690,500" fill="url(#beamPink)" opacity="0.5"/>
+
+  <!-- Subtle perspective grid floor -->
+  <g stroke="#7B4DFF" stroke-opacity="0.22" stroke-width="1.5">
+    <line x1="0" y1="395" x2="800" y2="395"/>
+    <line x1="0" y1="432" x2="800" y2="432"/>
+    <line x1="0" y1="478" x2="800" y2="478"/>
+    <line x1="400" y1="365" x2="100" y2="500"/>
+    <line x1="400" y1="365" x2="260" y2="500"/>
+    <line x1="400" y1="365" x2="400" y2="500"/>
+    <line x1="400" y1="365" x2="540" y2="500"/>
+    <line x1="400" y1="365" x2="700" y2="500"/>
+  </g>
+
+  <!-- Neon spiral rings -->
+  <g fill="none" stroke-linecap="round">
+    <ellipse cx="400" cy="235" rx="195" ry="68" stroke="#FF4FB8" stroke-opacity="0.55" stroke-width="4" transform="rotate(-14 400 235)"/>
+    <ellipse cx="400" cy="235" rx="228" ry="82" stroke="#35E6FF" stroke-opacity="0.42" stroke-width="3" transform="rotate(11 400 235)"/>
+    <ellipse cx="400" cy="235" rx="158" ry="54" stroke="#FFD84D" stroke-opacity="0.35" stroke-width="2.5" transform="rotate(-4 400 235)"/>
+  </g>
+
+  <!-- Chain -->
+  <line x1="400" y1="0" x2="400" y2="128" stroke="#D8D4FF" stroke-width="3" stroke-opacity="0.7"/>
+
+  <!-- Mirrorball -->
+  <circle cx="400" cy="235" r="108" fill="url(#ballGrad)" stroke="#E6F9FF" stroke-opacity="0.45" stroke-width="2"/>
+  <g clip-path="url(#ballClip)" stroke="#0B0A26" stroke-opacity="0.42" stroke-width="1.6" fill="none">
+    <line x1="292" y1="175" x2="508" y2="175"/>
+    <line x1="292" y1="205" x2="508" y2="205"/>
+    <line x1="292" y1="235" x2="508" y2="235"/>
+    <line x1="292" y1="265" x2="508" y2="265"/>
+    <line x1="292" y1="295" x2="508" y2="295"/>
+    <ellipse cx="400" cy="235" rx="24" ry="108"/>
+    <ellipse cx="400" cy="235" rx="56" ry="108"/>
+    <ellipse cx="400" cy="235" rx="86" ry="108"/>
+    <!-- Highlight tiles -->
+    <rect x="358" y="176" width="22" height="28" fill="#FFFFFF" fill-opacity="0.65" stroke="none"/>
+    <rect x="412" y="206" width="24" height="28" fill="#FF4FB8" fill-opacity="0.45" stroke="none"/>
+    <rect x="328" y="236" width="24" height="28" fill="#35E6FF" fill-opacity="0.5" stroke="none"/>
+    <rect x="444" y="176" width="22" height="28" fill="#FFD84D" fill-opacity="0.55" stroke="none"/>
+    <rect x="380" y="266" width="24" height="28" fill="#7B4DFF" fill-opacity="0.5" stroke="none"/>
+  </g>
+
+  <!-- Soft disco sparkles -->
+  <g fill="#FFD84D">
+    <circle cx="152" cy="118" r="5" opacity="0.85"/>
+    <circle cx="645" cy="126" r="4" opacity="0.8"/>
+    <circle cx="240" cy="340" r="3.5" opacity="0.7"/>
+    <circle cx="585" cy="322" r="4.5" opacity="0.8"/>
+  </g>
+  <g fill="#35E6FF">
+    <circle cx="198" cy="200" r="3.5" opacity="0.8"/>
+    <circle cx="612" cy="240" r="4" opacity="0.75"/>
+    <circle cx="115" cy="310" r="3" opacity="0.6"/>
+  </g>
+  <g fill="#FF4FB8">
+    <circle cx="688" cy="288" r="3.5" opacity="0.8"/>
+    <circle cx="285" cy="108" r="3.5" opacity="0.75"/>
+    <circle cx="520" cy="96" r="4" opacity="0.7"/>
+  </g>
+
+  <!-- Minimal PEARL mark -->
+  <text x="400" y="428" text-anchor="middle" fill="#FFFFFF" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-weight="700" font-size="34" letter-spacing="10" opacity="0.92">PEARL 2027</text>
+</svg>

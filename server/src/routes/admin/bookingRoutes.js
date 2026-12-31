@@ -128,6 +128,9 @@ router.patch('/bookings/:id/decision', validate(decisionSchema), async (req, res
       adminUserId: req.user.id,
     });
     liveBus.emit('live', { type: 'booking' });
+    if (booking.published_event_id) {
+      liveBus.emit('live', { type: 'event', eventId: booking.published_event_id });
+    }
     res.json({ booking });
   } catch (err) {
     next(err);
@@ -142,7 +145,18 @@ router.patch('/bookings/:id/cancel', async (req, res, next) => {
       reason: req.body?.reason || 'Cancelled by admin',
     });
     liveBus.emit('live', { type: 'booking' });
-    res.json({ booking });
+    if (booking.unpublished_event_id) {
+      liveBus.emit('live', { type: 'event', eventId: booking.unpublished_event_id });
+      liveBus.emit('registration', { eventId: booking.unpublished_event_id });
+    }
+    if (booking.refunded_count > 0) {
+      liveBus.emit('live', { type: 'sale' });
+    }
+    res.json({
+      booking,
+      refundedCount: booking.refunded_count || 0,
+      refundedTotalPaise: booking.refunded_total_paise || 0,
+    });
   } catch (err) {
     next(err);
   }

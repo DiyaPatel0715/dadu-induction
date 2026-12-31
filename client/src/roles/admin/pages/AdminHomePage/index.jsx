@@ -237,6 +237,16 @@ export function AdminHomePage() {
                           {b.venue_name} · {formatDateIST(b.starts_at)} {formatTimeIST(b.starts_at)}–{formatTimeIST(b.ends_at)} · {b.headcount}/{b.venue_capacity}
                           {b.club_name ? ` · ${b.club_name}` : ''}
                         </p>
+                        {b.is_public_event && (
+                          <p className="dash-meta">
+                            <strong>Public event:</strong> {b.event_title || b.purpose} ·{' '}
+                            {b.event_fee_paise > 0
+                              ? `Fee: ${formatRupees(b.event_fee_paise)}`
+                              : 'Free registration'}{' '}
+                            · Cap: {b.event_capacity || b.headcount}
+                            {b.event_is_team ? ` · Team (max ${b.event_max_team_size})` : ''}
+                          </p>
+                        )}
                         <div className="adm-quick-actions">
                           <input
                             className="pearl-input adm-note-input"

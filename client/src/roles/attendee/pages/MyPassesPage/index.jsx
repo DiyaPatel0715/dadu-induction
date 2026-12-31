@@ -114,13 +114,24 @@ export function MyPassesPage() {
             {passes.map((p) => (
               <article key={p.id} className="pearl-panel mp-card">
                 <div className="mp-badges">
-                  <span className={`pearl-chip ${p.status === 'confirmed' ? 'pearl-chip-cyan' : 'pearl-chip-yellow'}`}>
+                  <span
+                    className={`pearl-chip ${
+                      p.status === 'confirmed'
+                        ? 'pearl-chip-cyan'
+                        : p.status === 'cancelled'
+                          ? 'pearl-chip-pink'
+                          : 'pearl-chip-yellow'
+                    }`}
+                  >
                     {p.status}
                   </span>
                   {p.payment_status === 'paid' && (
                     <span className="pearl-chip pearl-chip-cyan">Paid</span>
                   )}
-                  {p.payment_status === 'unpaid' && (
+                  {p.payment_status === 'refunded' && (
+                    <span className="pearl-chip pearl-chip-violet">Refunded</span>
+                  )}
+                  {p.payment_status === 'unpaid' && p.status !== 'cancelled' && (
                     <span className="pearl-chip pearl-chip-pink">
                       Unpaid{p.entry_fee_paise ? ` · ${formatRupees(p.entry_fee_paise)}` : ''}
                     </span>

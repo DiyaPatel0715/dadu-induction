@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
-import { formatDateIST, formatTimeIST } from '../utils/time.js';
+import { Link } from 'react-router-dom';
+import { formatDateIST, formatRupees, formatTimeIST } from '../utils/time.js';
 import { EmptyState } from './DashboardKit.jsx';
 import './BookingListPanel.css';
 
@@ -81,6 +82,25 @@ export function BookingListPanel({
                       {showClub && b.club_name ? ` · ${b.club_name}` : ''}
                     </p>
                     {b.requirements && <p className="blp-meta">Requirements: {b.requirements}</p>}
+                    {b.is_public_event && (
+                      <p className="blp-meta">
+                        <strong>Public event:</strong> {b.event_title || b.purpose} ·{' '}
+                        {b.event_fee_paise > 0
+                          ? `Fee: ${formatRupees(b.event_fee_paise)}`
+                          : 'Free registration'}{' '}
+                        · Cap: {b.event_capacity || b.headcount}
+                        {b.event_is_team ? ` · Team (max ${b.event_max_team_size})` : ''}
+                        {b.event_description ? ` — ${b.event_description}` : ''}
+                        {b.status === 'approved' && b.published_event_slug && (
+                          <>
+                            {' · '}
+                            <Link to={`/events/${b.published_event_slug}`} style={{ color: 'var(--cyan)' }}>
+                              View event
+                            </Link>
+                          </>
+                        )}
+                      </p>
+                    )}
                     {b.review_note && (
                       <p className={`blp-meta ${b.status === 'rejected' ? 'blp-reject-note' : 'pearl-muted'}`}>
                         {b.status === 'rejected' ? 'Reason: ' : 'Note: '}

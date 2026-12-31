@@ -3,7 +3,7 @@ import { apiFetch } from '../../../../shared/api/client.js';
 import { EmptyState, GreetingBanner } from '../../../../shared/components/DashboardKit.jsx';
 import { DiscoBackdrop } from '../../../../shared/components/DiscoBackdrop.jsx';
 import { ADMIN_TABS, RoleTabs } from '../../../../shared/components/RoleTabs.jsx';
-import { formatSessionRange } from '../../../../shared/utils/time.js';
+import { formatRupees, formatSessionRange } from '../../../../shared/utils/time.js';
 import './AdminEventsPage.css';
 
 export function AdminEventsPage() {
@@ -29,6 +29,22 @@ export function AdminEventsPage() {
       setEvents((prev) =>
         prev.map((item) => (item.id === ev.id ? { ...item, is_featured: nextValue } : item))
       );
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setTogglingId(null);
+    }
+  }
+
+  async function decideFeeChange(ev, decision) {
+    setError('');
+    setTogglingId(ev.id);
+    try {
+      await apiFetch(`/admin/events/${ev.id}/fee-change-decision`, {
+        method: 'PATCH',
+        body: { decision },
+      });
+      await loadEvents();
     } catch (err) {
       setError(err.message);
     } finally {
@@ -259,6 +275,49 @@ export function AdminEventsPage() {
                   </div>
                 )}
 
+                {activeEvent.pending_fee_paise !== null && activeEvent.pending_fee_paise !== undefined && (
+                  <div
+                    style={{
+                      display: 'flex',
+                      flexWrap: 'wrap',
+                      gap: '0.5rem',
+                      alignItems: 'center',
+                      marginBottom: '0.75rem',
+                      padding: '0.55rem 0.75rem',
+                      borderRadius: '0.65rem',
+                      border: '1px solid rgba(255, 216, 77, 0.45)',
+                    }}
+                  >
+                    <span className="dash-meta">
+                      Fee change requested:{' '}
+                      <strong>
+                        {activeEvent.entry_fee_paise > 0 ? formatRupees(activeEvent.entry_fee_paise) : 'Free'}
+                      </strong>{' '}
+                      →{' '}
+                      <strong>
+                        {activeEvent.pending_fee_paise > 0 ? formatRupees(activeEvent.pending_fee_paise) : 'Free'}
+                      </strong>
+                      {' '}(past payments unchanged)
+                    </span>
+                    <button
+                      type="button"
+                      className="pearl-btn pearl-btn-secondary aev-csv-btn"
+                      disabled={togglingId === activeEvent.id}
+                      onClick={() => decideFeeChange(activeEvent, 'approved')}
+                    >
+                      Approve fee
+                    </button>
+                    <button
+                      type="button"
+                      className="pearl-btn pearl-btn-ghost aev-csv-btn"
+                      disabled={togglingId === activeEvent.id}
+                      onClick={() => decideFeeChange(activeEvent, 'rejected')}
+                    >
+                      Reject
+                    </button>
+                  </div>
+                )}
+
                 {!detail || detail.registrations.length === 0 ? (
                   <EmptyState title="No registrations yet" body="New sign-ups will appear here live." />
                 ) : (
@@ -278,6 +337,9 @@ export function AdminEventsPage() {
                               <span className="pearl-chip pearl-chip-cyan">{r.status}</span>
                               {r.payment_status === 'paid' && (
                                 <span className="pearl-chip pearl-chip-cyan">Paid</span>
+                              )}
+                              {r.payment_status === 'refunded' && (
+                                <span className="pearl-chip pearl-chip-violet">Refunded</span>
                               )}
                               {r.payment_status === 'unpaid' && (
                                 <span className="pearl-chip pearl-chip-pink">Unpaid</span>

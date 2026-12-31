@@ -1764,3 +1764,60 @@ ALL MENU WAIT TIME, PERMISSION & LIVE SSE TESTS PASSED.
   - `node --check` passed on `applyAppRole.js`, `env.js`, `auth.js`, and `app.js`.
   - Confirmed `pg.Client.prototype.escapeLiteral` exists in installed `pg@8.13.1`.
   - `node server/src/scripts/testStage1.js --live`: PASS (all non-Docker checks remain green).
+
+## Entry 36 — 2026-12-31 18:23 IST
+
+### User Prompt (verbatim)
+> Let clubs host events through the existing room request. Keep current features.
+> 1. On the club's "Request a room" form, add an optional "This is a public event"
+>    section: title, description, registration fee in ₹ (whole number, 0-5000,
+>    default 0), capacity (not above the room's) and team size if it's a team event.
+> 2. Admin sees these details, including the fee, before approving or rejecting.
+> 3. Only on approval, create the event and its session in the same transaction, so
+>    it appears in the schedule, map and registration. Rejected or cancelled
+>    requests must not show publicly. Cancelling must stop new registrations and
+>    refund anyone who paid, once only, through the wallet ledger.
+> 4. Fee 0 shows "Free registration" to attendees, with no payment step and no
+>    unpaid status. A fee above 0 uses the current "Pay ₹X" flow.
+> 5. The server takes the fee from the database, never from the attendee. Changing
+>    an approved fee needs admin approval and doesn't alter past payments.
+> 6. Use a default poster in the current theme.
+> Test free and paid events, rejection, refund and permissions. Run all suites,
+> commit, push, log it and tell me what to check.
+
+### Plan
+1. Add migration `015_booking_public_events.sql` (public event proposal columns on `room_bookings`, pending fee change columns on `events`, `refund_ledger_id` + unique partial index + `'refunded'` `payment_status` on `registrations`).
+2. Add original disco-themed default poster at `client/public/posters/default-disco.svg`.
+3. Extend `bookingService.js` (`requestBooking`, transactional `decideBooking` publishing `events` + `event_sessions` on approve, transactional `cancelBooking` unpublishing + cancelling registrations + idempotent once-only wallet refunds via `wallet_ledger`, plus `requestEventFeeChange` / `decideEventFeeChange`).
+4. Block registration for unpublished/cancelled events (`409 EVENT_CANCELLED`) in `registrationService.js`, add `'Refunded'` CSV label, expose pending fee change fields in `listEventsWithStats`, and wire club/admin fee-change routes.
+5. Update `ClubBookingsPage`, `BookingListPanel`, `AdminHomePage`, `AdminBookingsPage`, `EventDetailPage`, `MyPassesPage`, `ClubEventsPage`, and `AdminEventsPage`.
+6. Add isolated-schema `testBookingPublicEvents.js` suite, run all 16 suites + client build, commit, push, and log.
+
+### What Changed
+- Migration & asset: `server/src/db/migrations/015_booking_public_events.sql` (applied to `pearl_fest`), `client/public/posters/default-disco.svg`.
+- Services & routes: `server/src/services/{bookingService.js,registrationService.js}`, `server/src/routes/{club/bookingRoutes.js,admin/bookingRoutes.js,club/eventRoutes.js,admin/eventRoutes.js,admin/index.js}`.
+- Client UI: `client/src/roles/club/pages/{ClubBookingsPage/index.jsx,ClubEventsPage/index.jsx}`, `client/src/roles/admin/pages/{AdminHomePage/index.jsx,AdminBookingsPage/index.jsx,AdminEventsPage/index.jsx}`, `client/src/shared/components/BookingListPanel.jsx`, `client/src/roles/public/pages/EventDetailPage/index.jsx`, `client/src/roles/attendee/pages/MyPassesPage/index.jsx`.
+- Tests: `server/src/scripts/{testBookingPublicEvents.js,runBookingPublicEventChecks.js}`.
+
+### Failures Encountered & Fixes
+- `testBookingPublicEvents.js` initially requested `2027-01-22 11:00–12:30` at LTC Lobby, which clashed with seeded *Prism Break* (10:00–13:00), returning `409`; shifted test slots to free windows (`14:00–15:30`, `16:00–17:00`, Day 2 `15:00–17:00`).
+- Test initially queried `/api/map/venues/:svgGroupId`; fixed to actual endpoint `/api/venues/:svgGroupId/events`.
+
+### Full Verification Output (16/16 suites PASS + build)
+- `testStage1.js --live`: PASS
+- `testStage3Registrations.js`: PASS
+- `testStage4Bookings.js`: PASS
+- `testStage5Wallet.js`: PASS (`public.wallet_ledger` unchanged `4=4`)
+- `testStage6.js`: PASS
+- `testHelpDesk.js`: PASS
+- `testHelpAlertsAndIcc.js`: PASS
+- `testHappeningNow.js`: PASS
+- `testAdminNoRegister.js`: PASS
+- `testVendorScope.js`: PASS
+- `testWaitTimes.js`: PASS
+- `testNewFixes.js`: PASS
+- `testPolishFixes.js`: PASS
+- `testRoundChanges.js`: PASS
+- `testSecurityHardening.js`: PASS (`11 passed, 0 failed`)
+- `testBookingPublicEvents.js`: PASS (`5 passed, 0 failed`, demo `public` untouched: `ledger=4, events=26`)
+- `npm.cmd --prefix client run build`: PASS (`181 modules`, `6.19s`).

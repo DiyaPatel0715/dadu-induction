@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { validate } from '../../middleware/validate.js';
+import { requestEventFeeChange } from '../../services/bookingService.js';
 import { liveBus } from '../../services/eventBus.js';
 import {
   checkInByPassQr,
@@ -14,6 +15,11 @@ const router = Router();
 const checkinSchema = z.object({
   qrToken: z.string().min(10),
   sessionId: z.string().uuid(),
+});
+
+const feeChangeSchema = z.object({
+  newFeeRupees: z.coerce.number().int().min(0).max(5000),
+  note: z.string().trim().max(240).optional().default(''),
 });
 
 // Club sees ONLY its own events (admin has /api/admin/events for all).
@@ -66,6 +72,21 @@ router.get('/events/:eventId/registrations', async (req, res, next) => {
     return res.json(data);
   } catch (err) {
     return next(err);
+  }
+});
+
+router.post('/events/:eventId/fee-change-request', validate(feeChangeSchema), async (req, res, next) => {
+  try {
+    const event = await requestEventFeeChange({
+      eventId: req.params.eventId,
+      newFeeRupees: req.body.newFeeRupees,
+      note: req.body.note,
+      actor: req.user,
+    });
+    liveBus.emit('live', { type: 'event', eventId: event.id });
+    res.status(202).json({ event });
+  } catch (err) {
+    next(err);
   }
 });
 

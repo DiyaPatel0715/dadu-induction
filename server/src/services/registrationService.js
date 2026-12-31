@@ -26,7 +26,14 @@ export function formatRegistrationsCsv(rows, isTeamEvent = false) {
   const lines = [headers.map(csvCell).join(',')];
   for (const r of rows) {
     const membersStr = Array.isArray(r.team_members) ? r.team_members.join('; ') : '';
-    const payLabel = r.payment_status === 'paid' ? 'Paid' : r.payment_status === 'unpaid' ? 'Unpaid' : 'Free';
+    const payLabel =
+      r.payment_status === 'paid'
+        ? 'Paid'
+        : r.payment_status === 'unpaid'
+          ? 'Unpaid'
+          : r.payment_status === 'refunded'
+            ? 'Refunded'
+            : 'Free';
     const base = isTeamEvent
       ? [r.full_name, r.bits_id || '', r.email || '', r.phone, r.college, r.team_name || '', r.team_number || '', membersStr, r.status, payLabel, r.checkin_count || 0, new Date(r.created_at).toISOString()]
       : [r.full_name, r.bits_id || '', r.email || '', r.phone, r.college, r.status, payLabel, r.checkin_count || 0, new Date(r.created_at).toISOString()];
@@ -84,12 +91,19 @@ export async function registerForEvent({
     // Lock the event row so simultaneous last-seat registrations serialize strictly.
     const evRes = await client.query(
       `SELECT id, slug, title, club_id, co_host_club_id, capacity, is_team_event, max_team_size,
-              wallet_mode, entry_fee_paise
+              wallet_mode, entry_fee_paise, is_published
        FROM events WHERE id = $1 FOR UPDATE`,
       [eventId]
     );
     const ev = evRes.rows[0];
     if (!ev) throw new HttpError(404, 'Event not found.', 'EVENT_NOT_FOUND');
+    if (!ev.is_published) {
+      throw new HttpError(
+        409,
+        'This event has been cancelled and is no longer accepting registrations.',
+        'EVENT_CANCELLED'
+      );
+    }
 
     if (ev.is_team_event) {
       if (!teamName?.trim()) {
@@ -251,6 +265,7 @@ export async function listEventsWithStats({ clubId = null, day = null, search = 
   const res = await query(
     `SELECT e.id, e.slug, e.title, e.club_id, e.co_host_club_id, e.co_organiser, e.poster_url,
             e.is_team_event, e.max_team_size, e.capacity, e.wallet_mode, e.entry_fee_paise,
+            e.pending_fee_paise, e.pending_fee_note, e.pending_fee_requested_at,
             e.is_concert, e.is_featured,
             c.name AS club_name, c.slug AS club_slug,
             COALESCE(reg.confirmed_count, 0)::int AS confirmed_count,

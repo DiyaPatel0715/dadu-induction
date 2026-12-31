@@ -135,11 +135,16 @@ export function AdminBookingsPage() {
     setSuccess('');
     setBusyId(id);
     try {
-      await apiFetch(`/admin/bookings/${id}/cancel`, {
+      const res = await apiFetch(`/admin/bookings/${id}/cancel`, {
         method: 'PATCH',
         body: { reason: reasons[id] || 'Cancelled by admin' },
       });
-      setSuccess('Booking cancelled.');
+      const refunded = res.refundedCount || 0;
+      setSuccess(
+        refunded > 0
+          ? `Booking cancelled. Refunded ${refunded} paid registration${refunded === 1 ? '' : 's'}.`
+          : 'Booking cancelled.'
+      );
       await loadAll(date);
     } catch (err) {
       setError(err.message);

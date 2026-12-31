@@ -18,6 +18,13 @@ const createBookingSchema = z.object({
   endsAt: z.string().min(10),
   headcount: z.coerce.number().int().min(1).max(10000),
   requirements: z.string().trim().max(500).optional().default(''),
+  isPublicEvent: z.boolean().optional().default(false),
+  eventTitle: z.string().trim().max(120).optional().default(''),
+  eventDescription: z.string().trim().max(800).optional().default(''),
+  eventFeeRupees: z.coerce.number().int().min(0).max(5000).optional().default(0),
+  eventCapacity: z.coerce.number().int().min(1).max(10000).optional().nullable(),
+  eventIsTeam: z.boolean().optional().default(false),
+  eventMaxTeamSize: z.coerce.number().int().min(2).max(20).optional().nullable(),
 });
 
 // Shared calendar availability view (all clubs can see room availability to avoid clashes)

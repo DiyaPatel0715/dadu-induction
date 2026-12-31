@@ -27,6 +27,8 @@ export function ClubEventsPage() {
   const payKeyRef = useRef(newPayKey());
 
   const [busy, setBusy] = useState(false);
+  const [feeInput, setFeeInput] = useState('');
+  const [feeBusy, setFeeBusy] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
 
@@ -79,6 +81,27 @@ export function ClubEventsPage() {
   const activeEvent = events.find((e) => e.id === selectedId);
   const isPaid = Boolean(activeEvent && activeEvent.wallet_mode !== 'free' && activeEvent.entry_fee_paise > 0);
   const isCasino = activeEvent?.wallet_mode === 'play_coupons_no_cashout';
+
+  async function handleFeeChangeRequest(e) {
+    e.preventDefault();
+    if (!activeEvent) return;
+    setError('');
+    setSuccess('');
+    setFeeBusy(true);
+    try {
+      await apiFetch(`/club/events/${activeEvent.id}/fee-change-request`, {
+        method: 'POST',
+        body: { newFeeRupees: Number(feeInput) },
+      });
+      setSuccess('Fee change sent to admin for approval.');
+      setFeeInput('');
+      await loadEvents();
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setFeeBusy(false);
+    }
+  }
   const unpaidRegs = (detail?.registrations || []).filter((r) => r.payment_status === 'unpaid');
   const effQty = isCasino && !registrationId ? chipQty : 1;
   const duePaise = isPaid ? activeEvent.entry_fee_paise * effQty : 0;
@@ -224,6 +247,38 @@ export function ClubEventsPage() {
                     </div>
                   )}
 
+                  {!isCasino && (
+                    <form
+                      onSubmit={handleFeeChangeRequest}
+                      style={{ display: 'flex', flexWrap: 'wrap', gap: '0.45rem', alignItems: 'center', marginBottom: '0.75rem' }}
+                    >
+                      <span className="dash-meta">
+                        Current fee: <strong>{activeEvent.entry_fee_paise > 0 ? formatRupees(activeEvent.entry_fee_paise) : 'Free registration'}</strong>
+                      </span>
+                      {activeEvent.pending_fee_paise !== null && activeEvent.pending_fee_paise !== undefined && (
+                        <span className="pearl-chip pearl-chip-yellow">
+                          Pending approval: {activeEvent.pending_fee_paise > 0 ? formatRupees(activeEvent.pending_fee_paise) : 'Free'}
+                        </span>
+                      )}
+                      <input
+                        type="number"
+                        min={0}
+                        max={5000}
+                        step={1}
+                        className="pearl-input"
+                        style={{ maxWidth: 120, minHeight: 34, padding: '0.25rem 0.55rem' }}
+                        placeholder="New ₹"
+                        aria-label="New registration fee in rupees"
+                        required
+                        value={feeInput}
+                        onChange={(e) => setFeeInput(e.target.value)}
+                      />
+                      <button type="submit" className="pearl-btn pearl-btn-ghost ce-sm-btn" disabled={feeBusy}>
+                        {feeBusy ? 'Sending…' : 'Request fee change'}
+                      </button>
+                    </form>
+                  )}
+
                   {!detail || detail.registrations.length === 0 ? (
                     <EmptyState title="No registrations yet" body="New sign-ups will appear here live." />
                   ) : (
@@ -242,6 +297,9 @@ export function ClubEventsPage() {
                                 )}
                                 {r.payment_status === 'paid' && (
                                   <span className="pearl-chip pearl-chip-cyan">Paid</span>
+                                )}
+                                {r.payment_status === 'refunded' && (
+                                  <span className="pearl-chip pearl-chip-violet">Refunded</span>
                                 )}
                                 {r.payment_status === 'unpaid' && (
                                   <span className="pearl-chip pearl-chip-pink">Unpaid</span>

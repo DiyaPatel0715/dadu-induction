@@ -55,6 +55,8 @@ router.get('/overview', async (_req, res, next) => {
       `),
       query(`
         SELECT b.id, b.purpose, b.starts_at, b.ends_at, b.headcount, b.requirements,
+               b.is_public_event, b.event_title, b.event_description, b.event_fee_paise,
+               b.event_capacity, b.event_is_team, b.event_max_team_size,
                v.name AS venue_name, v.capacity AS venue_capacity,
                c.name AS club_name,
                EXISTS (
