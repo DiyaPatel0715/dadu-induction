@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { apiFetch } from '../../../../shared/api/client.js';
 import { EmptyState, GreetingBanner } from '../../../../shared/components/DashboardKit.jsx';
 import { DiscoBackdrop } from '../../../../shared/components/DiscoBackdrop.jsx';
@@ -8,10 +8,6 @@ import { useAuth } from '../../../../shared/hooks/useAuth.jsx';
 import { formatDateIST, formatRupees, formatSessionRange } from '../../../../shared/utils/time.js';
 import './ClubEventsPage.css';
 
-function newPayKey() {
-  return `door-${crypto.randomUUID()}`;
-}
-
 export function ClubEventsPage() {
   const { user } = useAuth();
   const [events, setEvents] = useState([]);
@@ -19,12 +15,7 @@ export function ClubEventsPage() {
   const [detail, setDetail] = useState(null);
   const [sessionId, setSessionId] = useState('');
 
-  // Unified Door scan state: 'pass' (admit paid/free pass) | 'pay' (accept payment QR at door)
-  const [scanMode, setScanMode] = useState('pass');
   const [qrToken, setQrToken] = useState('');
-  const [registrationId, setRegistrationId] = useState('');
-  const [chipQty, setChipQty] = useState(1);
-  const payKeyRef = useRef(newPayKey());
 
   const [busy, setBusy] = useState(false);
   const [feeInput, setFeeInput] = useState('');
@@ -61,9 +52,6 @@ export function ClubEventsPage() {
     loadDetail(selectedId);
     const ev = events.find((e) => e.id === selectedId);
     if (ev?.sessions?.[0]) setSessionId(ev.sessions[0].id);
-    setRegistrationId('');
-    setChipQty(1);
-    setScanMode('pass');
     setError('');
     setSuccess('');
   }, [selectedId, events, loadDetail]);
@@ -79,7 +67,6 @@ export function ClubEventsPage() {
   }, [loadEvents, loadDetail, selectedId]);
 
   const activeEvent = events.find((e) => e.id === selectedId);
-  const isPaid = Boolean(activeEvent && activeEvent.wallet_mode !== 'free' && activeEvent.entry_fee_paise > 0);
   const isCasino = activeEvent?.wallet_mode === 'play_coupons_no_cashout';
 
   async function handleFeeChangeRequest(e) {
@@ -102,10 +89,6 @@ export function ClubEventsPage() {
       setFeeBusy(false);
     }
   }
-  const unpaidRegs = (detail?.registrations || []).filter((r) => r.payment_status === 'unpaid');
-  const effQty = isCasino && !registrationId ? chipQty : 1;
-  const duePaise = isPaid ? activeEvent.entry_fee_paise * effQty : 0;
-
   async function handleDoorScan(e) {
     e.preventDefault();
     setError('');
@@ -117,44 +100,21 @@ export function ClubEventsPage() {
 
     setBusy(true);
     try {
-      if (scanMode === 'pay' && isPaid) {
-        const res = await apiFetch('/club/redeem', {
-          method: 'POST',
-          headers: { 'Idempotency-Key': payKeyRef.current },
-          body: {
-            eventId: activeEvent.id,
-            registrationId: registrationId || null,
-            quantity: effQty,
-            qrToken: qrToken.trim(),
-          },
-        });
-        setSuccess(
-          `${res.replayed ? 'Already charged' : 'Payment accepted'}: ${formatRupees(res.totalPaise)}${
-            res.chipsGranted > 0 ? ` (+${res.chipsGranted} play chips)` : ''
-          }${res.paymentStatus === 'paid' ? ' — registration marked Paid.' : ''}`
-        );
-        setQrToken('');
-        setRegistrationId('');
-        setChipQty(1);
-        payKeyRef.current = newPayKey();
-        await Promise.all([loadEvents(), loadDetail(selectedId)]);
-      } else {
-        if (!sessionId) {
-          setError('Pick a session or time slot first.');
-          return;
-        }
-        const res = await apiFetch('/club/checkin', {
-          method: 'POST',
-          body: { qrToken: qrToken.trim(), sessionId },
-        });
-        setSuccess(
-          `Admitted ${res.attendeeName}${res.teamName ? ` (${res.teamName})` : ''} for Day ${res.day}${
-            res.slotLabel ? ` · ${res.slotLabel}` : ''
-          }.`
-        );
-        setQrToken('');
-        await Promise.all([loadEvents(), loadDetail(selectedId)]);
+      if (!sessionId) {
+        setError('Pick a session or time slot first.');
+        return;
       }
+      const res = await apiFetch('/club/checkin', {
+        method: 'POST',
+        body: { qrToken: qrToken.trim(), sessionId },
+      });
+      setSuccess(
+        `Admitted ${res.attendeeName}${res.teamName ? ` (${res.teamName})` : ''} for Day ${res.day}${
+          res.slotLabel ? ` · ${res.slotLabel}` : ''
+        }.`
+      );
+      setQrToken('');
+      await Promise.all([loadEvents(), loadDetail(selectedId)]);
     } catch (err) {
       setError(err.message);
     } finally {
@@ -169,7 +129,7 @@ export function ClubEventsPage() {
         <GreetingBanner
           kicker="Events"
           title="Registrations & Door scan"
-          subtitle="Live sign-ups, CSV exports, entry pass check-in, and door payments."
+          subtitle="Live sign-ups, CSV exports, and entry pass check-in."
           tone="pink"
         />
         <RoleTabs
@@ -322,97 +282,32 @@ export function ClubEventsPage() {
                   )}
                 </section>
 
-                {/* Single unified Door scan panel */}
+                {/* Door scan panel (entry pass check-in) */}
                 <form onSubmit={handleDoorScan} className="pearl-panel ce-panel">
                   <div className="dash-section-head">
                     <h2 className="dash-section-title" style={{ margin: 0 }}>Door scan</h2>
-                    {isPaid && (
-                      <div style={{ display: 'flex', gap: '0.35rem' }}>
-                        <button
-                          type="button"
-                          className={`pearl-btn ce-sm-btn ${scanMode === 'pass' ? 'pearl-btn-primary' : 'pearl-btn-ghost'}`}
-                          onClick={() => { setScanMode('pass'); setQrToken(''); setError(''); setSuccess(''); }}
-                        >
-                          Entry pass
-                        </button>
-                        <button
-                          type="button"
-                          className={`pearl-btn ce-sm-btn ${scanMode === 'pay' ? 'pearl-btn-yellow' : 'pearl-btn-ghost'}`}
-                          onClick={() => { setScanMode('pay'); setQrToken(''); setError(''); setSuccess(''); }}
-                        >
-                          Pay at door
-                        </button>
-                      </div>
-                    )}
                   </div>
 
-                  {scanMode === 'pay' && isPaid ? (
-                    <>
-                      <p className="dash-meta" style={{ margin: 0 }}>
-                        Fee: <strong>{formatRupees(duePaise)}</strong>
-                        {isCasino ? ' · Play coupons only (no cash-out)' : ' · Fixed entry fee'}
-                      </p>
-                      {!isCasino && unpaidRegs.length > 0 && (
-                        <div>
-                          <label className="pearl-label" htmlFor="door-reg">Link unpaid registration (optional)</label>
-                          <select
-                            id="door-reg"
-                            className="pearl-input"
-                            value={registrationId}
-                            onChange={(e) => setRegistrationId(e.target.value)}
-                          >
-                            <option value="">Walk-in door payment</option>
-                            {unpaidRegs.map((r) => (
-                              <option key={r.id} value={r.id}>
-                                {r.full_name} ({r.bits_id || r.email})
-                              </option>
-                            ))}
-                          </select>
-                        </div>
-                      )}
-                      {isCasino && !registrationId && (
-                        <div>
-                          <label className="pearl-label" htmlFor="door-qty">Chip packs (1–20)</label>
-                          <input
-                            id="door-qty"
-                            type="number"
-                            min={1}
-                            max={20}
-                            className="pearl-input"
-                            value={chipQty}
-                            onChange={(e) => setChipQty(Math.min(20, Math.max(1, Number(e.target.value) || 1)))}
-                          />
-                        </div>
-                      )}
-                      <QrScanner value={qrToken} onChange={setQrToken} label="Attendee payment QR" />
-                      <button type="submit" className="pearl-btn pearl-btn-yellow" disabled={busy}>
-                        {busy ? 'Charging…' : `Charge ${formatRupees(duePaise)}`}
-                      </button>
-                    </>
-                  ) : (
-                    <>
-                      <div>
-                        <label className="pearl-label" htmlFor="ci-sess">Session / slot</label>
-                        <select
-                          id="ci-sess"
-                          className="pearl-input"
-                          value={sessionId}
-                          onChange={(e) => setSessionId(e.target.value)}
-                        >
-                          {(activeEvent.sessions || []).map((s) => (
-                            <option key={s.id} value={s.id}>
-                              Day {s.display_day} · {formatDateIST(s.starts_at)}{' '}
-                              {s.label || formatSessionRange(s.starts_at, s.ends_at, s.is_overnight)} · {s.venue_name}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-                      <QrScanner value={qrToken} onChange={setQrToken} label="Entry pass QR" />
-                      <button type="submit" className="pearl-btn pearl-btn-primary" disabled={busy}>
-                        {busy ? 'Checking…' : 'Verify & Admit'}
-                      </button>
-                    </>
-                  )}
+                  <div>
+                    <label className="pearl-label" htmlFor="ci-sess">Session / slot</label>
+                    <select
+                      id="ci-sess"
+                      className="pearl-input"
+                      value={sessionId}
+                      onChange={(e) => setSessionId(e.target.value)}
+                    >
+                      {(activeEvent.sessions || []).map((s) => (
+                        <option key={s.id} value={s.id}>
+                          Day {s.display_day} · {formatDateIST(s.starts_at)}{' '}
+                          {s.label || formatSessionRange(s.starts_at, s.ends_at, s.is_overnight)} · {s.venue_name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <QrScanner value={qrToken} onChange={setQrToken} label="Entry pass QR" />
+                  <button type="submit" className="pearl-btn pearl-btn-primary" disabled={busy}>
+                    {busy ? 'Checking…' : 'Verify & Admit'}
+                  </button>
                 </form>
               </div>
             )}

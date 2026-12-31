@@ -2028,3 +2028,17 @@ Diffed the entire archive against the workspace and applied all **3 added** and 
 ### Verification
 - `npm.cmd --prefix client run build` passed (`182 modules transformed`, built in `2.97s`).
 - No backend files changed; live dev server is not running in this environment.
+
+## Entry 48 — 2026-12-31 23:18 IST
+
+### User Prompt (verbatim)
+> door scan part is fine. remove the pay at door button/option itself please
+
+### What Changed
+- `client/src/roles/club/pages/ClubEventsPage/index.jsx`:
+  - Removed the **Entry pass** / **Pay at door** mode toggle and the entire `Pay at door` payment form branch from the **Door scan** panel (plus unused `scanMode`, `registrationId`, `chipQty`, `payKeyRef`, `newPayKey`, `useRef`, `isPaid`, `unpaidRegs`, `effQty`, and `duePaise`).
+  - Updated the page subtitle from `"Live sign-ups, CSV exports, entry pass check-in, and door payments."` to `"Live sign-ups, CSV exports, and entry pass check-in."`.
+  - Backend `/api/club/redeem` and `ClubRedeemPage` were left untouched so no existing API or test breaks.
+
+### Verification
+- `npm.cmd --prefix client run build` passed (`182 modules transformed`, built in `2.57s`).
