@@ -1,3 +1,15 @@
+.ms-export-wrap {
+  display: grid;
+  justify-items: start;
+  gap: 0.3rem;
+}
+
+.ms-export-note {
+  margin: 0;
+  font-size: 0.78rem;
+  color: var(--text-muted);
+}
+
 .ms-clash-box {
   border-color: var(--pink);
   background: #3d122d;

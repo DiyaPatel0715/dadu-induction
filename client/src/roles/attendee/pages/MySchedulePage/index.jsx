@@ -50,13 +50,18 @@ export function MySchedulePage() {
           subtitle="Spot clashes across midnight and export to your calendar."
           tone="cyan"
           actions={
-            <a
-              href="/api/attendee/my-schedule/export.ics"
-              className="pearl-btn pearl-btn-yellow"
-              download="pearl-2027-schedule.ics"
-            >
-              Export (.ics)
-            </a>
+            <div className="ms-export-wrap">
+              <a
+                href="/api/attendee/my-schedule/export.ics"
+                className="pearl-btn pearl-btn-yellow"
+                download="pearl-2027-schedule.ics"
+              >
+                Add to my calendar
+              </a>
+              <p className="ms-export-note">
+                Downloads a file for Google, Apple or Outlook calendar.
+              </p>
+            </div>
           }
         />
         <RoleTabs tabs={ATTENDEE_TABS} label="Attendee sections" />

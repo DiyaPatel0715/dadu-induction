@@ -1368,3 +1368,21 @@ ALL MENU WAIT TIME, PERMISSION & LIVE SSE TESTS PASSED.
   2. `/attendee/wallet` (empty selection): `Maximum charge` displays **`₹0`** (not `"Free"`), approval checkbox is `disabled`, **Show Payment QR** is `disabled`, `"I need help"` sits inside `<footer>`, and top bar **Out** button fits inside the `360px` header without clipping.
   3. Added 1 `Veg Momos` (`₹80`) on `/attendee/wallet`: `Maximum charge` updated to `₹80`, checkbox enabled, checking it enabled **Show Payment QR**.
   4. `/admin` (logged in as admin): `"I need help"` is NOT shown in the footer.
+
+## Entry 28 — 2026-12-31 15:04 IST
+
+### User Prompt (verbatim)
+> Rename "Export (.ics)" to "Add to my calendar", with a short line under it:
+> "Downloads a file for Google, Apple or Outlook calendar." Change nothing else.
+> Commit and push.
+
+### Plan
+1. Update the calendar export button label in `MySchedulePage/index.jsx` to `"Add to my calendar"` and add `"Downloads a file for Google, Apple or Outlook calendar."` underneath it.
+2. Add minimal styling in `MySchedulePage.css` to stack the button and note neatly.
+3. Verify the build, commit, and push.
+
+### What Changed
+- Updated `client/src/roles/attendee/pages/MySchedulePage/index.jsx` and `client/src/roles/attendee/pages/MySchedulePage/MySchedulePage.css`.
+
+### Verification
+- `npm.cmd --prefix client run build`: passed cleanly (`176 modules`, `11.64s`, zero errors).
