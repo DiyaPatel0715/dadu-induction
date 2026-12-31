@@ -23,7 +23,12 @@ export const env = {
     'DATABASE_URL',
     'postgresql://pearl:pearl_dev_password@localhost:5432/pearl_fest'
   ),
+  migrateDatabaseUrl: process.env.MIGRATE_DATABASE_URL?.trim() || '',
   clientOrigin: process.env.CLIENT_ORIGIN || 'http://localhost:5173',
+  allowedOrigins: (process.env.ALLOWED_ORIGINS || '')
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean),
   jwtSecret: required('JWT_SECRET', 'dev-only-change-me-jwt-secret-pearl-2027'),
   qrSigningSecret: required('QR_SIGNING_SECRET', 'dev-only-change-me-qr-secret-pearl-2027'),
   cookieName: process.env.COOKIE_NAME || 'pearl_session',

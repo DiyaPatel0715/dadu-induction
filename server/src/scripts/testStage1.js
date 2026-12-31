@@ -143,23 +143,59 @@ async function runLiveApiTests() {
   }
   console.log('[PASS] Admin full access verified');
 
-  // Public signup ignores attempted role escalation (and cleans up the test account)
-  const testEmail = `smoke-${Date.now()}@example.invalid`;
+  // Public signup ignores attempted role escalation (verified in isolated schema so demo users stay clean)
+  const { spawn } = await import('node:child_process');
+  const pg = (await import('pg')).default;
+  const path = await import('node:path');
+  const { fileURLToPath } = await import('node:url');
+  const serverDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+  const testSchema = 'pearl_test_s1';
+  const u = new URL(env.databaseUrl);
+  u.searchParams.set('options', `-c search_path=${testSchema},public`);
+  const isolatedUrl = u.toString();
+
+  const resetSchema = async (dropOnly) => {
+    const client = new pg.Client({ connectionString: env.databaseUrl });
+    await client.connect();
+    try {
+      await client.query(`DROP SCHEMA IF EXISTS ${testSchema} CASCADE`);
+      if (!dropOnly) await client.query(`CREATE SCHEMA ${testSchema}`);
+    } finally {
+      await client.end();
+    }
+  };
+
+  const runChild = (cmd, args, extraEnv) => new Promise((resolve, reject) => {
+    const child = spawn(cmd, args, { cwd: serverDir, env: { ...process.env, ...extraEnv }, stdio: 'ignore' });
+    child.on('exit', (code) => (code === 0 ? resolve() : reject(new Error(`${args.join(' ')} exited ${code}`))));
+  });
+
+  await resetSchema(false);
   try {
-    const signup = await req('/auth/register', {
-      method: 'POST',
-      body: {
-        name: 'Smoke Test Attendee',
-        email: testEmail,
-        password: 'password123',
-        role: 'admin', // intentionally malicious
-      },
-    });
-    assert.equal(signup.status, 201);
-    assert.equal(signup.json.user.role, 'attendee');
-    console.log('[PASS] Public signup forces role=attendee even if role=admin is sent');
+    await runChild(process.execPath, ['src/db/migrate.js'], { DATABASE_URL: isolatedUrl });
+    const inlineCheck = `
+      import assert from 'node:assert/strict';
+      import http from 'node:http';
+      import { createApp } from './src/app.js';
+      import { pool } from './src/db/pool.js';
+      const server = http.createServer(createApp());
+      await new Promise((r) => server.listen(0, '127.0.0.1', r));
+      const { port } = server.address();
+      const res = await fetch('http://127.0.0.1:' + port + '/api/auth/register', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: 'Smoke Test Attendee', email: 'smoke@example.invalid', password: 'password123', role: 'admin' }),
+      });
+      const json = await res.json();
+      assert.equal(res.status, 201);
+      assert.equal(json.user.role, 'attendee');
+      await new Promise((r) => server.close(r));
+      await pool.end();
+    `;
+    await runChild(process.execPath, ['--input-type=module', '-e', inlineCheck], { DATABASE_URL: isolatedUrl });
+    console.log('[PASS] Public signup forces role=attendee even if role=admin is sent (isolated schema)');
   } finally {
-    await query('DELETE FROM users WHERE email = $1', [testEmail]);
+    await resetSchema(true);
   }
 }
 

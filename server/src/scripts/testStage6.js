@@ -182,7 +182,7 @@ async function run() {
     if (guestId) {
       await query(`DELETE FROM checkins WHERE guest_id = $1`, [guestId]);
       await query(`DELETE FROM qr_tokens WHERE purpose = 'guest_pass' AND subject_id = $1`, [guestId]);
-      await query(`DELETE FROM audit_logs WHERE entity_type = 'guest' AND entity_id = $1`, [guestId]);
+      // audit_logs is append-only by DB trigger and is never deleted.
       await query(`DELETE FROM guests WHERE id = $1`, [guestId]);
     }
     server.close();

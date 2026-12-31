@@ -1,7 +1,8 @@
 import { query, withTransaction } from '../db/pool.js';
 import { HttpError } from '../middleware/auth.js';
+import { logAuditEvent } from './auditService.js';
 import { liveBus } from './eventBus.js';
-import { issuePassQr, parseAndVerifyQrToken } from './qrService.js';
+import { decryptPassToken, issuePassQr, parseAndVerifyQrToken } from './qrService.js';
 
 function cleanMembers(members) {
   if (!Array.isArray(members)) return [];
@@ -188,19 +189,30 @@ export async function registerForEvent({
       throw err;
     }
 
-    // Issue a signed event-pass QR token (used for per-session check-in; works offline when cached).
+    // Compute pass expiry: selected slot ends_at, or latest session ends_at for this event.
+    let passExpiresAt = null;
+    if (chosenSessionId) {
+      const sExp = await client.query('SELECT ends_at FROM event_sessions WHERE id = $1', [chosenSessionId]);
+      passExpiresAt = sExp.rows[0]?.ends_at || null;
+    } else {
+      const eExp = await client.query('SELECT MAX(ends_at) AS ends_at FROM event_sessions WHERE event_id = $1', [eventId]);
+      passExpiresAt = eExp.rows[0]?.ends_at || null;
+    }
+
+    // Issue a signed event-pass QR token; store AES-256-GCM ciphertext only (no plaintext usable token in DB).
     const pass = await issuePassQr(client, {
       purpose: 'event_pass',
       userId,
       subjectId: created.id,
+      expiresAt: passExpiresAt,
     });
     const updatedRes = await client.query(
-      'UPDATE registrations SET pass_jti = $1, pass_token = $2 WHERE id = $3 RETURNING *',
-      [pass.jti, pass.token, created.id]
+      'UPDATE registrations SET pass_jti = $1, pass_token = NULL, pass_token_enc = $2 WHERE id = $3 RETURNING *',
+      [pass.jti, pass.encryptedToken, created.id]
     );
 
     return {
-      registration: updatedRes.rows[0],
+      registration: { ...updatedRes.rows[0], pass_token: pass.token },
       event: {
         id: ev.id,
         title: ev.title,
@@ -332,7 +344,7 @@ export async function getEventRegistrations({ eventId, actor }) {
 export async function listMyRegistrations(userId) {
   const res = await query(
     `SELECT r.id, r.event_id, r.session_id, r.full_name, r.bits_id, r.email, r.team_name, r.team_number,
-            r.team_members, r.status, r.payment_status, r.paid_at, r.pass_token, r.created_at,
+            r.team_members, r.status, r.payment_status, r.paid_at, r.pass_token, r.pass_token_enc, r.created_at,
             s_chosen.label AS slot_label, s_chosen.starts_at AS slot_starts_at, s_chosen.ends_at AS slot_ends_at,
             e.slug AS event_slug, e.title AS event_title, e.poster_url, e.is_team_event,
             e.wallet_mode, e.entry_fee_paise,
@@ -371,85 +383,129 @@ export async function listMyRegistrations(userId) {
      ORDER BY r.created_at DESC`,
     [userId]
   );
-  return res.rows;
+  return res.rows.map((row) => {
+    const token = row.pass_token_enc ? decryptPassToken(row.pass_token_enc) : row.pass_token;
+    const { pass_token_enc: _enc, ...rest } = row;
+    return { ...rest, pass_token: token };
+  });
 }
 
 /**
  * Verifies an event_pass QR token and records a check-in unique per (registration, session).
- * Allows main club, co-host club, and admin. Rejects unpaid, forged, wrong-slot, or reused passes.
+ * Allows main club, co-host club, and admin. Rejects expired, unpaid, forged, wrong-slot, or reused passes.
  */
 export async function checkInByPassQr({ rawQrToken, sessionId, actor }) {
-  const parsed = parseAndVerifyQrToken(rawQrToken, 'event_pass');
+  let parsed;
+  try {
+    parsed = parseAndVerifyQrToken(rawQrToken, 'event_pass');
+  } catch (err) {
+    await logAuditEvent({
+      actorId: actor?.id,
+      action: 'event_checkin_failed',
+      entityType: 'checkin',
+      entityId: sessionId,
+      severity: 'warn',
+      meta: { code: err.code || 'INVALID_PASS' },
+    });
+    throw err;
+  }
 
-  const result = await withTransaction(async (client) => {
-    const qrRes = await client.query('SELECT * FROM qr_tokens WHERE jti = $1', [parsed.jti]);
-    const qr = qrRes.rows[0];
-    if (!qr || qr.nonce_hash !== parsed.nonceHash || qr.signature !== parsed.signature) {
-      throw new HttpError(403, 'This pass code is not valid.', 'INVALID_PASS');
-    }
-
-    const regRes = await client.query(
-      `SELECT r.id, r.event_id, r.session_id, r.full_name, r.team_name, r.status, r.payment_status,
-              e.title AS event_title, e.club_id, e.co_host_club_id
-       FROM registrations r
-       JOIN events e ON e.id = r.event_id
-       WHERE r.id = $1`,
-      [parsed.subjectId]
-    );
-    const reg = regRes.rows[0];
-    if (!reg) throw new HttpError(404, 'Registration not found.', 'REGISTRATION_NOT_FOUND');
-    if (actor.role !== 'admin' && !isOrganiserClub(reg, actor.club_id)) {
-      throw new HttpError(403, 'You can only check in attendees for your own or co-hosted club events.', 'FORBIDDEN');
-    }
-    if (reg.status !== 'confirmed') {
-      throw new HttpError(409, 'Only confirmed registrations can check in.', 'NOT_CONFIRMED');
-    }
-    if (reg.payment_status === 'unpaid') {
-      throw new HttpError(
-        409,
-        'This pass is unpaid. Ask the guest to pay before checking in.',
-        'UNPAID_PASS'
-      );
-    }
-
-    const sessRes = await client.query(
-      'SELECT id, event_id, venue_id, display_day, label FROM event_sessions WHERE id = $1',
-      [sessionId]
-    );
-    const sess = sessRes.rows[0];
-    if (!sess) throw new HttpError(404, 'Session not found.', 'SESSION_NOT_FOUND');
-    if (sess.event_id !== reg.event_id) {
-      throw new HttpError(400, 'That pass is for a different event.', 'SESSION_MISMATCH');
-    }
-    if (reg.session_id && reg.session_id !== sess.id) {
-      throw new HttpError(400, 'That pass is booked for a different time slot.', 'SLOT_MISMATCH');
-    }
-
-    try {
-      const ins = await client.query(
-        `INSERT INTO checkins (registration_id, session_id, venue_id, checked_in_by)
-         VALUES ($1, $2, $3, $4)
-         RETURNING *`,
-        [reg.id, sess.id, sess.venue_id, actor.id]
-      );
-      return {
-        checkin: ins.rows[0],
-        attendeeName: reg.full_name,
-        teamName: reg.team_name,
-        eventTitle: reg.event_title,
-        eventId: reg.event_id,
-        clubId: reg.club_id,
-        coHostClubId: reg.co_host_club_id,
-        day: sess.display_day,
-        slotLabel: sess.label || '',
-      };
-    } catch (err) {
-      if (err?.code === '23505') {
-        throw new HttpError(409, 'Already checked in for this session.', 'ALREADY_CHECKED_IN');
+  let result;
+  try {
+    result = await withTransaction(async (client) => {
+      const qrRes = await client.query('SELECT * FROM qr_tokens WHERE jti = $1', [parsed.jti]);
+      const qr = qrRes.rows[0];
+      if (!qr || qr.nonce_hash !== parsed.nonceHash || qr.signature !== parsed.signature) {
+        throw new HttpError(403, 'This pass code is not valid.', 'INVALID_PASS');
       }
-      throw err;
-    }
-  });
+      if (qr.expires_at && new Date(qr.expires_at).getTime() <= Date.now()) {
+        throw new HttpError(410, 'This pass has expired after the event ended.', 'PASS_EXPIRED');
+      }
+
+      const regRes = await client.query(
+        `SELECT r.id, r.event_id, r.session_id, r.full_name, r.team_name, r.status, r.payment_status,
+                e.title AS event_title, e.club_id, e.co_host_club_id
+         FROM registrations r
+         JOIN events e ON e.id = r.event_id
+         WHERE r.id = $1`,
+        [parsed.subjectId]
+      );
+      const reg = regRes.rows[0];
+      if (!reg) throw new HttpError(404, 'Registration not found.', 'REGISTRATION_NOT_FOUND');
+      if (actor.role !== 'admin' && !isOrganiserClub(reg, actor.club_id)) {
+        throw new HttpError(403, 'You can only check in attendees for your own or co-hosted club events.', 'FORBIDDEN');
+      }
+      if (reg.status !== 'confirmed') {
+        throw new HttpError(409, 'Only confirmed registrations can check in.', 'NOT_CONFIRMED');
+      }
+      if (reg.payment_status === 'unpaid') {
+        throw new HttpError(
+          409,
+          'This pass is unpaid. Ask the guest to pay before checking in.',
+          'UNPAID_PASS'
+        );
+      }
+
+      const sessRes = await client.query(
+        'SELECT id, event_id, venue_id, display_day, label, ends_at FROM event_sessions WHERE id = $1',
+        [sessionId]
+      );
+      const sess = sessRes.rows[0];
+      if (!sess) throw new HttpError(404, 'Session not found.', 'SESSION_NOT_FOUND');
+      if (sess.event_id !== reg.event_id) {
+        throw new HttpError(400, 'That pass is for a different event.', 'SESSION_MISMATCH');
+      }
+      if (reg.session_id && reg.session_id !== sess.id) {
+        throw new HttpError(400, 'That pass is booked for a different time slot.', 'SLOT_MISMATCH');
+      }
+      if (sess.ends_at && new Date(sess.ends_at).getTime() <= Date.now()) {
+        throw new HttpError(410, 'This session has already ended.', 'PASS_EXPIRED');
+      }
+
+      try {
+        const ins = await client.query(
+          `INSERT INTO checkins (registration_id, session_id, venue_id, checked_in_by)
+           VALUES ($1, $2, $3, $4)
+           RETURNING *`,
+          [reg.id, sess.id, sess.venue_id, actor.id]
+        );
+        await logAuditEvent({
+          client,
+          actorId: actor.id,
+          action: 'event_checkin',
+          entityType: 'registration',
+          entityId: reg.id,
+          meta: { eventId: reg.event_id, sessionId: sess.id, eventTitle: reg.event_title },
+        });
+        return {
+          checkin: ins.rows[0],
+          attendeeName: reg.full_name,
+          teamName: reg.team_name,
+          eventTitle: reg.event_title,
+          eventId: reg.event_id,
+          clubId: reg.club_id,
+          coHostClubId: reg.co_host_club_id,
+          day: sess.display_day,
+          slotLabel: sess.label || '',
+        };
+      } catch (err) {
+        if (err?.code === '23505') {
+          throw new HttpError(409, 'Already checked in for this session.', 'ALREADY_CHECKED_IN');
+        }
+        throw err;
+      }
+    });
+  } catch (err) {
+    await logAuditEvent({
+      actorId: actor?.id,
+      action: 'event_checkin_failed',
+      entityType: 'checkin',
+      entityId: sessionId,
+      severity: 'warn',
+      meta: { code: err.code || 'CHECKIN_FAILED' },
+    });
+    throw err;
+  }
 
   liveBus.emit('registration', {
     eventId: result.eventId,

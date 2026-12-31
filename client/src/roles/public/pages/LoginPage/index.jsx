@@ -153,7 +153,7 @@ export function LoginPage() {
               type="password"
               className="pearl-input"
               required
-              minLength={mode === 'signup' ? 6 : 1}
+              minLength={mode === 'signup' ? 8 : 1}
               autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
               value={form.password}
               onChange={(e) => update('password', e.target.value)}

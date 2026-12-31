@@ -31,6 +31,7 @@ export function WalletPage() {
   const [paidEvents, setPaidEvents] = useState([]);
 
   const [topupRupees, setTopupRupees] = useState('200');
+  const [simulateFailure, setSimulateFailure] = useState(false);
   const topupKeyRef = useRef(newKey('topup'));
 
   const [mode, setMode] = useState(linkedEventId ? 'event' : 'stall'); // 'stall' | 'event' | 'custom'
@@ -120,14 +121,22 @@ export function WalletPage() {
       const res = await apiFetch('/attendee/wallet/topup', {
         method: 'POST',
         headers: { 'Idempotency-Key': topupKeyRef.current },
-        body: { amountPaise: paise, note: 'Mock coupon top-up' },
+        body: {
+          amountPaise: paise,
+          note: 'Mock coupon top-up',
+          simulateFailure,
+        },
       });
       topupKeyRef.current = newKey('topup');
-      setSuccess(
-        res.replayed
-          ? 'That top-up was already added.'
-          : `Added ${formatRupees(paise)} (mock coupons) to your wallet.`
-      );
+      if (res.intent?.status === 'FAILED') {
+        setError('Payment FAILED (simulated). No money was added to your wallet.');
+      } else {
+        setSuccess(
+          res.replayed
+            ? 'That top-up was already added.'
+            : `Payment SUCCESS — added ${formatRupees(paise)} (mock coupons) to your wallet.`
+        );
+      }
       await loadAll();
     } catch (err) {
       setError(err.message);
@@ -236,6 +245,39 @@ export function WalletPage() {
                 Add mock ₹
               </button>
             </div>
+            <label className="wal-check-label" style={{ marginTop: '0.75rem' }}>
+              <input
+                type="checkbox"
+                checked={simulateFailure}
+                onChange={(e) => setSimulateFailure(e.target.checked)}
+              />
+              <span>Simulate payment failure</span>
+            </label>
+            {wallet?.paymentIntents?.length > 0 && (
+              <div style={{ marginTop: '0.85rem' }}>
+                <p className="pearl-label" style={{ marginBottom: '0.35rem' }}>Recent top-up attempts</p>
+                <ul className="dash-list">
+                  {wallet.paymentIntents.slice(0, 4).map((pi) => (
+                    <li key={pi.id} className="dash-list-row" style={{ padding: '0.4rem 0' }}>
+                      <div className="dash-list-top">
+                        <span>{formatRupees(pi.amount_paise)}</span>
+                        <span
+                          className={`pearl-chip ${
+                            pi.status === 'SUCCESS'
+                              ? 'pearl-chip-cyan'
+                              : pi.status === 'FAILED'
+                                ? 'pearl-chip-pink'
+                                : 'pearl-chip-yellow'
+                          }`}
+                        >
+                          {pi.status}
+                        </span>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
           </section>
 
           {/* Generate single-use payment QR */}

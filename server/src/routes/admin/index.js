@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { query } from '../../db/pool.js';
 import { requireAuth, requireRole } from '../../middleware/auth.js';
 import { validate } from '../../middleware/validate.js';
+import { getSecurityAuditReport } from '../../services/auditService.js';
 import { createUserByAdmin, serializeUser } from '../../services/authService.js';
 import { liveBus } from '../../services/eventBus.js';
 import {
@@ -25,7 +26,7 @@ router.use(requireAuth, requireRole('admin'));
 const createUserSchema = z.object({
   name: z.string().trim().min(2).max(100),
   email: z.string().trim().email().max(150),
-  password: z.string().min(6).max(100),
+  password: z.string().min(8, 'Password must be at least 8 characters.').max(100),
   role: z.enum(['attendee', 'club', 'vendor', 'admin']),
   clubId: z.string().uuid().optional().nullable(),
   phone: z.string().trim().max(20).optional().or(z.literal('')),
@@ -299,6 +300,14 @@ router.patch('/icc/:id', validate(iccUpdateSchema), async (req, res, next) => {
   try {
     const member = await updateIccMember(req.params.id, req.body, req.user.id);
     res.json({ member });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.get('/audit', async (_req, res, next) => {
+  try {
+    res.json(await getSecurityAuditReport());
   } catch (err) {
     next(err);
   }

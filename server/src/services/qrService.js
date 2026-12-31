@@ -3,7 +3,7 @@ import { env } from '../config/env.js';
 import { HttpError } from '../middleware/auth.js';
 
 /**
- * HMAC-SHA256 QR token signing & verification.
+ * HMAC-SHA256 QR token signing & verification + AES-256-GCM at-rest encryption for pass tokens.
  * Wire format: v1.<jti>.<purpose>.<userId>.<maxPaise|0>.<expUnix>.<nonce>.<sigHex>
  */
 function signPayload(payloadStr) {
@@ -15,6 +15,41 @@ function signPayload(payloadStr) {
 
 function hashNonce(nonce) {
   return crypto.createHash('sha256').update(nonce).digest('hex');
+}
+
+function passEncryptionKey() {
+  return crypto.createHash('sha256').update(`pearl-pass-enc:${env.qrSigningSecret}`).digest();
+}
+
+/** Encrypts a pass token with AES-256-GCM so plaintext usable tokens are never stored in Postgres. */
+export function encryptPassToken(rawToken) {
+  if (!rawToken) return null;
+  const iv = crypto.randomBytes(12);
+  const cipher = crypto.createCipheriv('aes-256-gcm', passEncryptionKey(), iv);
+  const ciphertext = Buffer.concat([cipher.update(String(rawToken), 'utf8'), cipher.final()]);
+  const tag = cipher.getAuthTag();
+  return `enc1:${iv.toString('hex')}:${tag.toString('hex')}:${ciphertext.toString('hex')}`;
+}
+
+/** Decrypts an AES-256-GCM encrypted pass token for authenticated owner display only. */
+export function decryptPassToken(enc) {
+  if (!enc || typeof enc !== 'string' || !enc.startsWith('enc1:')) return null;
+  try {
+    const [, ivHex, tagHex, dataHex] = enc.split(':');
+    const decipher = crypto.createDecipheriv(
+      'aes-256-gcm',
+      passEncryptionKey(),
+      Buffer.from(ivHex, 'hex')
+    );
+    decipher.setAuthTag(Buffer.from(tagHex, 'hex'));
+    const plain = Buffer.concat([
+      decipher.update(Buffer.from(dataHex, 'hex')),
+      decipher.final(),
+    ]);
+    return plain.toString('utf8');
+  } catch {
+    return null;
+  }
 }
 
 /** Issues a signed short-lived single-use wallet payment QR with buyer-approved ceiling. */
@@ -47,23 +82,35 @@ export async function issueWalletPaymentQr(client, { userId, maxAmountPaise, tar
   };
 }
 
-/** Issues a signed pass QR (event_pass or guest_pass). Valid across sessions unless revoked. */
-export async function issuePassQr(client, { purpose, userId = null, subjectId }) {
+/**
+ * Issues a signed pass QR (event_pass or guest_pass) with an explicit expiry
+ * (session/event end time). Returns `encryptedToken` for at-rest storage.
+ */
+export async function issuePassQr(client, { purpose, userId = null, subjectId, expiresAt = null }) {
   if (!['event_pass', 'guest_pass'].includes(purpose)) {
     throw new HttpError(400, 'Invalid pass QR purpose.', 'INVALID_QR_PURPOSE');
   }
   const jti = crypto.randomUUID();
   const nonce = crypto.randomBytes(16).toString('base64url');
-  const payloadStr = `v1.${jti}.${purpose}.${userId || 'guest'}.${subjectId}.0.${nonce}`;
+  const expIso = expiresAt ? new Date(expiresAt).toISOString() : null;
+  const expUnix = expIso ? Math.floor(new Date(expIso).getTime() / 1000) : 0;
+  const payloadStr = `v1.${jti}.${purpose}.${userId || 'guest'}.${subjectId}.${expUnix}.${nonce}`;
   const signature = signPayload(payloadStr);
 
   await client.query(
-    `INSERT INTO qr_tokens (jti, purpose, user_id, subject_id, nonce_hash, signature)
-     VALUES ($1, $2, $3, $4, $5, $6)`,
-    [jti, purpose, userId, subjectId, hashNonce(nonce), signature]
+    `INSERT INTO qr_tokens (jti, purpose, user_id, subject_id, expires_at, nonce_hash, signature)
+     VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+    [jti, purpose, userId, subjectId, expIso, hashNonce(nonce), signature]
   );
 
-  return { token: `${payloadStr}.${signature}`, jti, signature };
+  const token = `${payloadStr}.${signature}`;
+  return {
+    token,
+    encryptedToken: encryptPassToken(token),
+    jti,
+    signature,
+    expiresAt: expIso,
+  };
 }
 
 /**
@@ -99,7 +146,7 @@ export function parseAndVerifyQrToken(rawToken, expectedPurpose) {
     userId: userIdOrGuest === 'guest' ? null : userIdOrGuest,
     maxAmountPaise: purpose === 'wallet_pay' ? Number(field5) : null,
     subjectId: purpose === 'wallet_pay' ? null : field5,
-    expUnix: purpose === 'wallet_pay' ? Number(field6) : null,
+    expUnix: Number(field6) || null,
     nonceHash: hashNonce(nonce),
     signature: providedSig,
   };

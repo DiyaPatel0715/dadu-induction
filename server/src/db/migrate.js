@@ -1,13 +1,20 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { pool } from './pool.js';
+import pg from 'pg';
+import { env } from '../config/env.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const migrationsDir = path.join(__dirname, 'migrations');
 
+// Migrations use the owner connection (MIGRATE_DATABASE_URL) when configured,
+// keeping the runtime app user (DATABASE_URL / pearl_app) restricted from DDL.
+const migrationPool = new pg.Pool({
+  connectionString: env.migrateDatabaseUrl || env.databaseUrl,
+});
+
 async function migrate() {
-  const client = await pool.connect();
+  const client = await migrationPool.connect();
   try {
     await client.query(`
       CREATE TABLE IF NOT EXISTS schema_migrations (
@@ -46,7 +53,7 @@ async function migrate() {
     console.log('[migrate] all migrations up to date.');
   } finally {
     client.release();
-    await pool.end();
+    await migrationPool.end();
   }
 }
 

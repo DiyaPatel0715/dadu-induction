@@ -124,7 +124,7 @@ export function AccountsSection({ users, clubs, form, setForm, onCreateUser }) {
               <input
                 id="adm-pass"
                 type="password"
-                minLength={6}
+                minLength={8}
                 className="pearl-input"
                 required
                 value={form.password}

@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { z } from 'zod';
+import { redeemRateLimit } from '../../middleware/actionRateLimit.js';
 import { requireIdempotencyKey } from '../../middleware/idempotency.js';
 import { validate } from '../../middleware/validate.js';
 import { liveBus } from '../../services/eventBus.js';
@@ -36,7 +37,7 @@ router.get('/redemptions', async (req, res, next) => {
   }
 });
 
-router.post('/redeem', requireIdempotencyKey, validate(redeemEventSchema), async (req, res, next) => {
+router.post('/redeem', redeemRateLimit, requireIdempotencyKey, validate(redeemEventSchema), async (req, res, next) => {
   try {
     const result = await redeemForClubEvent({
       clubUser: req.user,

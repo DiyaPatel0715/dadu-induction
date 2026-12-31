@@ -4,6 +4,7 @@ import express from 'express';
 import helmet from 'helmet';
 import { env } from './config/env.js';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler.js';
+import { originGuard } from './middleware/originGuard.js';
 import adminRoutes from './routes/admin/index.js';
 import attendeeRoutes from './routes/attendee/index.js';
 import clubRoutes from './routes/club/index.js';
@@ -23,6 +24,7 @@ export function createApp() {
   );
   app.use(express.json({ limit: '1mb' }));
   app.use(cookieParser());
+  app.use(originGuard);
 
   // Routes split by user type
   app.use('/api', publicRoutes);

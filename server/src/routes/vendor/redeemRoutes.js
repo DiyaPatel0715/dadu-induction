@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { z } from 'zod';
+import { redeemRateLimit } from '../../middleware/actionRateLimit.js';
 import { requireIdempotencyKey } from '../../middleware/idempotency.js';
 import { validate } from '../../middleware/validate.js';
 import { liveBus } from '../../services/eventBus.js';
@@ -45,7 +46,7 @@ router.post('/orders/quote', validate(quoteSchema), async (req, res, next) => {
   }
 });
 
-router.post('/redeem', requireIdempotencyKey, validate(redeemSchema), async (req, res, next) => {
+router.post('/redeem', redeemRateLimit, requireIdempotencyKey, validate(redeemSchema), async (req, res, next) => {
   try {
     const result = await redeemForStallOrder({
       vendorUserId: req.user.id,

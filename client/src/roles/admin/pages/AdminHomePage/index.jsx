@@ -13,12 +13,15 @@ import { ADMIN_TABS, RoleTabs } from '../../../../shared/components/RoleTabs.jsx
 import { useAuth } from '../../../../shared/hooks/useAuth.jsx';
 import { formatCalendarDate, formatDateIST, formatRupees, formatTimeIST } from '../../../../shared/utils/time.js';
 import { AccountsSection } from './AccountsSection.jsx';
+import { SecurityAuditSection } from './SecurityAuditSection.jsx';
 import './AdminHomePage.css';
 
 export function AdminHomePage() {
   const { user } = useAuth();
   const [searchParams] = useSearchParams();
-  const isAccountsTab = searchParams.get('tab') === 'accounts';
+  const activeTab = searchParams.get('tab');
+  const isAccountsTab = activeTab === 'accounts';
+  const isAuditTab = activeTab === 'audit';
 
   const [overview, setOverview] = useState(null);
   const [live, setLive] = useState(null);
@@ -132,7 +135,9 @@ export function AdminHomePage() {
           subtitle={
             isAccountsTab
               ? 'Manage fest accounts and add organisers, vendors, or admins.'
-              : 'At-a-glance status across rooms, events, and campus announcements.'
+              : isAuditTab
+                ? 'Read-only security audit trail and unusual activity alerts.'
+                : 'At-a-glance status across rooms, events, and campus announcements.'
           }
           tone="cyan"
         />
@@ -150,6 +155,8 @@ export function AdminHomePage() {
             setForm={setForm}
             onCreateUser={handleCreateUser}
           />
+        ) : isAuditTab ? (
+          <SecurityAuditSection />
         ) : (
           <>
             <HelpPriorityPanel apiPrefix="/admin" />

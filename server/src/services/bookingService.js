@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import { query, withTransaction } from '../db/pool.js';
 import { HttpError } from '../middleware/auth.js';
+import { logAuditEvent } from './auditService.js';
 
 /**
  * Lists room bookings newest-first, optionally filtered by venueId, status, window, or clubId.
@@ -239,6 +240,15 @@ export async function requestBooking({
       [venueId, requestedBy, clubId || null, purpose.trim(), startsAt, endsAt, headcount, (requirements || '').trim()]
     );
 
+    await logAuditEvent({
+      client,
+      actorId: requestedBy,
+      action: 'booking_requested',
+      entityType: 'room_booking',
+      entityId: res.rows[0].id,
+      meta: { venueId, purpose: purpose.trim(), headcount },
+    });
+
     return {
       booking: res.rows[0],
       warning: clashRes.rows[0]
@@ -369,6 +379,14 @@ export async function cancelBooking({ bookingId, actor, reason = '' }) {
        RETURNING *`,
       [reason.trim(), bookingId]
     );
+    await logAuditEvent({
+      client,
+      actorId: actor.id,
+      action: 'booking_cancelled',
+      entityType: 'room_booking',
+      entityId: bookingId,
+      meta: { venueId: booking.venue_id, purpose: booking.purpose, reason: reason.trim() },
+    });
     return res.rows[0];
   });
 }

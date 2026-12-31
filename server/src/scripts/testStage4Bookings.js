@@ -29,7 +29,7 @@ async function apiReq(path, { method = 'GET', body, cookie } = {}) {
 }
 
 async function cleanup() {
-  await query(`DELETE FROM audit_logs WHERE entity_type = 'room_booking' AND meta->>'purpose' LIKE $1`, [`${PREFIX}%`]);
+  // audit_logs is append-only by DB trigger; only remove temporary booking & venue rows.
   await query(`DELETE FROM room_bookings WHERE purpose LIKE $1`, [`${PREFIX}%`]);
   await query(`DELETE FROM venues WHERE name LIKE $1`, [`${PREFIX}%`]);
 }

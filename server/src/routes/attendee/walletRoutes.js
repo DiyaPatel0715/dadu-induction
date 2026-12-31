@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { z } from 'zod';
+import { qrCreateRateLimit, topupRateLimit } from '../../middleware/actionRateLimit.js';
 import { requireIdempotencyKey } from '../../middleware/idempotency.js';
 import { validate } from '../../middleware/validate.js';
 import { liveBus } from '../../services/eventBus.js';
@@ -16,6 +17,7 @@ const router = Router();
 const topupSchema = z.object({
   amountPaise: z.coerce.number().int().min(100).max(1_000_000),
   note: z.string().trim().max(120).optional(),
+  simulateFailure: z.boolean().optional().default(false),
 });
 
 const qrSchema = z.object({
@@ -44,16 +46,24 @@ router.get('/paid-events', async (_req, res, next) => {
   }
 });
 
-router.post('/wallet/topup', requireIdempotencyKey, validate(topupSchema), async (req, res, next) => {
+router.post('/wallet/topup', topupRateLimit, requireIdempotencyKey, validate(topupSchema), async (req, res, next) => {
   try {
     const result = await topUpWallet({
       userId: req.user.id,
       amountPaise: req.body.amountPaise,
       idempotencyKey: req.idempotencyKey,
       note: req.body.note || 'Mock wallet top-up',
+      simulateFailure: Boolean(req.body.simulateFailure),
     });
-    if (!result.replayed) liveBus.emit('live', { type: 'sale' });
-    res.status(result.replayed ? 200 : 201).json(result);
+    if (!result.replayed && result.intent?.status === 'SUCCESS') {
+      liveBus.emit('live', { type: 'sale' });
+    }
+    const statusCode = result.replayed
+      ? 200
+      : result.intent?.status === 'FAILED'
+        ? 200
+        : 201;
+    res.status(statusCode).json(result);
   } catch (err) {
     next(err);
   }
@@ -63,7 +73,7 @@ const payRegSchema = z.object({
   registrationId: z.string().uuid(),
 });
 
-router.post('/wallet/pay-registration', requireIdempotencyKey, validate(payRegSchema), async (req, res, next) => {
+router.post('/wallet/pay-registration', topupRateLimit, requireIdempotencyKey, validate(payRegSchema), async (req, res, next) => {
   try {
     const result = await payRegistrationFromWallet({
       userId: req.user.id,
@@ -84,7 +94,7 @@ router.post('/wallet/pay-registration', requireIdempotencyKey, validate(payRegSc
   }
 });
 
-router.post('/wallet/qr', validate(qrSchema), async (req, res, next) => {
+router.post('/wallet/qr', qrCreateRateLimit, validate(qrSchema), async (req, res, next) => {
   try {
     const qr = await createBuyerPaymentQr({
       userId: req.user.id,
