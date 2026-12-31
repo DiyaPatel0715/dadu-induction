@@ -80,6 +80,11 @@ dadu/
 │           ├── testHelpAlertsAndIcc.js    # Dept logins, inter-dept requests, live counts, ICC RBAC & isolation
 │           ├── testHappeningNow.js        # Overnight & exact boundaries, admin preview isolation, Featured RBAC
 │           ├── testRoundChanges.js        # Double pay, unpaid/reused pass, Neon Party slots, co-host, closed, sales, vendor help removed
+│           ├── testWaitTimes.js           # Menu wait estimates, RBAC & live SSE updates
+│           ├── testNewFixes.js            # Campus-NAT login rate limit, help rules & paid registration QR
+│           ├── testPolishFixes.js         # Seed notes cleanup, help scoping & cache invalidation
+│           ├── testSecurityHardening.js   # Isolated schema: logout revoke, encrypted passes, audit, rate limits, origin guard, SQLi/XSS
+│           ├── testBookingPublicEvents.js # Isolated schema: public events via room booking, fee approval & once-only refunds
 │           └── testStage6.js              # Guest invites, QR check-in, live SSE metrics snapshot
 └── client/
     ├── Dockerfile                  # Multi-stage Vite build -> Nginx 1.27 Alpine
@@ -87,7 +92,7 @@ dadu/
     ├── .dockerignore
     ├── public/
     │   ├── fonts/texgyreheros-bold.otf    # Self-hosted Helvetica Bold fallback
-    │   ├── posters/*.svg                  # 26 original disco event posters
+    │   ├── posters/*.svg                  # 27 original disco SVG posters (26 events + default-disco.svg)
     │   └── pearl-campus-map-v2.svg        # Unmodified interactive campus map SVG
     └── src/
         ├── App.jsx                 # Role-guarded router
@@ -208,20 +213,28 @@ Run `npm.cmd --prefix server run db:migrate` when updating an existing native se
 ## Running Tests
 
 ```powershell
-# Run with API server running on http://localhost:4000 (for Stage 1 --live & Help Desk):
+# Run with API server running on http://localhost:4000:
 node server/src/scripts/testStage1.js --live
 node server/src/scripts/testHelpDesk.js
+node server/src/scripts/testStage3Registrations.js
 
 # Self-contained tests (manage their own ephemeral server or isolated schema):
-node server/src/scripts/testStage3Registrations.js
 node server/src/scripts/testStage4Bookings.js
-node server/src/scripts/testStage5Wallet.js   # runs in isolated pearl_test_s5 schema
+node server/src/scripts/testStage5Wallet.js        # isolated pearl_test_s5 schema
+node server/src/scripts/testStage6.js
 node server/src/scripts/testAdminNoRegister.js
 node server/src/scripts/testVendorScope.js
-node server/src/scripts/testStage6.js
+node server/src/scripts/testWaitTimes.js
+node server/src/scripts/testNewFixes.js
+node server/src/scripts/testPolishFixes.js
+node server/src/scripts/testHelpAlertsAndIcc.js
+node server/src/scripts/testHappeningNow.js
+node server/src/scripts/testRoundChanges.js
+node server/src/scripts/testSecurityHardening.js   # isolated pearl_test_sec schema
+node server/src/scripts/testBookingPublicEvents.js # isolated pearl_test_bpe schema
 ```
 
-All tests clean up their own temporary data; `testStage5Wallet.js` leaves `public.wallet_ledger` completely untouched.
+All tests clean up their own temporary business rows; isolated-schema tests (`testStage5Wallet`, `testSecurityHardening`, `testBookingPublicEvents`) leave `public` completely untouched (`audit_logs` is append-only by DB trigger for live tests).
 
 ---
 

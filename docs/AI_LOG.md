@@ -1994,3 +1994,16 @@ Diffed the entire archive against the workspace and applied all **3 added** and 
 - `client/src/roles/admin/pages/AdminEventsPage/index.jsx`: added a **Door scan** `<Link to="/club/events">` button in the filter bar so admins can open the pass scanner directly.
 - `client/src/roles/club/pages/ClubEventsPage/index.jsx`: renders `ADMIN_TABS` instead of `CLUB_TABS` when `user?.role === 'admin'`.
 - `client/src/shared/components/RoleTabs.jsx`: kept the `Events` tab active in `ADMIN_TABS` while admin is on `/club/events`.
+
+## Entry 46 — 2026-12-31 23:07 IST
+
+### User Prompt (verbatim)
+> are the readmes all updated btw? if not then update it whereever required to match this current version of the website
+> is it ok if i submit it the way it is rn? only suggest changes which are necessary now
+> if any part of the readme or anywehre you need info from me to add then tell me
+
+### What Changed
+- `README.md`:
+  - Listed all 16 test scripts in both the folder map and `## Running Tests` (previously missing 5 scripts; moved `testStage3Registrations.js` under the live `:4000` group and noted append-only `audit_logs` on live tests).
+  - Updated poster count in folder map (`26` → `27` original disco SVG posters: 26 events + `default-disco.svg`).
+- `docs/ARCHITECTURE.md`: updated Mermaid diagram label from `migrate.js (001–014)` to `migrate.js (001–016)`.

@@ -16,7 +16,7 @@ flowchart LR
   end
 
   subgraph Init["migrate — One-time Init Container (owner role)"]
-    MIG["migrate.js (001–014)\n+ applyAppRole.js (pearl_app)\n+ seed.js"]
+    MIG["migrate.js (001–016)\n+ applyAppRole.js (pearl_app)\n+ seed.js"]
   end
 
   subgraph DB["db — PostgreSQL 17 Alpine (no published port)"]
