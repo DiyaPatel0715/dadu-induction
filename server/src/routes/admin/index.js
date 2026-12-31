@@ -5,6 +5,7 @@ import { requireAuth, requireRole } from '../../middleware/auth.js';
 import { validate } from '../../middleware/validate.js';
 import { createUserByAdmin, serializeUser } from '../../services/authService.js';
 import { liveBus } from '../../services/eventBus.js';
+import { listHelpRequests, updateHelpRequestStatus } from '../../services/helpRequestService.js';
 import bookingRoutes from './bookingRoutes.js';
 import eventRoutes from './eventRoutes.js';
 import guestRoutes from './guestRoutes.js';
@@ -233,6 +234,27 @@ router.get('/live/stream', async (req, res) => {
     liveBus.off('live', schedulePush);
     liveBus.off('registration', schedulePush);
   });
+});
+
+const helpStatusSchema = z.object({
+  status: z.enum(['open', 'acknowledged', 'resolved']),
+});
+
+router.get('/help-requests', async (_req, res, next) => {
+  try {
+    res.json({ requests: await listHelpRequests() });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.patch('/help-requests/:id/status', validate(helpStatusSchema), async (req, res, next) => {
+  try {
+    const request = await updateHelpRequestStatus(req.params.id, req.body.status);
+    res.json({ request });
+  } catch (err) {
+    next(err);
+  }
 });
 
 router.use('/', bookingRoutes);

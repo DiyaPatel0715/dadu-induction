@@ -19,15 +19,16 @@ function csvCell(val) {
 
 export function formatRegistrationsCsv(rows, isTeamEvent = false) {
   const headers = isTeamEvent
-    ? ['Name', 'BITS ID', 'Email', 'Phone', 'College', 'Team Name', 'Team Number', 'Members', 'Status', 'Checked-in Sessions', 'Registered At']
-    : ['Name', 'BITS ID', 'Email', 'Phone', 'College', 'Status', 'Checked-in Sessions', 'Registered At'];
+    ? ['Name', 'BITS ID', 'Email', 'Phone', 'College', 'Team Name', 'Team Number', 'Members', 'Status', 'Payment', 'Checked-in Sessions', 'Registered At']
+    : ['Name', 'BITS ID', 'Email', 'Phone', 'College', 'Status', 'Payment', 'Checked-in Sessions', 'Registered At'];
 
   const lines = [headers.map(csvCell).join(',')];
   for (const r of rows) {
     const membersStr = Array.isArray(r.team_members) ? r.team_members.join('; ') : '';
+    const payLabel = r.payment_status === 'paid' ? 'Paid' : r.payment_status === 'unpaid' ? 'Unpaid' : 'Free';
     const base = isTeamEvent
-      ? [r.full_name, r.bits_id || '', r.email || '', r.phone, r.college, r.team_name || '', r.team_number || '', membersStr, r.status, r.checkin_count || 0, new Date(r.created_at).toISOString()]
-      : [r.full_name, r.bits_id || '', r.email || '', r.phone, r.college, r.status, r.checkin_count || 0, new Date(r.created_at).toISOString()];
+      ? [r.full_name, r.bits_id || '', r.email || '', r.phone, r.college, r.team_name || '', r.team_number || '', membersStr, r.status, payLabel, r.checkin_count || 0, new Date(r.created_at).toISOString()]
+      : [r.full_name, r.bits_id || '', r.email || '', r.phone, r.college, r.status, payLabel, r.checkin_count || 0, new Date(r.created_at).toISOString()];
     lines.push(base.map(csvCell).join(','));
   }
   return lines.join('\r\n');
@@ -73,7 +74,7 @@ export async function registerForEvent({
 
     // Lock the event row so simultaneous last-seat registrations serialize strictly.
     const evRes = await client.query(
-      'SELECT id, slug, title, club_id, capacity, is_team_event, max_team_size FROM events WHERE id = $1 FOR UPDATE',
+      'SELECT id, slug, title, club_id, capacity, is_team_event, max_team_size, wallet_mode, entry_fee_paise FROM events WHERE id = $1 FOR UPDATE',
       [eventId]
     );
     const ev = evRes.rows[0];
@@ -100,13 +101,14 @@ export async function registerForEvent({
       [eventId]
     );
     const status = confirmedRes.rows[0].cnt < ev.capacity ? 'confirmed' : 'waitlisted';
+    const paymentStatus = ev.wallet_mode && ev.wallet_mode !== 'free' ? 'unpaid' : 'not_required';
 
     let created;
     try {
       const insertRes = await client.query(
         `INSERT INTO registrations
-           (event_id, user_id, full_name, bits_id, email, phone, college, team_name, team_number, team_members, status)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10::jsonb, $11)
+           (event_id, user_id, full_name, bits_id, email, phone, college, team_name, team_number, team_members, status, payment_status)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10::jsonb, $11, $12)
          RETURNING *`,
         [
           eventId,
@@ -120,6 +122,7 @@ export async function registerForEvent({
           ev.is_team_event ? (teamNumber?.trim() || null) : null,
           JSON.stringify(ev.is_team_event ? membersList : []),
           status,
+          paymentStatus,
         ]
       );
       created = insertRes.rows[0];
@@ -231,7 +234,7 @@ export async function listEventsWithStats({ clubId = null, day = null, search = 
 /** Lists registrations for an event, enforcing club ownership unless actor is admin. */
 export async function getEventRegistrations({ eventId, actor }) {
   const evRes = await query(
-    `SELECT e.id, e.title, e.club_id, e.is_team_event, e.capacity, c.name AS club_name
+    `SELECT e.id, e.title, e.club_id, e.is_team_event, e.capacity, e.wallet_mode, e.entry_fee_paise, c.name AS club_name
      FROM events e LEFT JOIN clubs c ON c.id = e.club_id WHERE e.id = $1`,
     [eventId]
   );
@@ -243,7 +246,8 @@ export async function getEventRegistrations({ eventId, actor }) {
 
   const regsRes = await query(
     `SELECT r.id, r.full_name, r.bits_id, r.email, r.phone, r.college,
-            r.team_name, r.team_number, r.team_members, r.status, r.created_at,
+            r.team_name, r.team_number, r.team_members, r.status,
+            r.payment_status, r.paid_at, r.created_at,
             (SELECT COUNT(*)::int FROM checkins ch WHERE ch.registration_id = r.id) AS checkin_count
      FROM registrations r
      WHERE r.event_id = $1
@@ -257,8 +261,9 @@ export async function getEventRegistrations({ eventId, actor }) {
 export async function listMyRegistrations(userId) {
   const res = await query(
     `SELECT r.id, r.event_id, r.full_name, r.bits_id, r.email, r.team_name, r.team_number,
-            r.team_members, r.status, r.pass_token, r.created_at,
+            r.team_members, r.status, r.payment_status, r.paid_at, r.pass_token, r.created_at,
             e.slug AS event_slug, e.title AS event_title, e.poster_url, e.is_team_event,
+            e.wallet_mode, e.entry_fee_paise,
             c.name AS club_name,
             COALESCE(sess.sessions_json, '[]'::jsonb) AS sessions,
             COALESCE(chk.checked_sessions, '[]'::jsonb) AS checked_in_session_ids

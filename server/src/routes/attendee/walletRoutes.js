@@ -21,7 +21,7 @@ const qrSchema = z.object({
   maxAmountPaise: z.coerce.number().int().min(100).max(1_000_000),
   targetScope: z.enum(['any', 'stall', 'event', 'casino_chips']).optional().default('any'),
   approved: z.literal(true, {
-    errorMap: () => ({ message: 'Please confirm the maximum amount before creating a code.' }),
+    error: 'Please confirm the maximum amount before creating a code.',
   }),
 });
 

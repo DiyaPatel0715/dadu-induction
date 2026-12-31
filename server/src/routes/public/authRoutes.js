@@ -1,6 +1,11 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { clearSessionCookie, requireAuth, setSessionCookie } from '../../middleware/auth.js';
+import {
+  checkLoginRateLimit,
+  recordFailedLogin,
+  recordSuccessfulLogin,
+} from '../../middleware/loginRateLimit.js';
 import { validate } from '../../middleware/validate.js';
 import { login, registerAttendee, serializeUser } from '../../services/authService.js';
 
@@ -31,12 +36,16 @@ router.post('/register', validate(signupSchema), async (req, res, next) => {
   }
 });
 
-router.post('/login', validate(loginSchema), async (req, res, next) => {
+router.post('/login', validate(loginSchema), checkLoginRateLimit, async (req, res, next) => {
   try {
     const { token, user } = await login(req.body);
+    recordSuccessfulLogin(req);
     setSessionCookie(res, token);
     res.json({ user });
   } catch (err) {
+    if (err?.status === 401) {
+      recordFailedLogin(req);
+    }
     next(err);
   }
 });

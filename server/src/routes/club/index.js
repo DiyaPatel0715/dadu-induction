@@ -1,7 +1,10 @@
 import { Router } from 'express';
 import { query } from '../../db/pool.js';
 import { requireAuth, requireRole } from '../../middleware/auth.js';
+import { z } from 'zod';
+import { validate } from '../../middleware/validate.js';
 import { serializeUser } from '../../services/authService.js';
+import { listHelpRequests, updateHelpRequestStatus } from '../../services/helpRequestService.js';
 import bookingRoutes from './bookingRoutes.js';
 import eventRoutes from './eventRoutes.js';
 import helpDeskRoutes from './helpDeskRoutes.js';
@@ -66,6 +69,27 @@ router.get('/overview', async (req, res, next) => {
 
     const [evRes, bkRes] = await Promise.all([eventsQuery, bookingsQuery]);
     res.json({ events: evRes.rows, bookings: bkRes.rows });
+  } catch (err) {
+    next(err);
+  }
+});
+
+const helpStatusSchema = z.object({
+  status: z.enum(['open', 'acknowledged', 'resolved']),
+});
+
+router.get('/help-requests', async (_req, res, next) => {
+  try {
+    res.json({ requests: await listHelpRequests() });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.patch('/help-requests/:id/status', validate(helpStatusSchema), async (req, res, next) => {
+  try {
+    const request = await updateHelpRequestStatus(req.params.id, req.body.status);
+    res.json({ request });
   } catch (err) {
     next(err);
   }

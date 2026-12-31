@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { apiFetch } from '../../../../shared/api/client.js';
 import { EmptyState, GreetingBanner } from '../../../../shared/components/DashboardKit.jsx';
 import { DiscoBackdrop } from '../../../../shared/components/DiscoBackdrop.jsx';
+import { HelpRequestsQueue } from '../../../../shared/components/HelpRequestsQueue.jsx';
 import { ADMIN_TABS, RoleTabs } from '../../../../shared/components/RoleTabs.jsx';
 import './AdminHelpDeskPage.css';
 
@@ -200,6 +201,8 @@ export function AdminHelpDeskPage() {
           }
         />
         <RoleTabs tabs={ADMIN_TABS} label="Admin sections" />
+
+        <HelpRequestsQueue apiPrefix="/admin" />
 
         {error && <p className="pearl-error" role="alert">{error}</p>}
         {success && <p className="pearl-success">{success}</p>}

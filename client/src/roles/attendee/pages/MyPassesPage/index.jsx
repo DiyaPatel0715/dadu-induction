@@ -1,10 +1,11 @@
 import QRCode from 'qrcode';
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { apiFetch } from '../../../../shared/api/client.js';
 import { EmptyState, GreetingBanner } from '../../../../shared/components/DashboardKit.jsx';
 import { DiscoBackdrop } from '../../../../shared/components/DiscoBackdrop.jsx';
 import { ATTENDEE_TABS, RoleTabs } from '../../../../shared/components/RoleTabs.jsx';
-import { formatDateIST, formatSessionRange } from '../../../../shared/utils/time.js';
+import { formatDateIST, formatRupees, formatSessionRange } from '../../../../shared/utils/time.js';
 import './MyPassesPage.css';
 
 const CACHE_KEY = 'pearl_offline_passes_v1';
@@ -95,6 +96,14 @@ export function MyPassesPage() {
                   <span className={`pearl-chip ${p.status === 'confirmed' ? 'pearl-chip-cyan' : 'pearl-chip-yellow'}`}>
                     {p.status}
                   </span>
+                  {p.payment_status === 'paid' && (
+                    <span className="pearl-chip pearl-chip-cyan">Paid</span>
+                  )}
+                  {p.payment_status === 'unpaid' && (
+                    <span className="pearl-chip pearl-chip-pink">
+                      Unpaid{p.entry_fee_paise ? ` · ${formatRupees(p.entry_fee_paise)}` : ''}
+                    </span>
+                  )}
                   {p.team_name && (
                     <span className="pearl-chip pearl-chip-violet">{p.team_name}</span>
                   )}
@@ -102,6 +111,15 @@ export function MyPassesPage() {
 
                 <h2 className="mp-title">{p.event_title}</h2>
                 <p className="dash-meta">{p.club_name} · {p.full_name}</p>
+
+                {p.payment_status === 'unpaid' && !offlineMode && (
+                  <Link
+                    to={`/attendee/wallet?eventId=${p.event_id}&regId=${p.id}`}
+                    className="pearl-btn pearl-btn-yellow"
+                  >
+                    Pay {p.entry_fee_paise ? formatRupees(p.entry_fee_paise) : 'Fee'} with Wallet QR
+                  </Link>
+                )}
 
                 {p.status === 'confirmed' && qrUrls[p.id] && (
                   <div className="mp-qr-frame">

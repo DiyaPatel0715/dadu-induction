@@ -1180,3 +1180,66 @@ ALL STAGE 6 GUEST, CHECK-IN & LIVE DASHBOARD TESTS PASSED.
 ### What Failed / Issues Found & How Fixed
 - Root cause of clipped `10:00` / `+06:00` labels: `.timeline-track` had `overflow: hidden` combined with `transform: translateX(-50%)` on edge ticks; fixed with `overflow: visible` on `.timeline-ticks` plus `.is-first` / `.is-last` alignment.
 - `npm.cmd --prefix client run build` succeeded (`173 modules`, `4.71s`, zero errors).
+
+## Entry 24 — 2026-12-31 14:28 IST
+
+### User Prompt (verbatim)
+> Fix these, without adding features:
+> 1. Make attendee and guest passes open after a reload with no network (service
+>    worker for the app files, plus a safe cached session for viewing passes only;
+>    clear it on logout). Test it in a production build.
+> 2. Rate-limit failed logins without blocking a whole campus behind one shared IP.
+> 3. Upgrade zod to fix the npm audit warning and rerun all tests.
+> 4. Load test browsing, registering and paying together. Put the real numbers and
+>    test machine in the security note, and remove any claim you cannot show.
+> 5. Rewrite the README AI disclosure honestly: AI tools wrote the code from my
+>    prompts. Do not say it was hand-written.
+> Commit, push, log it and tell me how to test offline passes myself.
+>
+> Link paid events to registration: after registering, an attendee can pay the fee
+> with the existing wallet QR flow, and the registration shows Paid or Unpaid to
+> the attendee and the club. A registration can't be charged twice. Keep the
+> existing security rules, add tests, commit, push and log it.
+>
+> add an "I need help" button. An attendee picks a venue and a problem, and the right department on your Help Desk gets it.
+
+### Plan
+1. Add production service worker (`client/public/sw.js`, registered only in `import.meta.env.PROD`, never caching `/api/*`), minimal offline-pass-only session in `useAuth.jsx` (`{ id, name, role }`, cleared with all pass caches on logout), and `allowOffline` guard on `/attendee/passes` in `ProtectedRoute.jsx`.
+2. Add campus-NAT-safe failed-login rate limiter (`server/src/middleware/loginRateLimit.js`: `5 / 15m` per `(IP, email)` cleared on success, `15 / 15m` per `email`, `300 / 15m` per `IP` flood valve).
+3. Upgrade `zod` from `3.24.1` to `4.6.7`, update `errorMap` → `error` in `walletRoutes.js`, verify `npm audit` shows `0` vulnerabilities, and rerun every test suite.
+4. Run `server/src/scripts/loadTest.js` (isolated schema `pearl_loadtest`, concurrency `20`: `120` browse + `30` register + `30` QR issue/redeem) and put exact machine specs + measured latency/throughput in `docs/SECURITY_AND_FAILURE.md`.
+5. Rewrite `README.md` AI disclosure honestly (stating AI tools wrote the code from the user's prompts).
+6. Add migration `007_registration_payment.sql` (`payment_status`, unique `paid_ledger_id`, `paid_at`), link `redeemForClubEvent` to optional `registrationId` (row-locked, rejects `409 ALREADY_PAID`), and show `Paid`/`Unpaid` + wallet QR payment link on `EventDetailPage`, `MyPassesPage`, `ClubEventsPage`, `AdminEventsPage`, and `ClubRedeemPage`.
+7. Add migration `008_help_requests.sql`, `helpRequestService.js`, public `GET /api/help-requests/options` & `POST /api/help-requests` (never returns StuCCAN phone numbers), club/admin queue endpoints, floating `NeedHelpButton`, and shared `HelpRequestsQueue` in `HelpDeskPage` & `AdminHelpDeskPage`.
+8. Run `testNewFixes.js`, `loadTest.js`, full regression suite, `vite build`, commit, and push.
+
+### What Changed
+- Offline passes & SW: `client/public/sw.js`, `client/src/main.jsx`, `client/src/shared/hooks/useAuth.jsx`, `client/src/shared/components/ProtectedRoute.jsx`, `client/src/App.jsx`.
+- Campus-NAT login limiter: `server/src/middleware/loginRateLimit.js`, `server/src/routes/public/authRoutes.js`.
+- Security upgrade: `server/package.json` & `server/package-lock.json` (`zod@4.6.7`), `server/src/routes/attendee/walletRoutes.js`.
+- Paid event registration link: `server/src/db/migrations/007_registration_payment.sql`, `server/src/services/registrationService.js`, `server/src/services/walletService.js`, `server/src/routes/club/redeemRoutes.js`, `EventDetailPage`, `MyPassesPage`, `WalletPage`, `ClubEventsPage`, `AdminEventsPage`, `ClubRedeemPage`.
+- `"I need help"` button & routing: `server/src/db/migrations/008_help_requests.sql`, `server/src/services/helpRequestService.js`, `server/src/routes/public/index.js`, `server/src/routes/club/index.js`, `server/src/routes/admin/index.js`, `client/src/shared/components/NeedHelpButton.{jsx,css}`, `client/src/shared/components/HelpRequestsQueue.jsx`, `HelpDeskPage`, `AdminHelpDeskPage`.
+- Tests & docs: `server/src/scripts/testNewFixes.js`, `server/src/scripts/loadTest.js`, `README.md`, `docs/SECURITY_AND_FAILURE.md`.
+
+### Actual Test & Load Output
+- `npm.cmd --prefix server audit`: **`found 0 vulnerabilities`** (after `zod@4.6.7`).
+- `testNewFixes.js`:
+```text
+[PASS] Login rate limit blocks abusive (IP, email) at 429 without blocking other campus users
+[PASS] "I need help" routes av_sound->LSD, crowd_safety->Controlz, hides phones & enforces RBAC
+[PASS] Paid event registration: unpaid -> paid via wallet QR; double-charge blocked (409 ALREADY_PAID)
+[PASS] Both attendee and club see Paid status; wallet charged exactly once
+```
+- `loadTest.js` (`Windows_NT 10.0.26300 x64`, `Intel Core i5-10210U @ 1.60GHz`, `8` logical cores, `7.8 GB` RAM, `Node v24.11.1`, `PostgreSQL 17.7`, concurrency `20`, isolated schema):
+```text
+Total wall time: 5.61s | Total operations: 180 (32.1 ops/sec)
+browse     ok=120 fail=0 | p50=290.6ms p95=1984.0ms p99=2053.0ms
+register   ok=30 fail=0 | p50=1040.6ms p95=1656.2ms p99=1682.0ms
+pay        ok=30 fail=0 | p50=391.8ms p95=756.1ms p99=904.4ms
+```
+- Full regression suite after `zod@4.6.7`: `testStage1 --live` (9/9), `testHelpDesk` (8/8), `testStage3Registrations` (7/7), `testStage4Bookings` (11/11), `testAdminNoRegister` (4/4), `testVendorScope` (6/6), `testStage6` (7/7), `testStage5Wallet` (ALL PASS, `public.wallet_ledger` unchanged: `before=3, after=3`).
+- `npm.cmd --prefix client run build`: passed cleanly (`176 modules`, `8.86s`, `client/dist/sw.js` verified present).
+
+### What Failed / Issues Found & How Fixed
+- `008_help_requests.sql` initially referenced singular `department_help_desk`; fixed to plural `department_help_desks` matching `002_department_help_desk.sql` and re-ran `migrate.js` cleanly.
+- Automated offline browser reload test was not run headlessly here; `client/dist/sw.js` presence and build succeeded, and manual offline verification steps are provided in the final response.

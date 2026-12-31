@@ -214,6 +214,14 @@ export function EventDetailPage() {
                       <span className={`pearl-chip ${regResult.status === 'confirmed' ? 'pearl-chip-cyan' : 'pearl-chip-yellow'}`}>
                         {regResult.status === 'confirmed' ? 'Confirmed' : 'Waitlisted'}
                       </span>
+                      {regResult.payment_status === 'paid' && (
+                        <span className="pearl-chip pearl-chip-cyan">Paid</span>
+                      )}
+                      {regResult.payment_status === 'unpaid' && (
+                        <span className="pearl-chip pearl-chip-pink">
+                          Unpaid{event.entry_fee_paise ? ` · ${formatRupees(event.entry_fee_paise)}` : ''}
+                        </span>
+                      )}
                       <h3 className="ed-done-title">
                         {regResult.status === 'confirmed'
                           ? "You're in!"
@@ -228,6 +236,14 @@ export function EventDetailPage() {
                         <div className="ed-qr-wrap">
                           <img src={passQrUrl} alt="Event entry pass QR code" className="ed-qr-img" />
                         </div>
+                      )}
+                      {canUsePersonalSchedule && regResult.payment_status === 'unpaid' && (
+                        <Link
+                          to={`/attendee/wallet?eventId=${event.id}&regId=${regResult.id}`}
+                          className="pearl-btn pearl-btn-yellow"
+                        >
+                          Pay {event.entry_fee_paise ? formatRupees(event.entry_fee_paise) : 'Fee'} with Wallet QR
+                        </Link>
                       )}
                       {canUsePersonalSchedule && (
                         <Link to="/attendee/passes" className="pearl-btn pearl-btn-secondary">

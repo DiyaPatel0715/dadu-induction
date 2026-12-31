@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { apiFetch } from '../../../../shared/api/client.js';
 import { EmptyState, GreetingBanner } from '../../../../shared/components/DashboardKit.jsx';
 import { DiscoBackdrop } from '../../../../shared/components/DiscoBackdrop.jsx';
+import { HelpRequestsQueue } from '../../../../shared/components/HelpRequestsQueue.jsx';
 import { CLUB_TABS, RoleTabs } from '../../../../shared/components/RoleTabs.jsx';
 import './HelpDeskPage.css';
 
@@ -58,6 +59,8 @@ export function HelpDeskPage() {
         <RoleTabs tabs={CLUB_TABS} label="Club sections" />
 
         {error && <p className="pearl-error" role="alert">{error}</p>}
+
+        <HelpRequestsQueue apiPrefix="/club" />
 
         <section className="pearl-panel hd-toolbar">
           <div className="hd-search-wrap">

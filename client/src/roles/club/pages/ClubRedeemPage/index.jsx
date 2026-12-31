@@ -14,7 +14,9 @@ function newKey() {
 export function ClubRedeemPage() {
   const [events, setEvents] = useState([]);
   const [redemptions, setRedemptions] = useState([]);
+  const [unpaidRegs, setUnpaidRegs] = useState([]);
   const [eventId, setEventId] = useState('');
+  const [registrationId, setRegistrationId] = useState('');
   const [quantity, setQuantity] = useState(1);
   const [qrToken, setQrToken] = useState('');
   const keyRef = useRef(newKey());
@@ -41,8 +43,22 @@ export function ClubRedeemPage() {
     loadAll();
   }, [loadAll]);
 
+  // Load unpaid registrations for the chosen paid event so QR payment marks them Paid atomically
+  useEffect(() => {
+    if (!eventId) {
+      setUnpaidRegs([]);
+      return;
+    }
+    apiFetch(`/club/events/${eventId}/registrations`)
+      .then((res) => {
+        setUnpaidRegs((res.registrations || []).filter((r) => r.payment_status === 'unpaid'));
+      })
+      .catch(() => setUnpaidRegs([]));
+  }, [eventId, receipt]);
+
   const activeEvent = events.find((e) => e.id === eventId);
-  const totalPaise = activeEvent ? activeEvent.entry_fee_paise * quantity : 0;
+  const effQty = registrationId ? 1 : quantity;
+  const totalPaise = activeEvent ? activeEvent.entry_fee_paise * effQty : 0;
 
   async function handleRedeem(e) {
     e.preventDefault();
@@ -57,10 +73,16 @@ export function ClubRedeemPage() {
       const res = await apiFetch('/club/redeem', {
         method: 'POST',
         headers: { 'Idempotency-Key': keyRef.current },
-        body: { eventId, quantity, qrToken: qrToken.trim() },
+        body: {
+          eventId,
+          registrationId: registrationId || null,
+          quantity: effQty,
+          qrToken: qrToken.trim(),
+        },
       });
       setReceipt(res);
       setQrToken('');
+      setRegistrationId('');
       setQuantity(1);
       keyRef.current = newKey();
       await loadAll();
@@ -128,6 +150,31 @@ export function ClubRedeemPage() {
                     ))}
                   </select>
                 </div>
+
+                {unpaidRegs.length > 0 && (
+                  <div>
+                    <label className="pearl-label" htmlFor="crd-reg">
+                      Link to unpaid registration (prevents double-charge)
+                    </label>
+                    <select
+                      id="crd-reg"
+                      className="pearl-input"
+                      value={registrationId}
+                      onChange={(e) => {
+                        setRegistrationId(e.target.value);
+                        if (e.target.value) setQuantity(1);
+                        keyRef.current = newKey();
+                      }}
+                    >
+                      <option value="">Walk-in / general payment</option>
+                      {unpaidRegs.map((r) => (
+                        <option key={r.id} value={r.id}>
+                          {r.full_name}{r.bits_id ? ` (${r.bits_id})` : ''} — Unpaid
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
 
                 {activeEvent?.wallet_mode === 'play_coupons_no_cashout' && (
                   <p className="pearl-chip pearl-chip-yellow">

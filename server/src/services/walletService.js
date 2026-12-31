@@ -306,7 +306,14 @@ export async function redeemForStallOrder({ vendorUserId, vendorRole = 'vendor',
 }
 
 /** Club redemption for its OWN paid event (or casino play chips, no cash-out). */
-export async function redeemForClubEvent({ clubUser, eventId, quantity = 1, rawQrToken, idempotencyKey }) {
+export async function redeemForClubEvent({
+  clubUser,
+  eventId,
+  registrationId = null,
+  quantity = 1,
+  rawQrToken,
+  idempotencyKey,
+}) {
   if (!Number.isInteger(quantity) || quantity <= 0 || quantity > 20) {
     throw new HttpError(400, 'Quantity must be between 1 and 20.', 'INVALID_QUANTITY');
   }
@@ -330,7 +337,24 @@ export async function redeemForClubEvent({ clubUser, eventId, quantity = 1, rawQ
       throw new HttpError(400, `${ev.title} is free and does not require payment.`, 'EVENT_IS_FREE');
     }
 
-    const totalPaise = ev.entry_fee_paise * quantity;
+    // Optional registration link: lock row and prevent double-charging any registration.
+    let reg = null;
+    if (registrationId) {
+      const regRes = await client.query(
+        'SELECT id, event_id, user_id, payment_status FROM registrations WHERE id = $1 FOR UPDATE',
+        [registrationId]
+      );
+      reg = regRes.rows[0];
+      if (!reg) throw new HttpError(404, 'Registration not found.', 'REGISTRATION_NOT_FOUND');
+      if (reg.event_id !== ev.id) {
+        throw new HttpError(400, 'That registration is for a different event.', 'REGISTRATION_MISMATCH');
+      }
+      if (reg.payment_status === 'paid') {
+        throw new HttpError(409, 'This registration has already been paid.', 'ALREADY_PAID');
+      }
+    }
+
+    const totalPaise = ev.entry_fee_paise * (reg ? 1 : quantity);
     const isCasino = ev.wallet_mode === 'play_coupons_no_cashout';
 
     const debit = await debitWalletWithQr(client, {
@@ -345,8 +369,22 @@ export async function redeemForClubEvent({ clubUser, eventId, quantity = 1, rawQ
       clubId: ev.club_id,
       note: isCasino
         ? `${quantity}x Casino play chips (no cash-out)`
-        : `${quantity}x Entry for ${ev.title}`,
+        : reg
+          ? `Entry fee paid for ${ev.title} (registration)`
+          : `${quantity}x Entry for ${ev.title}`,
     });
+
+    if (reg) {
+      if (reg.user_id && reg.user_id !== debit.buyerUserId) {
+        throw new HttpError(403, 'That payment code belongs to a different attendee account.', 'BUYER_MISMATCH');
+      }
+      await client.query(
+        `UPDATE registrations
+         SET payment_status = 'paid', paid_ledger_id = $1, paid_at = NOW()
+         WHERE id = $2`,
+        [debit.ledgerEntry.id, reg.id]
+      );
+    }
 
     if (isCasino) {
       const chipsGranted = quantity * 100;
@@ -363,7 +401,9 @@ export async function redeemForClubEvent({ clubUser, eventId, quantity = 1, rawQ
     return {
       eventId: ev.id,
       eventTitle: ev.title,
-      quantity,
+      registrationId: reg?.id || null,
+      paymentStatus: reg ? 'paid' : null,
+      quantity: reg ? 1 : quantity,
       totalPaise,
       walletMode: ev.wallet_mode,
       chipsGranted: isCasino ? quantity * 100 : 0,

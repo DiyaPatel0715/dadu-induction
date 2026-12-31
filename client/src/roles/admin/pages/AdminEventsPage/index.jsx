@@ -216,9 +216,17 @@ export function AdminEventsPage() {
                               {r.full_name}
                               {r.team_name ? ` — ${r.team_name}` : ''}
                             </strong>
-                            <span className={`pearl-chip ${r.status === 'confirmed' ? 'pearl-chip-cyan' : 'pearl-chip-yellow'}`}>
-                              {r.status}
-                            </span>
+                            <div style={{ display: 'flex', gap: '0.35rem', flexWrap: 'wrap' }}>
+                              <span className={`pearl-chip ${r.status === 'confirmed' ? 'pearl-chip-cyan' : 'pearl-chip-yellow'}`}>
+                                {r.status}
+                              </span>
+                              {r.payment_status === 'paid' && (
+                                <span className="pearl-chip pearl-chip-cyan">Paid</span>
+                              )}
+                              {r.payment_status === 'unpaid' && (
+                                <span className="pearl-chip pearl-chip-pink">Unpaid</span>
+                              )}
+                            </div>
                           </div>
                           <p className="dash-meta">
                             {r.bits_id || r.email} · {r.phone} · {r.college}

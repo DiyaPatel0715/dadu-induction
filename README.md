@@ -176,10 +176,10 @@ All tests clean up their own temporary data; `testStage5Wallet.js` leaves `publi
 
 ## AI Disclosure & Chat Links
 
-This project was built iteratively with an AI coding assistant under strict human direction and review:
+**AI tools wrote the application code, tests, scripts, and documentation in this repository from the user's prompts.** Nothing in this codebase is claimed to be hand-written without AI assistance.
 
-- Every prompt submitted, the agent's plan, files changed, failures encountered, and fixes applied are recorded verbatim in **[`docs/AI_LOG.md`](docs/AI_LOG.md)**.
-- Core business logic (exclusion-constraint booking, append-only wallet ledger, HMAC-SHA256 QR verification, waitlist locking, guest pass check-in, and server-side RBAC) was written directly in this repository without third-party SaaS auth or payment SDKs.
+- Every prompt submitted, the AI agent's plan, files changed, test output, failures encountered, and fixes applied are recorded verbatim in **[`docs/AI_LOG.md`](docs/AI_LOG.md)**.
+- The user directed product requirements, architecture choices, campus rules, design feedback, manual verification on Windows/PostgreSQL, and security/audit requests.
 - **Chat links:**
-  - *Add any public/shareable Antigravity or external AI chat URLs here before final submission.*
-  - *(No external web-chat URLs are currently saved inside this repository; all conversation prompts and actions are tracked in `docs/AI_LOG.md`.)*
+  - *Add any public/shareable AI chat URLs here before final submission.*
+  - *(No external web-chat URLs are currently stored inside this repository; all prompts and changes are tracked in `docs/AI_LOG.md`.)*

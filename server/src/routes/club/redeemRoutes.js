@@ -13,6 +13,7 @@ const router = Router();
 
 const redeemEventSchema = z.object({
   eventId: z.string().uuid(),
+  registrationId: z.string().uuid().optional().nullable(),
   quantity: z.coerce.number().int().min(1).max(20).optional().default(1),
   qrToken: z.string().min(10),
 });
@@ -40,11 +41,15 @@ router.post('/redeem', requireIdempotencyKey, validate(redeemEventSchema), async
     const result = await redeemForClubEvent({
       clubUser: req.user,
       eventId: req.body.eventId,
+      registrationId: req.body.registrationId || null,
       quantity: req.body.quantity,
       rawQrToken: req.body.qrToken,
       idempotencyKey: req.idempotencyKey,
     });
-    if (!result.replayed) liveBus.emit('live', { type: 'sale' });
+    if (!result.replayed) {
+      liveBus.emit('live', { type: 'sale' });
+      if (result.registrationId) liveBus.emit('registration', { eventId: result.eventId });
+    }
     res.status(result.replayed ? 200 : 201).json(result);
   } catch (err) {
     next(err);

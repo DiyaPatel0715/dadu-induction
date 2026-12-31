@@ -1,0 +1,42 @@
+.need-help-fab {
+  position: fixed;
+  right: 1rem;
+  bottom: 1rem;
+  z-index: 45;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.55);
+  min-height: 44px;
+  padding: 0.55rem 1.05rem;
+  font-size: 0.86rem;
+}
+
+.nh-modal {
+  display: grid;
+  gap: 0.7rem;
+  border-color: var(--yellow);
+}
+
+.nh-title {
+  margin: 0;
+  color: var(--yellow);
+}
+
+.nh-form,
+.nh-done {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.nh-done-msg {
+  margin: 0;
+  color: #f0edff;
+  font-size: 0.94rem;
+}
+
+@media (max-width: 480px) {
+  .need-help-fab {
+    right: 0.75rem;
+    bottom: 0.75rem;
+    padding: 0.5rem 0.9rem;
+    font-size: 0.8rem;
+  }
+}

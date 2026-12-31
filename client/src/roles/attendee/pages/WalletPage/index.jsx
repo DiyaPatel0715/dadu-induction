@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { apiFetch } from '../../../../shared/api/client.js';
 import {
   DashIcons,
@@ -17,6 +18,8 @@ function newKey(prefix) {
 }
 
 export function WalletPage() {
+  const [searchParams] = useSearchParams();
+  const linkedEventId = searchParams.get('eventId') || '';
   const [wallet, setWallet] = useState(null);
   const [stalls, setStalls] = useState([]);
   const [paidEvents, setPaidEvents] = useState([]);
@@ -24,10 +27,10 @@ export function WalletPage() {
   const [topupRupees, setTopupRupees] = useState('200');
   const topupKeyRef = useRef(newKey('topup'));
 
-  const [mode, setMode] = useState('stall'); // 'stall' | 'event' | 'custom'
+  const [mode, setMode] = useState(linkedEventId ? 'event' : 'stall'); // 'stall' | 'event' | 'custom'
   const [stallId, setStallId] = useState('');
   const [cart, setCart] = useState({});
-  const [selectedEventId, setSelectedEventId] = useState('');
+  const [selectedEventId, setSelectedEventId] = useState(linkedEventId);
   const [eventQty, setEventQty] = useState(1);
   const [customMax, setCustomMax] = useState('200');
   const [approved, setApproved] = useState(false);
